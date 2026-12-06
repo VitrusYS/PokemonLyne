@@ -2,6 +2,7 @@
 // All functions are pure: they return a new workspace and never mutate their input.
 import type { Battle, Mon } from './engine';
 import type { CurrentFight, Death, MonStat, MoveStat, RunEvent } from './runEvents';
+import { linesToLynes, type Lyne } from './lyne';
 
 export type RunData = {
   cursor: number;
@@ -35,6 +36,8 @@ export type RunData = {
   pcBoxes?: { index: number; name: string; wallpaper: number }[];
   /** Rule warnings the player dismissed, by warning id. */
   dismissedWarnings?: Record<string, number>;
+  /** Lynes from the profile library loaded into this attempt. */
+  loadedLynes?: string[];
 };
 export type AttemptStatus = 'active' | 'wiped' | 'ended' | 'reset';
 export type Attempt = {
@@ -49,7 +52,17 @@ export type Attempt = {
   playerName?: string;
   run: RunData;
 };
-export type Profile = { id: string; name: string; color: string; createdAt: number; attempts: Attempt[] };
+export type PlannerSettings = { grid: boolean; anyMove?: boolean };
+export type Profile = {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: number;
+  attempts: Attempt[];
+  /** Library of fight plans; attempts choose which are loaded. */
+  lynes?: Lyne[];
+  planner?: PlannerSettings;
+};
 export type Prompt =
   | { kind: 'new-game'; saveKey: string; playerName?: string }
   | { kind: 'reset'; attemptId: string };
@@ -402,10 +415,47 @@ export function validateWorkspace(value: any): Workspace {
     activeProfileId: ws.profiles.some((p) => p.id === ws.activeProfileId) ? ws.activeProfileId : ws.profiles[0].id,
     profiles: ws.profiles.map((p) => ({
       ...p,
+      lynes: Array.isArray(p.lynes) ? p.lynes : [],
+      planner: { grid: p.planner?.grid ?? true, ...(p.planner?.anyMove ? { anyMove: true } : {}) },
       attempts: p.attempts.map((a) => ({ ...a, run: { ...emptyRun(), ...a.run } })),
     })),
   };
 }
+// ---- Lyne library ----
+export function updateLynes(ws: Workspace, profileId: string, fn: (lynes: Lyne[]) => Lyne[]): Workspace {
+  return mapProfile(ws, profileId, (p) => {
+    const lynes = fn(p.lynes ?? []);
+    return lynes === p.lynes ? p : { ...p, lynes };
+  });
+}
+export const setPlannerSettings = (ws: Workspace, profileId: string, patch: Partial<PlannerSettings>): Workspace =>
+  mapProfile(ws, profileId, (p) => ({ ...p, planner: { grid: true, ...p.planner, ...patch } }));
+/** Loads or unloads lynes for one attempt. */
+export const setLoaded = (ws: Workspace, attemptId: string, ids: string[]): Workspace =>
+  updateRun(ws, attemptId, (r) => ({ ...r, loadedLynes: [...new Set(ids)] }));
+/** Lynes of the attempt's profile that are loaded into it. */
+export function loadedLynes(ws: Workspace, attemptId: string): Lyne[] {
+  const found = findAttempt(ws, attemptId);
+  if (!found) return [];
+  const ids = new Set(found.attempt.run.loadedLynes ?? []);
+  return (found.profile.lynes ?? []).filter((l) => ids.has(l.id));
+}
+
+type MigrateOptions = Omit<Parameters<typeof linesToLynes>[1], 'newId' | 'now'> & { newId: () => string; now: number };
+/** Older runs kept plans in `run.lines`. They move into the profile's library, loaded in their attempt. */
+export function migrateLines(ws: Workspace, o: MigrateOptions): Workspace {
+  let next = ws;
+  for (const profile of ws.profiles)
+    for (const attempt of profile.attempts) {
+      const run = attempt.run;
+      if (!Object.values(run.lines ?? {}).some((nodes) => nodes?.length)) continue;
+      const lynes = linesToLynes(run, o);
+      next = updateLynes(next, profile.id, (list) => [...list, ...lynes]);
+      next = updateRun(next, attempt.id, (r) => ({ ...r, lines: {}, loadedLynes: [...(r.loadedLynes ?? []), ...lynes.map((l) => l.id)] }));
+    }
+  return next;
+}
+
 export function attemptSummary(a: Attempt) {
   const run = a.run;
   return {

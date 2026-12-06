@@ -102,7 +102,7 @@ export function linesToLynes(
   return Object.entries(run.lines ?? {})
     .filter(([, nodes]) => nodes?.length)
     .map(([key, nodes]) => {
-      const lyne = createLyne({ id: o.newId(), name: o.nameFor(key), trainerId: o.trainerIdFor(key), battle: o.battleFor(key, nodes), pos: { x: 0, y: 0 }, now: o.now });
+      const lyne = createLyne({ id: o.newId(), name: run.lineNames?.[key] || o.nameFor(key), trainerId: o.trainerIdFor(key), battle: o.battleFor(key, nodes), pos: { x: 0, y: 0 }, now: o.now });
       return addTurns(lyne, attachOrphans(nodes.map(({ pos, ...n }: any) => n)), o.now);
     });
 }

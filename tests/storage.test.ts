@@ -86,3 +86,27 @@ test('older saves with fights inside the run record load and ask for a full rewr
   assert.equal(again.fullWrite, false);
   assert.deepEqual(Object.keys(currentAttempt(again.ws).run.recorded), ['old']);
 });
+
+test('lynes are saved per profile as their own records', async () => {
+  const { createLyne } = await import('../src/lyne');
+  const { updateLynes } = await import('../src/workspace');
+  const factory = new IDBFactory(), db = await openDatabase(factory);
+  let { ws } = await loadWorkspace(db);
+  const pid = ws.profiles[0].id;
+  const battle = { mode: 'rnb', team: [], foes: [], active: 0, opponent: 0 } as any;
+  const a = createLyne({ id: 'a', name: 'A', battle, pos: { x: 0, y: 0 }, now: 1 }), b = createLyne({ id: 'b', name: 'B', battle, pos: { x: 0, y: 0 }, now: 1 });
+  ws = updateLynes(ws, pid, () => [a, b]);
+  let rev = await saveWorkspace(db, ws, undefined, 0);
+  const keys = async () => {
+    const tx = (await openDatabase(factory)).transaction('records'), r = tx.objectStore('records').getAllKeys();
+    return new Promise<string[]>((res) => (r.onsuccess = () => res((r.result as string[]).filter((k) => k.startsWith('lyne:')).sort())));
+  };
+  assert.deepEqual(await keys(), [`lyne:${pid}:a`, `lyne:${pid}:b`]);
+  const prev = ws;
+  ws = updateLynes(ws, pid, (l) => [{ ...l[0], name: 'A2' }]);
+  rev = await saveWorkspace(db, ws, prev, rev);
+  assert.deepEqual(await keys(), [`lyne:${pid}:a`]);
+  const again = await loadWorkspace(await openDatabase(factory));
+  assert.deepEqual(again.ws.profiles[0].lynes!.map((l) => l.name), ['A2']);
+  assert.deepEqual(parseBackup(backupText(again.ws)).profiles[0].lynes!.map((l) => l.name), ['A2']);
+});

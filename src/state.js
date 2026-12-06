@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {ConflictError, loadWorkspace, openDatabase, saveWorkspace} from './storage';
-import {initialWorkspace} from './workspace';
+import {initialWorkspace,migrateLines} from './workspace';
+import {trainers} from './catalog';
 import {importLiveSnapshot} from './live';
 import {LiveObservationQueue} from './liveJournal';
 
@@ -30,6 +31,14 @@ export function useWorkspace() {
         db.current=await openDatabase();
         const loaded=await loadWorkspace(db.current,localStorage);
         if(cancelled)return;
+        const before=loaded.ws;
+        loaded.ws=migrateLines(loaded.ws,{
+          battleFor:(key,nodes)=>nodes.find(n=>!nodes.some(m=>m.id===n.parent))?.battle||nodes[0].battle,
+          nameFor:key=>trainers.find(t=>t.id===key)?.name||(key.startsWith('wild:')?'Wild '+key.slice(5):'Battle plan'),
+          trainerIdFor:key=>trainers.some(t=>t.id===key)?key:undefined,
+          newId:()=>crypto.randomUUID(),now:Date.now(),
+        });
+        if(loaded.ws!==before)loaded.fullWrite=true;
         saved.current={ws:loaded.rev&&!loaded.fullWrite?loaded.ws:undefined,rev:loaded.rev};
         ref.current=loaded.ws;setWs(loaded.ws);
         if(loaded.migrated)setStatus(s=>({...s,notice:'Your earlier run was moved into profile “Main”.'}));
