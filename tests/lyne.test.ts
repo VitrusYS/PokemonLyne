@@ -119,3 +119,21 @@ test('new and imported lynes go below everything already on the canvas', async (
   assert.deepEqual(moved.start.pos, { x: 10, y: 500 });
   assert.deepEqual(moved.nodes[1].pos, { x: 390, y: 730 });
 });
+
+test('a turn state can be read and replaced; team changes can be saved to the whole lyne', async () => {
+  const { nodeBattle, setNodeBattle, applyToTeam, teamChanges } = await import('../src/lyne');
+  const mon = { ...makeMon('Grovyle', 'rnb'), id: 'g', item: 'Oran Berry', moves: ['Pound', '', '', ''] };
+  const start = { ...battle, team: [mon], box: [{ ...makeMon('Linoone', 'rnb'), id: 'z' }] };
+  let l = createLyne({ id: 'L', name: 'x', battle: start, pos: { x: 0, y: 0 }, now: 1 });
+  l = addTurns(l, [{ id: 'a', parent: 'start', battle: structuredClone(start) }], 2);
+  assert.equal(nodeBattle(l, 'start'), l.start.battle);
+  assert.equal(nodeBattle(l, 'a'), l.nodes[0].battle);
+  const edited = { ...nodeBattle(l, 'a'), team: [{ ...mon, item: 'Sitrus Berry', status: 'brn' }] };
+  l = setNodeBattle(l, 'a', edited, 3);
+  assert.equal(l.nodes[0].battle.team[0].item, 'Sitrus Berry');
+  assert.deepEqual(teamChanges(l.start.battle.team[0], l.nodes[0].battle.team[0]), ['item']);
+  l = applyToTeam(l, 'g', { item: 'Sitrus Berry' }, 4);
+  assert.equal(l.start.battle.team[0].item, 'Sitrus Berry');
+  assert.equal(l.nodes[0].battle.team[0].status, 'brn', 'only the saved fields change');
+  assert.equal(setNodeBattle(l, 'start', { ...l.start.battle, active: 0 }, 5).start.battle.active, 0);
+});

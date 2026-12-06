@@ -3,7 +3,9 @@ import {Background,BackgroundVariant,Controls,MiniMap,Panel,ReactFlow,ReactFlowP
 import '@xyflow/react/dist/style.css';
 import './planner.css';
 import {activeProfile,setPlannerSettings,updateLynes} from '../workspace';
-import {exportLibrary,exportLyne,freeSpot,importLibrary,importLyne,moveItem,removeAnnotation,removeTurns,shiftLyne,snap,upsertAnnotation} from '../lyne';
+import {applyToTeam,exportLibrary,exportLyne,freeSpot,importLibrary,importLyne,moveItem,nodeBattle,removeAnnotation,removeTurns,setNodeBattle,shiftLyne,snap,teamChanges,upsertAnnotation} from '../lyne';
+import {TeamDrawer} from './TeamDrawer';
+import {EnemyColumn} from './EnemyColumn';
 import {PlannerActions,nodeTypes} from './nodes';
 import {TrainerPicker} from './TrainerPicker';
 import {addLyne,lyneUpdater} from './ops';
@@ -27,18 +29,35 @@ const GRID=24, NONE=[];
 const flowId=(lyne,kind,id)=>lyne.id+'|'+kind+'|'+id;
 const parseId=id=>{const [lyneId,kind,item]=id.split('|');return {lyneId,kind,item};};
 
-function buildFlow(lynes,selectedLyne,copied) {
+const overlaps=(a1,a2,b1,b2)=>a1<b2&&b1<a2;
+/**
+ * Canvas nodes for all lynes. An expanded (level 2) node grows; nodes to its right and below
+ * move out of its way on screen only, their saved positions stay.
+ */
+function buildFlow(lynes,focus,copied,expanded,grow,sizes) {
   const nodes=[],edges=[];
   for(const l of lynes){
-    const sel=l.id===selectedLyne;
-    nodes.push({id:flowId(l,'start','start'),type:'start',position:l.start.pos,data:{lyne:l,selected:sel,copied:copied===l.id}});
+    const sel=l.id===focus?.lyneId, isExp=id=>expanded&&expanded.lyneId===l.id&&expanded.nodeId===id;
+    nodes.push({id:flowId(l,'start','start'),type:'start',position:l.start.pos,data:{lyne:l,selected:sel,copied:copied===l.id,expanded:isExp('start')}});
     const ids=new Set(l.nodes.map(n=>n.id));
     for(const n of l.nodes){
       const id=flowId(l,'turn',n.id), parent=n.parent&&ids.has(n.parent)?flowId(l,'turn',n.parent):flowId(l,'start','start');
-      nodes.push({id,type:'turn',position:n.pos??{x:l.start.pos.x+380,y:l.start.pos.y},data:{lyne:l,node:n,selected:sel}});
+      nodes.push({id,type:'turn',position:n.pos??{x:l.start.pos.x+380,y:l.start.pos.y},data:{lyne:l,node:n,selected:sel,expanded:isExp(n.id)}});
       edges.push({id:parent+'>'+id,source:parent,target:id,className:n.tag?'tag-'+n.tag:undefined});
     }
     for(const a of l.annotations)nodes.push({id:flowId(l,'note',a.id),type:a.kind,position:a.pos,data:{lyne:l,annotation:a},dragHandle:a.kind==='note'?'.lyne-sticky':undefined});
+  }
+  const ex=expanded&&nodes.find(n=>n.id===flowId({id:expanded.lyneId},expanded.nodeId==='start'?'start':'turn',expanded.nodeId));
+  if(ex&&grow.base&&(grow.dw>0||grow.dh>0)){
+    const {x,y}=ex.position, {w,h}=grow.base;
+    for(const n of nodes){
+      if(n===ex)continue;
+      const size=sizes.get(n.id)||{w:300,h:200}, p={...n.position};
+      if(p.x>=x+w-1&&overlaps(p.y,p.y+size.h,y,y+h+grow.dh))p.x+=grow.dw;
+      if(p.y>=y+h-1&&overlaps(p.x,p.x+size.w,x,x+w+grow.dw))p.y+=grow.dh;
+      if(p.x!==n.position.x||p.y!==n.position.y){n.position=p;n.data={...n.data,shifted:true};}
+    }
+    ex.zIndex=10;
   }
   return {nodes,edges};
 }
@@ -46,14 +65,22 @@ function buildFlow(lynes,selectedLyne,copied) {
 function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const profile=activeProfile(ws), lynes=profile.lynes??NONE, grid=profile.planner?.grid??true;
   const run=ws.profiles.find(p=>p.id===profile.id).attempts.at(-1).run;
-  const [selectedLyne,setSelectedLyne]=useState(null),[copied,setCopied]=useState(null);
+  const [focus,setFocus]=useState(null),[copied,setCopied]=useState(null),[expanded,setExpanded]=useState(null),[drawer,setDrawer]=useState(true);
+  const selectedLyne=focus?.lyneId;
+  const setSelectedLyne=id=>setFocus(id?{lyneId:id,nodeId:'start'}:null);
+  const sizes=useRef(new Map()), base=useRef(null), snapshot=useRef(null);
   const [picker,setPicker]=useState(false),[importing,setImporting]=useState(false),[importText,setImportText]=useState(''),[message,setMessage]=useState('');
-  const flow=useMemo(()=>buildFlow(lynes,selectedLyne,copied),[lynes,selectedLyne,copied]);
-  const [nodes,setNodes,onNodesChange]=useNodesState(flow.nodes);
+  const [nodes,setNodes,onNodesChange]=useNodesState([]);
+  const expandedFlowId=expanded&&expanded.lyneId+'|'+(expanded.nodeId==='start'?'start':'turn')+'|'+expanded.nodeId;
+  const measured=expandedFlowId&&nodes.find(n=>n.id===expandedFlowId)?.measured;
+  const dw=measured&&base.current?Math.max(0,Math.round(measured.width-base.current.w)):0, dh=measured&&base.current?Math.max(0,Math.round(measured.height-base.current.h)):0;
+  for(const n of nodes)if(n.measured&&n.id!==expandedFlowId)sizes.current.set(n.id,{w:n.measured.width,h:n.measured.height});
+  const flow=useMemo(()=>buildFlow(lynes,focus,copied,expanded,{dw,dh,base:base.current},sizes.current),[lynes,focus,copied,expanded,dw,dh]);
   const rf=useReactFlow(), wrapper=useRef(), fileInput=useRef();
   const [folder,setFolder]=useState(null),[folderVersion,setFolderVersion]=useState(0);
   useEffect(()=>{if(pictureSupport())db().then(d=>folderHandle(d,false)).then(h=>h&&setFolder(h)).catch(()=>{});},[]);
-  useEffect(()=>{setNodes(old=>{const sel=new Set(old.filter(n=>n.selected).map(n=>n.id));return flow.nodes.map(n=>sel.has(n.id)?{...n,selected:true}:n);});},[flow]);
+  // Keep selection and measured sizes when the lynes change, so nothing jumps.
+  useEffect(()=>{setNodes(old=>{const prev=new Map(old.map(n=>[n.id,n]));return flow.nodes.map(n=>{const o=prev.get(n.id);return o?{...n,selected:o.selected,measured:o.measured}:n;});});},[flow]);
   const updateLyne=lyneUpdater(update,setUndo), now=()=>Date.now();
   const center=()=>{const r=wrapper.current.getBoundingClientRect();return snap(rf.screenToFlowPosition({x:r.left+r.width/2,y:r.top+r.height/2}),GRID,grid);};
   const targetLyne=()=>selectedLyne&&lynes.some(l=>l.id===selectedLyne)?selectedLyne:lynes.at(-1)?.id;
@@ -67,6 +94,26 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     removeTurn:(lyneId,id)=>updateLyne(lyneId,l=>removeTurns(l,id,now()),'Planned turns deleted'),
     saveAnnotation:(lyneId,a)=>updateLyne(lyneId,l=>upsertAnnotation(l,a,now())),
     removeAnnotation:(lyneId,id)=>updateLyne(lyneId,l=>removeAnnotation(l,id,now()),'Note removed'),
+    editBattle:(lyneId,nodeId,battle)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,battle,now())),
+    expand:(lyneId,nodeId)=>{
+      const id=lyneId+'|'+(nodeId==='start'?'start':'turn')+'|'+nodeId, m=nodes.find(n=>n.id===id)?.measured;
+      base.current=m?{w:m.width,h:m.height}:{w:300,h:200};
+      snapshot.current=structuredClone(nodeBattle(lynes.find(l=>l.id===lyneId),nodeId));
+      setExpanded({lyneId,nodeId});setFocus({lyneId,nodeId});
+      // Bring the grown card fully into view once it has opened.
+      setTimeout(()=>rf.fitView({nodes:[{id}],padding:{top:0.25,bottom:0.3,left:0.1,right:0.1},maxZoom:1,duration:400}),320);
+    },
+    collapse:async(lyne,nodeId)=>{
+      setExpanded(null);
+      const before=snapshot.current, after=nodeBattle(lyne,nodeId);
+      snapshot.current=null;
+      if(!before||lyne.readOnly)return;
+      const changed=after.team.map(m=>({m,fields:teamChanges(before.team.find(b=>b.id===m.id),m)})).filter(c=>c.fields.length);
+      if(!changed.length)return;
+      const text=changed.map(c=>`${c.m.nickname||c.m.species}: ${c.fields.join(', ')}`).join('; ');
+      if(await confirm(`Save these changes to this lyne's team, so the start and every turn use them? ${text}`,'Save to team'))
+        updateLyne(lyne.id,l=>changed.reduce((acc,c)=>applyToTeam(acc,c.m.id,Object.fromEntries(c.fields.map(f=>[f,c.m[f]])),now()),l));
+    },
     folderVersion,
     pictureFor:async name=>{
       if(!name)return undefined;
@@ -103,7 +150,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     setPicker(false);
     let created;
     update(w=>{const r=addLyne(w,{name:trainer.name,trainerId:trainer.id,battle:planFor(trainer,party,box)});created=r.lyne;return r.ws;});
-    if(created){setSelectedLyne(created.id);setTimeout(()=>rf.setCenter(created.start.pos.x+300,created.start.pos.y+120,{zoom:1,duration:500}),50);}
+    if(created){setFocus({lyneId:created.id,nodeId:'start'});setTimeout(()=>rf.setCenter(created.start.pos.x+300,created.start.pos.y+120,{zoom:1,duration:500}),50);}
   }
   function onDragStop(_,__,dragged) {
     const moves=new Map();
@@ -127,16 +174,24 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     const a=document.createElement('a');a.href=url;a.download=`pokemon-lyne-${profile.name.replace(/[^\w -]/g,'')}-lynes.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
 
+  const focusLyne=lynes.find(l=>l.id===focus?.lyneId), focusBattle=focusLyne&&nodeBattle(focusLyne,focus.nodeId);
+  const editFocus=fn=>focusLyne&&!focusLyne.readOnly&&updateLyne(focusLyne.id,l=>setNodeBattle(l,focus.nodeId,fn(nodeBattle(l,focus.nodeId)),now()));
   return <PlannerActions.Provider value={actions}>
+    <div className="planner-layout" data-drawer={drawer||undefined}>
     <div className="planner-canvas" ref={wrapper}>
+      <TeamDrawer open={drawer} setOpen={setDrawer} lyne={focusLyne} battle={focusBattle} isStart={focus?.nodeId==='start'} readOnly={focusLyne?.readOnly}
+        onActive={i=>editFocus(b=>({...b,active:i}))}
+        onAdd={mon=>focusBattle.team.length>=6?setMessage('The team is full. Move one Pokémon to the box first (↓).'):editFocus(b=>({...b,team:[...b.team,structuredClone(mon)]}))}
+        onRemove={i=>editFocus(b=>{const team=b.team.filter((_,j)=>j!==i);return {...b,team,box:[...(b.box||[]).filter(m=>m.id!==b.team[i].id),b.team[i]],active:Math.min(b.active>i?b.active-1:b.active,team.length-1)};})}
+        onGameTeam={()=>actions.useGameTeam(focusLyne.id)}/>
       <ReactFlow nodes={nodes} edges={flow.edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onNodeDragStop={onDragStop}
-        onNodeClick={(_,n)=>setSelectedLyne(parseId(n.id).lyneId)} snapToGrid={grid} snapGrid={[GRID,GRID]}
+        onNodeClick={(_,n)=>{const {lyneId,kind,item}=parseId(n.id);if(kind==='start'||kind==='turn')setFocus({lyneId,nodeId:kind==='start'?'start':item});else setSelectedLyne(lyneId);}} snapToGrid={grid} snapGrid={[GRID,GRID]}
         nodesConnectable={false} minZoom={0.15} maxZoom={2} fitView fitViewOptions={{padding:0.2,maxZoom:1}} className="dark" proOptions={{hideAttribution:false}}
         deleteKeyCode={null}>
         <Background variant={grid?BackgroundVariant.Dots:BackgroundVariant.Lines} gap={GRID} size={1.4} color={grid?'#4a554d':'#2b322d'}/>
         <Controls showInteractive={false}/>
         <MiniMap pannable zoomable nodeColor={n=>n.type==='start'?'#8fd16a':n.type==='turn'?'#5fb3e8':'#e8d35f'} maskColor="rgba(20,24,21,.7)"/>
-        <Panel position="top-left" className="planner-toolbar">
+        <Panel position="bottom-center" className="planner-toolbar">
           <button className="primary" onClick={()=>setPicker(true)}>New start node</button>
           <button onClick={()=>addAnnotation('note')}>Add note</button>
           <button onClick={()=>addAnnotation('text')}>Add text</button>
@@ -149,7 +204,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
           {pictureSupport() && <button className="minimal" onClick={pickFolder} title="Folder for pictures on the canvas">{folder?'Pictures: '+folder.name:'Picture folder…'}</button>}
           {message && <span className="muted planner-message" role="status">{message}<button className="minimal" aria-label="Dismiss" onClick={()=>setMessage('')}>✕</button></span>}
         </Panel>
-        <Panel position="top-center" className="planner-import" data-open={importing||undefined} aria-hidden={!importing}>
+        <Panel position="bottom-center" className="planner-import" data-open={importing||undefined} aria-hidden={!importing}>
           <textarea rows={3} placeholder="Paste a shared lyne (LYNE2:… or LYNE1:…)" value={importText} onChange={e=>setImportText(e.target.value)} inert={!importing||undefined}/>
           <div className="row-end" inert={!importing||undefined}>
             <label className="button minimal">Choose file…<input type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={async e=>{const f=e.target.files?.[0];if(f)doImport(await f.text());e.target.value='';}}/></label>
@@ -159,6 +214,8 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
         {!lynes.length && <Panel position="top-center" className="planner-empty"><p>No lynes yet.</p><button className="primary" onClick={()=>setPicker(true)}>Pick a trainer to start</button></Panel>}
       </ReactFlow>
       <TrainerPicker run={run} open={picker} onPick={pick} onClose={()=>setPicker(false)}/>
+    </div>
+    <EnemyColumn lyne={focusLyne} battle={focusBattle} readOnly={focusLyne?.readOnly} onPick={i=>editFocus(b=>({...b,opponent:i}))}/>
     </div>
   </PlannerActions.Provider>;
 }

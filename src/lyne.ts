@@ -200,3 +200,26 @@ export function freeSpot(lynes: Lyne[], gap = 320): Pos {
   const ys = lynes.flatMap((l) => [l.start.pos.y, ...l.nodes.map((n) => n.pos?.y ?? l.start.pos.y), ...l.annotations.map((a) => a.pos.y + (a.size?.h ?? 0))]);
   return { x: 0, y: ys.length ? Math.max(...ys) + gap : 0 };
 }
+
+// ---- Editing states ----
+export const nodeBattle = (lyne: Lyne, nodeId: string): Battle =>
+  nodeId === START ? lyne.start.battle : lyne.nodes.find((n) => n.id === nodeId)?.battle ?? lyne.start.battle;
+export function setNodeBattle(lyne: Lyne, nodeId: string, battle: Battle, now: number): Lyne {
+  if (nodeId === START) return { ...lyne, start: { ...lyne.start, battle }, updatedAt: now };
+  return { ...lyne, nodes: lyne.nodes.map((n) => (n.id === nodeId ? { ...n, battle } : n)), updatedAt: now };
+}
+/** Set-up of a Pokémon that belongs to the team (kept between turns), not its battle state. */
+export const TEAM_FIELDS = ['item', 'moves', 'ability', 'nature', 'level'] as const;
+export type TeamField = (typeof TEAM_FIELDS)[number];
+export function teamChanges(before: any, after: any): TeamField[] {
+  if (!before || !after) return [];
+  return TEAM_FIELDS.filter((k) => JSON.stringify(before[k] ?? '') !== JSON.stringify(after[k] ?? ''));
+}
+/** Writes team set-up changes of one Pokémon into the lyne's start team, box and every turn. */
+export function applyToTeam(lyne: Lyne, monId: string, patch: Partial<Record<TeamField, any>>, now: number): Lyne {
+  const fix = (b: Battle): Battle => {
+    const map = (list?: any[]) => list?.map((m) => (m.id === monId ? { ...m, ...patch, battleStats: undefined } : m));
+    return { ...b, team: map(b.team)!, ...(b.box ? { box: map(b.box) } : {}) };
+  };
+  return { ...lyne, start: { ...lyne.start, battle: fix(lyne.start.battle) }, nodes: lyne.nodes.map((n) => ({ ...n, battle: fix(n.battle) })), updatedAt: now };
+}

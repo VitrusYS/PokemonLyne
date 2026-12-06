@@ -3,6 +3,7 @@ import {Handle,NodeResizer,Position} from '@xyflow/react';
 import {matchup} from '../engine';
 import {trainers} from '../catalog';
 import {ItemArt,Sprite,TrainerArt} from '../shared';
+import {TurnDetail} from './TurnDetail';
 
 /** Actions of the planner page, shared with every node on the canvas. */
 export const PlannerActions=createContext(null);
@@ -36,10 +37,22 @@ function Matchup({battle,children}) {
   </div>;
 }
 
+/** Level 2 opens inside the card; the card grows and its neighbours make room. */
+function Expandable({data,nodeId,battle}) {
+  const a=useActions();
+  return <div className="lyne-expand" data-open={data.expanded||undefined}>
+    <div className="lyne-expand-inner nodrag nowheel">{data.expanded && <TurnDetail battle={battle} readOnly={data.lyne.readOnly} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}/>}</div>
+  </div>;
+}
+function DetailsButton({data,nodeId}) {
+  const a=useActions();
+  return <button aria-expanded={!!data.expanded} onClick={()=>data.expanded?a.collapse(data.lyne,nodeId):a.expand(data.lyne.id,nodeId)}>{data.expanded?'Close details':'Details'}</button>;
+}
+
 export const StartNode=memo(function StartNode({data}) {
   const {lyne}=data, a=useActions(), battle=lyne.start.battle;
   const trainer=trainers.find(t=>t.id===lyne.trainerId);
-  return <article className={'lyne-node lyne-start'+(data.selected?' selected':'')}>
+  return <article className={'lyne-node lyne-start'+(data.selected?' selected':'')} data-expanded={data.expanded||undefined}>
     <header>
       {trainer && <TrainerArt name={trainer.name}/>}
       <input className="nodrag" aria-label="Lyne name" defaultValue={lyne.name} key={lyne.name} readOnly={lyne.readOnly}
@@ -51,7 +64,9 @@ export const StartNode=memo(function StartNode({data}) {
       <div title="Their team">{battle.foes.map((m,i)=><Sprite key={m.id||i} name={m.species} size={30}/>)}</div>
     </div>
     <Matchup battle={battle}/>
+    <Expandable data={data} nodeId="start" battle={battle}/>
     <footer className="nodrag">
+      <DetailsButton data={data} nodeId="start"/>
       {!lyne.readOnly && <button onClick={()=>a.useGameTeam(lyne.id)}>Use game team</button>}
       <button className="primary" onClick={()=>a.planFrom(lyne,'start')}>Plan first turn</button>
       <button onClick={()=>a.exportLyne(lyne)}>{data.copied?'Copied':'Export'}</button>
@@ -63,13 +78,15 @@ export const StartNode=memo(function StartNode({data}) {
 
 export const TurnNode=memo(function TurnNode({data}) {
   const {lyne,node}=data, a=useActions();
-  return <article className={'lyne-node lyne-turn'+(data.selected?' selected':'')} data-tag={node.tag}>
+  return <article className={'lyne-node lyne-turn'+(data.selected?' selected':'')} data-tag={node.tag} data-expanded={data.expanded||undefined}>
     <Handle type="target" position={Position.Left}/>
     <header><b>{node.title||'Turn '+(node.battle.turn??'')}</b>{node.tag && <span className="tag">{node.tag==='main'?'Main line':'Risk'}</span>}</header>
     {node.plan && <p className="lyne-plan"><span>You: {node.plan.player}</span><span>Them: {node.plan.foe}</span></p>}
     <Matchup battle={node.battle}/>
     {node.note && <p className="lyne-note muted">{node.note}</p>}
+    <Expandable data={data} nodeId={node.id} battle={node.battle}/>
     <footer className="nodrag">
+      <DetailsButton data={data} nodeId={node.id}/>
       <button className="primary" onClick={()=>a.planFrom(lyne,node.id)}>{lyne.readOnly?'Plan from here':'Next turn'}</button>
       {!lyne.readOnly && <button className="minimal danger-text" onClick={()=>a.removeTurn(lyne.id,node.id)}>Delete</button>}
     </footer>

@@ -12,8 +12,8 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .planner-toolbar .toggle{display:inline-flex;gap:6px;align-items:center;padding:0 6px;color:var(--muted)}
 .planner-toolbar .toggle input{min-height:0}
 .planner-message{display:inline-flex;align-items:center;gap:4px}
-.planner-import{display:grid;gap:6px;width:min(520px,80vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:64px;transition:opacity .2s,transform .2s;box-shadow:0 12px 28px #0a110b80}
-.planner-import:not([data-open]){opacity:0;transform:translateY(-12px);pointer-events:none}
+.planner-import{display:grid;gap:6px;width:min(520px,80vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:64px;transition:opacity .2s,transform .2s;box-shadow:0 12px 28px #0a110b80}
+.planner-import:not([data-open]){opacity:0;transform:translateY(12px);pointer-events:none}
 .planner-import textarea{font:12px monospace;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px}
 .planner-empty{margin-top:140px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 24px}
 
@@ -77,3 +77,82 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .lyne-image{border-radius:8px;overflow:visible}
 .lyne-image img{width:100%;height:100%;object-fit:contain;border-radius:8px;display:block;background:#151917}
 .lyne-image-missing{width:100%;height:100%;display:grid;place-content:center;gap:8px;text-align:center;padding:10px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);background:var(--panel);font-size:12px}
+
+/* Layout: canvas with the drawer on top, enemy column on the right */
+.planner-layout{flex:1;display:grid;grid-template-columns:1fr 270px;min-height:0}
+.planner-layout .planner-canvas{min-height:0}
+.planner-canvas .react-flow__node:not(.dragging){transition:transform .28s ease}
+
+/* Your Pokémon drawer */
+.team-drawer{position:absolute;z-index:8;top:0;left:0;right:0;pointer-events:none;--drawer-h:150px}
+.team-drawer-body{pointer-events:auto;max-height:var(--drawer-h);overflow:auto;background:#262c28f2;border-bottom:1px solid var(--line);padding:8px 12px;box-shadow:0 10px 24px #0a110b80;transition:transform .28s ease,opacity .28s;transform:translateY(0)}
+.team-drawer:not([data-open]) .team-drawer-body{transform:translateY(-105%);opacity:0}
+.team-drawer header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.team-drawer header .muted{flex:1;font-size:12px}
+.team-drawer-rows{display:grid;gap:6px}
+.team-row,.box-row{display:flex;flex-wrap:wrap;gap:6px}
+.box-row{padding-top:6px;border-top:1px dashed var(--line)}
+.box-row .mon-chip{opacity:.85}
+.team-drawer .hint{margin:0;font-size:11px}
+.team-drawer-handle{pointer-events:auto;position:absolute;left:50%;translate:-50% 0;top:calc(var(--drawer-h) - 1px);border-radius:0 0 9px 9px;border-top:0;background:#262c28;min-height:24px;padding:2px 14px;font-size:12px;transition:top .28s ease}
+.team-drawer:not([data-open]) .team-drawer-handle{top:0}
+
+.mon-chip{position:relative;display:flex;align-items:stretch}
+.mon-chip-main{display:grid;grid-template-columns:40px auto auto;align-items:center;gap:6px;padding:3px 8px 3px 4px;border:2px solid var(--verdict,var(--line));background:color-mix(in srgb,var(--verdict,transparent) 12%,var(--surface));border-radius:9px;text-align:left;min-width:150px}
+.mon-chip[data-active] .mon-chip-main{box-shadow:0 0 0 2px var(--focus)}
+.mon-chip-text{display:grid;line-height:1.15;min-width:0}
+.mon-chip-text b{font-size:12px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mon-chip-text small{color:var(--muted);font-size:11px}
+.mon-chip-text [data-speed=fast]{color:#8fd16a}
+.mon-chip-text [data-speed=slow]{color:#e66e70}
+.mon-chip .chip-x{position:absolute;top:-8px;right:-8px;min-height:20px;width:20px;padding:0;border-radius:50%;background:var(--panel);border-color:var(--line);font-size:11px;opacity:0;transition:opacity .15s}
+.mon-chip:hover .chip-x,.mon-chip .chip-x:focus{opacity:1}
+.lyne-hp.wide{width:100%}
+
+/* Enemy column */
+.enemy-column{border-left:1px solid var(--line);background:var(--panel);padding:10px;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0}
+.enemy-column header{display:flex;gap:8px;align-items:center}
+.enemy-column header div{display:grid}
+.enemy-column header .trainer-art{width:44px;height:54px}
+.enemy-slots{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.enemy-slots button{width:100%;display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:6px;padding:3px 6px 3px 3px;border:2px solid var(--verdict,var(--line));border-radius:9px;background:color-mix(in srgb,var(--verdict,transparent) 10%,var(--surface));text-align:left;transition:transform .15s}
+.enemy-slots button:hover{transform:translateX(-3px)}
+.enemy-slots button[data-active]{box-shadow:0 0 0 2px var(--focus)}
+.enemy-slots button[data-fainted]{filter:grayscale(1);opacity:.6}
+.enemy-text{display:grid;line-height:1.15;min-width:0}
+.enemy-text b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.enemy-text small{color:var(--muted);font-size:11px}
+.enemy-empty{display:block;height:50px;border:1px dashed var(--line);border-radius:9px;opacity:.5}
+.enemy-sheet{display:grid;grid-template-rows:0fr;transition:grid-template-rows .25s ease,opacity .25s;opacity:0}
+.enemy-sheet[data-open]{grid-template-rows:1fr;opacity:1}
+.enemy-sheet>*{overflow:hidden}
+
+/* Pokémon sheet (level 2 information) */
+.mon-sheet{display:grid;gap:6px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface);font-size:12px}
+.mon-sheet header{display:flex;gap:8px;align-items:center}
+.mon-sheet header div{display:grid;gap:1px}
+.mon-sheet-stats{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;text-align:center}
+.mon-sheet-stats span{display:grid;background:var(--panel);border-radius:5px;padding:2px 0}
+.mon-sheet-stats small{color:var(--muted);font-size:9px}
+.mon-sheet-moves{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.mon-sheet-moves li{display:grid;grid-template-columns:1fr auto auto;gap:6px;padding:3px 6px;border-left:4px solid var(--move-color);background:var(--panel);border-radius:4px}
+
+/* Level 2 inside a node */
+.lyne-node{transition:width .28s ease}
+.lyne-node[data-expanded]{width:660px}
+.lyne-expand{display:grid;grid-template-rows:0fr;transition:grid-template-rows .28s ease}
+.lyne-expand[data-open]{grid-template-rows:1fr}
+.lyne-expand-inner{overflow:hidden;min-height:0}
+.turn-detail{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:4px}
+.turn-detail-side h3{margin:0 0 4px;font-size:13px}
+.turn-detail-fields{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.turn-detail-fields label{display:grid;font-size:11px;color:var(--muted);gap:1px}
+.turn-detail-fields input,.turn-detail-fields select{min-height:26px;font-size:12px;color:var(--text);min-width:0;width:100%}
+.turn-detail-moves{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}
+.turn-detail-moves li{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:2px 4px 2px 6px;border-left:4px solid var(--move-color);background:var(--surface);border-radius:4px;font-size:12px}
+.turn-detail-moves .picker-trigger{min-height:24px;font-size:12px;padding:1px 6px;width:100%;display:flex;justify-content:space-between}
+.turn-detail-moves .range{display:grid;line-height:1.1;text-align:right}
+.turn-detail-moves .range small{font-size:10px;color:var(--muted)}
+.turn-detail-moves .odds{min-width:34px;text-align:right;color:var(--sage)}
+.planner-toolbar{flex-wrap:nowrap;gap:4px;max-width:calc(100% - 460px);overflow-x:auto}
+.planner-toolbar button,.planner-toolbar .toggle{min-height:28px;padding:2px 9px;font-size:12.5px;white-space:nowrap}
