@@ -246,3 +246,12 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .confirm[open]{display:grid}
 .confirm::backdrop{background:#0b100cb3}
 @media (max-width:700px){.attempt-table th:nth-child(4),.attempt-table td:nth-child(4){display:none}}
+
+/* Live connection indicator on the profile chip */
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.dot[data-live=off]{background:transparent;box-shadow:inset 0 0 0 2px var(--profile);opacity:.75}
+.dot[data-live=elsewhere]{opacity:.55}
+.dot[data-live=tracking]{animation:live-pulse 2.6s ease-in-out infinite}
+@keyframes live-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--profile) 70%,transparent)}50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--profile) 0%,transparent);transform:scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.dot[data-live=tracking]{animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--profile) 35%,transparent)}}
+.iv-mini [data-nature] b{color:inherit}

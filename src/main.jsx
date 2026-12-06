@@ -1,8 +1,8 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
+import {natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
-import {currentAttempt,observe,updateRun} from './workspace';
+import {attemptForSave,currentAttempt,observe,trackEncounters,updateRun} from './workspace';
 import {ProfileChip,ProfilesPage,RunNotices} from './profile-pages';
 import {AreaIndex,Overview,RoutePage,Timeline,TrainerPage} from './run-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
@@ -63,10 +63,10 @@ function TeamPage({run,change}) {
   return <><Heading title="Team & Box"><MovePicker label="Add Pokémon" value={picked||'Choose Pokémon'} items={choices.species} onPick={pick}/><button disabled={!picked} onClick={add}>Add</button></Heading>
     <div className="pc"><section className="panel"><h2>Team</h2><div className="team-grid">{Array.from({length:6},(_,i)=>run.party[i]?<button key={i} onClick={()=>select(run.party[i].id)} aria-label={run.party[i].species} aria-pressed={selected===run.party[i].id}><Sprite name={run.party[i].species}/></button>:<span key={i}/>)}</div></section>
     <section className="panel"><h2>Box</h2><div className="box-grid">{Array.from({length:Math.max(30,run.box.length)},(_,i)=>run.box[i]?<button key={i} onClick={()=>select(run.box[i].id)} aria-label={run.box[i].species} aria-pressed={selected===run.box[i].id}><Sprite name={run.box[i].species}/></button>:<span key={i}/>)}</div></section></div>
-    {mon&&<section className="panel stack section-gap"><header><div className="row"><Sprite name={mon.species} battle/><div><h2>{mon.species}</h2><span>{mon.ability} · {mon.nature}</span></div></div>
+    {mon&&<section className="panel stack section-gap"><header><div className="row"><Sprite name={mon.species} battle/><div><h2>{mon.species}</h2><span>{mon.ability}</span></div></div>
       <button disabled={!inParty&&run.party.length>=6} onClick={()=>change(r=>inParty?{...r,party:r.party.filter(m=>m.id!==selected),box:[...r.box,mon]}:{...r,box:r.box.filter(m=>m.id!==selected),party:[...r.party,mon]})}>{inParty?'Move to box':'Move to team'}</button></header>
       <label>Level <NumberField label="Team Pokémon level" value={mon.level} min={1} max={100} change={level=>change(r=>{const k=inParty?'party':'box';return {...r,[k]:r[k].map(m=>m.id===selected?{...m,level,battleStats:undefined}:m)};})}/></label>
-      <table className="stat-table"><thead><tr><th></th>{statLabels.map(k=><th key={k}>{k}</th>)}</tr></thead><tbody><tr><th>Stat</th>{fields.map(k=><td key={k}>{p?.rawStats[k]??'—'}</td>)}</tr><tr><th>IV</th>{fields.map(k=><td key={k}>{mon.ivs[k]}</td>)}</tr></tbody></table></section>}
+      <table className="stat-table"><thead><tr><th></th>{statLabels.map((k,i)=><th key={k} data-nature={natureTone(mon.nature,fields[i])} title={natureTitle(mon.nature,fields[i])}>{k}</th>)}</tr></thead><tbody><tr><th>Stat</th>{fields.map(k=><td key={k} data-nature={natureTone(mon.nature,k)}>{p?.rawStats[k]??'—'}</td>)}</tr><tr><th>IV</th>{fields.map(k=><td key={k}>{mon.ivs[k]}</td>)}</tr></tbody></table></section>}
   </>;
 }
 function ReferencePage({page,name}) {
@@ -94,9 +94,9 @@ function App() {
 function Main({store}) {
   const {ws,update}=store;
   const [{page,id},setPage]=useState(location);
-  const attempt=currentAttempt(ws), run=attempt.run, feed=useBridge(ws.settings.useLive);
+  const attempt=currentAttempt(ws), run=attempt.run, feed=useBridge(!ws.settings.livePaused);
   const change=fn=>update(w=>updateRun(w,currentAttempt(w).id,fn));
-  const setLive=useLive=>update(w=>({...w,settings:{...w.settings,useLive}}));
+  const setLive=on=>update(w=>({...w,settings:{...w.settings,livePaused:!on}}));
   const [crit,setCrit]=useState(false),[actions,setActions]=useState({}),[draft,setDraft]=useState(null);
   const [lineKey,setLineKey]=useState('free'),[selected,setSelected]=useState(null),[observed,setObserved]=useState([]);
   const liveLine=useRef({attemptId:null,nodes:[]});
@@ -123,12 +123,14 @@ function Main({store}) {
       };
       for(const observation of observations){
         const b=observation.battle;
+        const before=b.liveInfo?.saveKey?attemptForSave(next,b.liveInfo.saveKey)?.attempt.run:currentAttempt(next).run;
         const routed=observe(next,b,Date.now(),playerName);
         next=routed.ws;
         if(!routed.recording||!routed.attemptId){finish();lineAttempt=null;continue;}
         if(lineAttempt!==routed.attemptId){finish();lineAttempt=routed.attemptId;}
         const area=areaFor(b.liveInfo?.location?.areaName || b.liveInfo?.observedArea || '');
         if(area)next=updateRun(next,lineAttempt,r=>r.visited[claimKey(area)]?r:{...r,visited:{...r.visited,[claimKey(area)]:true}});
+        if(before)next=trackEncounters(next,lineAttempt,before,b,area&&claimKey(area));
         if(observation.phase==='outside'){finish();continue;}
         if(observation.phase!=='active'||b.emptyPlayer||b.emptyFoe||b.liveInfo?.updating)continue;
         const key=keyFor(b);
@@ -165,7 +167,7 @@ function Main({store}) {
   else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer}/>;
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
-  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} useLive={ws.settings.useLive} run={displayRun} openCalculator={openLive} planned={run.lines[liveKey]||[]} load={node=>load(node,liveKey)}/>;
+  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={run.lines[liveKey]||[]} load={node=>load(node,liveKey)}/>;
   else if(page==='calculator')body=<Calculator battle={draft} onChange={setDraft} {...{crit,setCrit,actions,setActions}}>
     <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} battle={draft} onAppend={add} load={load}/></Calculator>;
   else if(page==='planner')body=<><Heading title="Line planner"><a className="button" href={pathFor('calculator')}>Calculator</a></Heading>
@@ -178,7 +180,7 @@ function Main({store}) {
   else if(page==='credits')body=<Credits/>;
   else if(['pokemon','item'].includes(page)&&id)body=<ReferencePage {...{page}} name={id}/>;
   else body=<Heading title="Page unavailable"><a href={pathFor('overview')}>Run overview</a></Heading>;
-  return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a><ProfileChip ws={ws}/></header>
+  return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a><ProfileChip ws={ws} live={feed.label!=='Connected'||!battle?'off':following?'tracking':'elsewhere'}/></header>
     <Navigation page={page}/><main><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>{body}</main></>;
 }
 createRoot(document.getElementById('app')).render(<App/>);

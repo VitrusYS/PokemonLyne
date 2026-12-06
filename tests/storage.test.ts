@@ -13,7 +13,7 @@ test('first start copies the earlier V2 run into profile Main without touching i
   assert.equal(migrated, true);
   assert.equal(rev, 0);
   assert.equal(ws.profiles[0].name, 'Main');
-  assert.equal(ws.settings.useLive, true);
+  assert.equal(ws.settings.livePaused, false, 'live tracking starts on');
   assert.deepEqual(currentAttempt(ws).run.wins, { calvin: 1 });
   assert.equal(currentAttempt(ws).run.cursor, 4);
 });

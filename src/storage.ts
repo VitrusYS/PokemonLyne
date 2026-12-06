@@ -63,7 +63,7 @@ export async function loadWorkspace(db: IDBDatabase, legacy?: Pick<Storage, 'get
   } catch {}
   if (saved && typeof saved === 'object') {
     const { useLive, ...run } = saved;
-    return { ws: initialWorkspace(Date.now(), run, !!useLive), rev: 0, migrated: true };
+    return { ws: initialWorkspace(Date.now(), run), rev: 0, migrated: true };
   }
   return { ws: initialWorkspace(), rev: 0, migrated: false };
 }

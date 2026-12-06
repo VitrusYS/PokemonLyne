@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeMon, type Battle } from '../src/engine';
 import {
   addProfile, assignNewGame, confirmReset, currentAttempt, dismissReset, endAttempt, ignoreNewGame,
-  initialWorkspace, latestAttempt, observe, unfreezeAttempt, updateRun, validateWorkspace, type Workspace,
+  initialWorkspace, latestAttempt, observe, trackEncounters, unfreezeAttempt, updateRun, validateWorkspace, type Workspace,
 } from '../src/workspace';
 
 const mon = (species: string, hp = 30) => ({ ...makeMon(species, 'rnb', { level: 10 }), hp });
@@ -123,4 +123,33 @@ test('a one-Pokémon game back in the hometown after progress also asks about a 
   ws = updateRun(ws, currentAttempt(ws).id, (r) => ({ ...r, wins: { calvin: 1 } }));
   assert.equal(observe(ws, home(feed('game-a')), T).ws.prompt?.kind, 'reset');
   assert.equal(observe(ws, feed('game-a'), T).ws.prompt, undefined, 'elsewhere one Pokémon after a win is normal');
+});
+
+test('a new Pokémon after a wild battle marks the area as caught', () => {
+  const wild = (species: string) => {
+    const b = feed('game-a', [mon('Treecko'), mon('Zigzagoon')], [], 'active');
+    b.foes = [mon(species)];
+    (b.liveInfo as any).battleType = 'wild';
+    return b;
+  };
+  let ws = observe(initialWorkspace(T), feed('game-a', [mon('Treecko'), mon('Zigzagoon')]), T).ws;
+  const id = currentAttempt(ws).id;
+  const step = (battle: Battle, area?: string) => {
+    const before = currentAttempt(ws).run;
+    ws = observe(ws, battle, T).ws;
+    ws = trackEncounters(ws, id, before, battle, area, T);
+  };
+  step(wild('Poochyena'), 'route101');
+  assert.equal(currentAttempt(ws).run.lastWild?.species, 'Poochyena');
+  const after = feed('game-a', [mon('Treecko'), mon('Zigzagoon'), { ...mon('Poochyena'), id: 'new-1', nickname: 'Bite' }]);
+  step(after, 'route101');
+  assert.deepEqual(
+    { ...currentAttempt(ws).run.claims.route101, date: 0 },
+    { outcome: 'Caught', species: 'Poochyena', nickname: 'Bite', date: 0, automatic: true },
+  );
+  assert.equal(currentAttempt(ws).run.lastWild, undefined);
+  // A second catch in a used area keeps the first result.
+  step(wild('Wurmple'), 'route101');
+  step(feed('game-a', [...after.team, { ...mon('Wurmple'), id: 'new-2' }]), 'route101');
+  assert.equal(currentAttempt(ws).run.claims.route101.species, 'Poochyena');
 });

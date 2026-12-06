@@ -16,6 +16,17 @@ export const terrains = ['', 'Electric', 'Grassy', 'Misty', 'Psychic'];
 export const types = [...gen.types].map(type => type.name).filter(type => type !== '???');
 export const choices = Object.fromEntries(['species','moves','items','abilities','natures'].map(kind =>
   [kind,[...gen[kind]].map(entry => entry.name).sort((a,b) => a.localeCompare(b))]));
+/** 'up' / 'down' for the stat a nature raises or lowers; undefined for neutral natures and HP. */
+export function natureTone(nature, stat) {
+  const n = nature && gen.natures.get(keyOf(nature));
+  if (!n || n.plus === n.minus) return undefined;
+  return n.plus === stat ? 'up' : n.minus === stat ? 'down' : undefined;
+}
+/** Hover text that keeps the nature name available without printing it. */
+export const natureTitle = (nature, stat) => {
+  const tone = natureTone(nature, stat);
+  return tone ? `${tone === 'up' ? 'Raised' : 'Lowered'} by ${nature} nature` : undefined;
+};
 export const areaFor = name => areas.find(area => keyOf(area.name) === keyOf(name));
 export const rosterFor = trainer => trainer?.calculatorNames.map(trainerRoster).find(Boolean) || trainerRoster(trainer?.name || '') || [];
 export const speciesFor = name => gen.species.get(keyOf(name)) || gen.species.get(keyOf(name.replace(/-A$/, '-Alola').replace(/-G$/, '-Galar').replace(/-H$/, '-Hisui')));
