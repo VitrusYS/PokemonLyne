@@ -328,3 +328,21 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .mon-facts b{color:var(--text);font-variant-numeric:tabular-nums}
 .mon-details[data-dead] .sprite img{filter:grayscale(1)}
 @media (max-width:760px){.pc-view,.details-grid{grid-template-columns:1fr}}
+
+/* Wild encounter */
+.wild-panel{display:grid;gap:10px;margin-bottom:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.wild-target{display:flex;gap:14px;align-items:center;justify-content:center}
+.wild-target .sprite.portrait,.wild-target .sprite.portrait img{width:96px;height:96px}
+.wild-target>div{display:grid;gap:4px;min-width:200px}
+.hp-bar.wide{height:7px}
+.wild-warning{margin:0;padding:8px 12px;border:1px solid #b7746b;border-radius:8px;background:#3b2a28;color:#ffd2cb}
+.wild-warning strong{margin-right:6px}
+.ball-odds{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px}
+.ball b{white-space:nowrap}
+.ball{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:6px;padding:5px 8px;border-radius:7px;background:#232d27;border:1px solid #3d4a40}
+.ball img{width:24px;height:24px;image-rendering:pixelated}
+.ball b{font-variant-numeric:tabular-nums}
+.ball:nth-child(-n+3){border-color:#6f8f6a}
+.safe-moves{display:grid;gap:4px}
+.safe-moves h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.safe-move{display:flex;gap:10px;align-items:baseline;padding:4px 8px;border-left:3px solid var(--sage);background:#232d27;border-radius:4px}
