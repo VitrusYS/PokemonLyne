@@ -181,6 +181,7 @@ const isEmptyRun = (run: RunData) =>
   !run.party.length && !run.box.length && !Object.keys(run.wins).length && !Object.keys(run.claims).length &&
   !Object.keys(run.recorded).length;
 const owned = (party: Mon[], box: Mon[]) => party.length + box.length;
+const HOMETOWN = /littleroot/i;
 
 export type Observation = {
   ws: Workspace;
@@ -193,7 +194,7 @@ export type Observation = {
 /**
  * Routes a live battle snapshot to an attempt and applies automatic lifecycle rules:
  * a new game starts or binds an attempt, a full party faint freezes the attempt as wiped,
- * and a sudden drop to one owned Pokémon asks whether the player reset.
+ * and a drop to one owned Pokémon (or a fresh start in the hometown) asks whether the player reset.
  */
 export function observe(ws: Workspace, battle: Battle, now = Date.now(), playerName?: string): Observation {
   const saveKey = battle.liveInfo?.saveKey;
@@ -233,7 +234,12 @@ export function observe(ws: Workspace, battle: Battle, now = Date.now(), playerN
     return { ws, attemptId: attempt.id, recording: true };
   }
   const outside = battle.liveInfo?.phase === 'outside';
-  if (outside && pcComplete && owned(attempt.run.party, attempt.run.box) >= 3 && owned(party, box) <= 1) {
+  const area = battle.liveInfo?.location?.areaName ?? battle.liveInfo?.observedArea ?? '';
+  const before = owned(attempt.run.party, attempt.run.box);
+  const progressed = before >= 2 || Object.keys(attempt.run.wins).length > 0 || Object.keys(attempt.run.claims).length > 0;
+  // A reset shows up as owning at most one Pokémon after owning two or more, or as a
+  // one-Pokémon game back in the hometown after the attempt already made progress.
+  if (outside && pcComplete && owned(party, box) <= 1 && (before >= 2 || (HOMETOWN.test(area) && progressed))) {
     return { ws: { ...ws, prompt: { kind: 'reset', attemptId: attempt.id } }, attemptId: attempt.id, recording: false };
   }
   if (party.length)

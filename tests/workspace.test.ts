@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { makeMon, type Battle } from '../src/engine';
 import {
   addProfile, assignNewGame, confirmReset, currentAttempt, dismissReset, endAttempt, ignoreNewGame,
-  initialWorkspace, latestAttempt, observe, unfreezeAttempt, validateWorkspace, type Workspace,
+  initialWorkspace, latestAttempt, observe, unfreezeAttempt, updateRun, validateWorkspace, type Workspace,
 } from '../src/workspace';
 
 const mon = (species: string, hp = 30) => ({ ...makeMon(species, 'rnb', { level: 10 }), hp });
@@ -71,7 +71,7 @@ test('a full party faint freezes the attempt; unfreezing resumes recording', () 
   assert.equal(currentAttempt(frozen.ws).run.party[0].hp, 0, 'frozen attempt is not overwritten');
   ws = unfreezeAttempt(ws, a.id);
   assert.equal(currentAttempt(ws).status, 'active');
-  assert.equal(observe(ws, feed('game-a'), T + 3).recording, true);
+  assert.equal(observe(ws, feed('game-a', [mon('Treecko'), mon('Wurmple')]), T + 3).recording, true);
 });
 
 test('only the newest attempt of a profile can be unfrozen', () => {
@@ -82,13 +82,13 @@ test('only the newest attempt of a profile can be unfrozen', () => {
   assert.throws(() => unfreezeAttempt(ws, first), /newer attempt/);
 });
 
-test('a drop to one owned Pokémon asks before treating it as a reset', () => {
-  const three = [mon('Treecko'), mon('Zigzagoon'), mon('Wurmple')];
-  let ws = observe(initialWorkspace(T), feed('game-a', three), T).ws;
+test('a drop from two to one owned Pokémon asks before treating it as a reset', () => {
+  const two = [mon('Treecko'), mon('Zigzagoon')];
+  let ws = observe(initialWorkspace(T), feed('game-a', two), T).ws;
   const before = currentAttempt(ws).id;
   ws = observe(ws, feed('game-a', [mon('Mudkip')]), T + 1).ws;
   assert.deepEqual(ws.prompt, { kind: 'reset', attemptId: before });
-  assert.equal(currentAttempt(ws).run.party.length, 3, 'nothing changes until confirmed');
+  assert.equal(currentAttempt(ws).run.party.length, 2, 'nothing changes until confirmed');
   const confirmed = confirmReset(ws, T + 2);
   assert.equal(confirmed.profiles[0].attempts[0].status, 'reset');
   assert.equal(currentAttempt(confirmed).number, 2);
@@ -114,4 +114,13 @@ test('workspace validation fills defaults and rejects broken data', () => {
   delete raw.profiles[0].attempts[0].run.box;
   assert.deepEqual(validateWorkspace(raw).profiles[0].attempts[0].run.box, []);
   assert.throws(() => validateWorkspace({ schema: 1 }));
+});
+
+test('a one-Pokémon game back in the hometown after progress also asks about a reset', () => {
+  const home = (b: Battle) => ({ ...b, liveInfo: { ...b.liveInfo!, location: { areaName: 'Littleroot Town' } } }) as any;
+  let ws = observe(initialWorkspace(T), feed('game-a'), T).ws;
+  assert.equal(observe(ws, home(feed('game-a')), T).ws.prompt, undefined, 'no progress yet: just the start of the run');
+  ws = updateRun(ws, currentAttempt(ws).id, (r) => ({ ...r, wins: { calvin: 1 } }));
+  assert.equal(observe(ws, home(feed('game-a')), T).ws.prompt?.kind, 'reset');
+  assert.equal(observe(ws, feed('game-a'), T).ws.prompt, undefined, 'elsewhere one Pokémon after a win is normal');
 });
