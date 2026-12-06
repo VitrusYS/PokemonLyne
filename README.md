@@ -13,6 +13,10 @@ Runs are organised in **profiles** (for example Streaming, Private and Testing).
 
 The overview starts with a new run. Add Pokémon in **Team & Box** or use the live feed. Profiles, attempts and planned battle states are saved in this browser (IndexedDB). Keep the same address and port to reopen them, and use **Profiles → Export backup** to move them to another browser or computer. Data from the earlier single-run version is copied into the profile “Main” on first start.
 
+## Line planner
+
+The **Line planner** is a canvas for fight plans ("lynes"). **New start node** lists trainers in the order you meet them; each lyne keeps its own team, so two plans against the same trainer can use different Pokémon (**Use game team** copies your current team). **Plan first turn** / **Next turn** open the calculator for that state, and planned turns appear as cards with both Pokémon, HP, items and who moves first. Notes, text and pictures can be placed on the canvas; pictures are saved in a folder you choose (Chrome or Edge). **Export** copies one lyne as text, **Export all** saves the profile's library as a file, and **Import** reads either. Lynes belong to the profile; the plans for the current attempt also show up under the fight on the Live page.
+
 ## Live feed
 
 `npm run dev` starts the site and the live bridge together. In mGBA, load the reader with the `dofile` line shown in the app (Live page, with a copy button). The connection dot in the top right pulses while the game is connected. The bundled reader writes a local snapshot to `RunAndBunStatus/live-state.json`. See [reader setup](./RunAndBunStatus/README.md) for configuration.
