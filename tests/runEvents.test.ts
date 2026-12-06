@@ -58,7 +58,7 @@ test('losing a trainer fight records the loss and every death seen in the exit e
   assert.equal((run.events?.at(-1) as any).result, 'lost');
 });
 
-test('a fainted wild Pokémon uses the area unless it is a dupe; fleeing stays undecided', () => {
+test('a wild battle ending without a catch uses the area unless it is a dupe', () => {
   const team = [mon('Treecko', 'p1')];
   const area = { areaKey: 'route101' };
   let run = recordBattle(emptyRun(), active(team, [mon('Zigzagoon', 'w1')], 'wild'), area, T);
@@ -72,7 +72,8 @@ test('a fainted wild Pokémon uses the area unless it is a dupe; fleeing stays u
 
   let fled = recordBattle(emptyRun(), active(team, [mon('Wurmple', 'w3')], 'wild'), area, T);
   fled = recordBattle(fled, exit(team, [mon('Wurmple', 'w3', 80)], 'wild'), area, T + 1);
-  assert.equal(fled.claims.route101, undefined);
+  assert.equal(fled.claims.route101.outcome, 'Failed');
+  assert.equal(fled.claims.route101.reason, 'Ended without a catch');
 });
 
 test('exit evidence from a fight that was not watched is ignored', () => {

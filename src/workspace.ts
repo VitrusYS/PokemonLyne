@@ -292,7 +292,11 @@ export function trackEncounters(
     const caught = [...next.party, ...next.box].find((m) => !seen.has(m.id) && m.species === wild.species);
     if (!caught) return next;
     const { lastWild, ...rest } = next;
-    if (rest.claims[wild.areaKey]) return rest;
+    const existing = rest.claims[wild.areaKey];
+    // Catch evidence can arrive after the battle-exit update (e.g. sent to the PC): it replaces an
+    // automatic "Failed" for this same Pokémon, never a result the player entered.
+    const replaceable = existing?.automatic && existing.outcome === 'Failed' && existing.species === wild.species;
+    if (existing && !replaceable) return rest;
     return {
       ...rest,
       claims: {
@@ -305,7 +309,10 @@ export function trackEncounters(
           automatic: true,
         },
       },
-      events: [...(rest.events ?? []), { kind: 'encounter', at: now, areaKey: wild.areaKey, species: caught.species, outcome: 'Caught' }],
+      events: [
+        ...(rest.events ?? []).filter((e) => !(replaceable && e.kind === 'encounter' && e.areaKey === wild.areaKey && e.outcome === 'Failed')),
+        { kind: 'encounter', at: now, areaKey: wild.areaKey, species: caught.species, outcome: 'Caught' },
+      ],
     };
   });
 }
