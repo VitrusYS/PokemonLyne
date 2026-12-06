@@ -30,10 +30,10 @@ export function useWorkspace() {
         db.current=await openDatabase();
         const loaded=await loadWorkspace(db.current,localStorage);
         if(cancelled)return;
-        saved.current={ws:loaded.rev?loaded.ws:undefined,rev:loaded.rev};
+        saved.current={ws:loaded.rev&&!loaded.fullWrite?loaded.ws:undefined,rev:loaded.rev};
         ref.current=loaded.ws;setWs(loaded.ws);
         if(loaded.migrated)setStatus(s=>({...s,notice:'Your earlier run was moved into profile “Main”.'}));
-        if(!loaded.rev)flush();
+        if(!loaded.rev||loaded.fullWrite)flush();
       }catch{
         const fallback=initialWorkspace();
         ref.current=fallback;setWs(fallback);

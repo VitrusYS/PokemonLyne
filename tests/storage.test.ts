@@ -51,3 +51,38 @@ test('backups restore the complete workspace and reject other files', async () =
   assert.equal((await loadWorkspace(db)).ws.profiles.length, 2);
   assert.equal(rev, 1);
 });
+
+test('recorded fights are stored one per record; only changed fights are rewritten', async () => {
+  const factory = new IDBFactory(), db = await openDatabase(factory);
+  let { ws } = await loadWorkspace(db);
+  const id = currentAttempt(ws).id;
+  const line = (n: number) => [{ id: 'n' + n, battle: { turn: n } }];
+  ws = updateRun(ws, id, (r) => ({ ...r, recorded: { a: line(1), b: line(2) } }));
+  let rev = await saveWorkspace(db, ws, undefined, 0);
+  const keys = async () => (await new Promise<IDBValidKey[]>((res) => { const r = db.transaction('records').objectStore('records').getAllKeys(); r.onsuccess = () => res(r.result); })).map(String).sort();
+  assert.deepEqual((await keys()).filter((k) => k.startsWith('rec:')), [`rec:${id}:a`, `rec:${id}:b`]);
+  const prev = ws;
+  ws = updateRun(ws, id, (r) => { const { a, ...rest } = r.recorded; return { ...r, recorded: { ...rest, c: line(3) } }; });
+  rev = await saveWorkspace(db, ws, prev, rev);
+  assert.deepEqual((await keys()).filter((k) => k.startsWith('rec:')), [`rec:${id}:b`, `rec:${id}:c`]);
+  const loaded = await loadWorkspace(await openDatabase(factory));
+  assert.deepEqual(Object.keys(currentAttempt(loaded.ws).run.recorded).sort(), ['b', 'c']);
+  assert.equal(loaded.fullWrite, false);
+});
+
+test('older saves with fights inside the run record load and ask for a full rewrite', async () => {
+  const factory = new IDBFactory(), db = await openDatabase(factory);
+  const { ws } = await loadWorkspace(db);
+  const id = currentAttempt(ws).id;
+  const tx = db.transaction('records', 'readwrite'), store = tx.objectStore('records');
+  store.put({ rev: 1, savedAt: 0, workspace: { ...ws, profiles: ws.profiles.map((p) => ({ ...p, attempts: p.attempts.map(({ run, ...a }) => a) })) } }, 'meta');
+  store.put({ ...currentAttempt(ws).run, recorded: { old: [{ id: 'x' }] } }, 'run:' + id);
+  await new Promise((r) => (tx.oncomplete = r));
+  const loaded = await loadWorkspace(db);
+  assert.equal(loaded.fullWrite, true);
+  assert.deepEqual(Object.keys(currentAttempt(loaded.ws).run.recorded), ['old']);
+  await saveWorkspace(db, loaded.ws, undefined, loaded.rev);
+  const again = await loadWorkspace(db);
+  assert.equal(again.fullWrite, false);
+  assert.deepEqual(Object.keys(currentAttempt(again.ws).run.recorded), ['old']);
+});

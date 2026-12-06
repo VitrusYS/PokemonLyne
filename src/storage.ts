@@ -39,22 +39,35 @@ const strip = (ws: Workspace): Meta['workspace'] => ({
 });
 const runsById = (ws: Workspace | undefined) =>
   new Map<string, RunData>(ws?.profiles.flatMap((p) => p.attempts.map((a): [string, RunData] => [a.id, a.run])) ?? []);
+// Recorded fights hold a full battle snapshot per turn and grow all run long, so each one is its
+// own record: a save rewrites the small run record and only the fights that changed.
+type StoredRun = Omit<RunData, 'recorded'> & { recorded?: RunData['recorded']; recordedIds?: string[] };
+const lineKey = (attemptId: string, lineId: string) => `rec:${attemptId}:${lineId}`;
+const baseRun = ({ recorded, ...run }: RunData): StoredRun => ({ ...run, recordedIds: Object.keys(recorded ?? {}) });
 
-export type Loaded = { ws: Workspace; rev: number; migrated: boolean };
+/** `fullWrite`: older data kept fights inside the run record; the next save must write everything. */
+export type Loaded = { ws: Workspace; rev: number; migrated: boolean; fullWrite?: boolean };
 
 export async function loadWorkspace(db: IDBDatabase, legacy?: Pick<Storage, 'getItem'>): Promise<Loaded> {
   const tx = db.transaction(STORE, 'readonly'), store = tx.objectStore(STORE);
   const meta = (await request(store.get('meta'))) as Meta | undefined;
   if (meta) {
+    let fullWrite = false;
+    const readRun = async (attemptId: string): Promise<Partial<RunData>> => {
+      const stored = (await request(store.get('run:' + attemptId))) as StoredRun | undefined;
+      if (!stored) return {};
+      const { recordedIds, recorded: inline, ...run } = stored;
+      if (inline) fullWrite = true;
+      const lines = await Promise.all((recordedIds ?? []).map(async (id) => [id, await request(store.get(lineKey(attemptId, id)))] as const));
+      return { ...run, recorded: { ...(inline ?? {}), ...Object.fromEntries(lines.filter(([, line]) => line)) } };
+    };
     const profiles = await Promise.all(
       meta.workspace.profiles.map(async (p: any) => ({
         ...p,
-        attempts: await Promise.all(
-          p.attempts.map(async (a: Omit<Attempt, 'run'>) => ({ ...a, run: (await request(store.get('run:' + a.id))) ?? {} })),
-        ),
+        attempts: await Promise.all(p.attempts.map(async (a: Omit<Attempt, 'run'>) => ({ ...a, run: await readRun(a.id) }))),
       })),
     );
-    return { ws: validateWorkspace({ ...meta.workspace, profiles }), rev: meta.rev, migrated: false };
+    return { ws: validateWorkspace({ ...meta.workspace, profiles }), rev: meta.rev, migrated: false, fullWrite };
   }
   // First start: copy the earlier single-run V2 save into profile "Main", attempt 1.
   let saved: any;
@@ -78,12 +91,30 @@ export async function saveWorkspace(db: IDBDatabase, ws: Workspace, previous: Wo
     throw new ConflictError();
   }
   const before = runsById(previous), after = runsById(ws);
-  for (const [id, run] of after) if (before.get(id) !== run) store.put(run, 'run:' + id);
-  for (const id of before.keys()) if (!after.has(id)) store.delete('run:' + id);
+  for (const [id, run] of after) {
+    const old = before.get(id);
+    if (old === run) continue;
+    store.put(baseRun(run), 'run:' + id);
+    const oldLines = old?.recorded ?? {};
+    for (const [lineId, line] of Object.entries(run.recorded ?? {}))
+      if (oldLines[lineId] !== line) store.put(line, lineKey(id, lineId));
+    for (const lineId of Object.keys(oldLines)) if (!run.recorded?.[lineId]) store.delete(lineKey(id, lineId));
+  }
+  for (const [id, run] of before)
+    if (!after.has(id)) {
+      store.delete('run:' + id);
+      for (const lineId of Object.keys(run.recorded ?? {})) store.delete(lineKey(id, lineId));
+    }
   if (!previous) {
-    // Full replace (first save or backup restore): remove runs of attempts that no longer exist.
+    // Full replace (first save or backup restore): remove records of attempts or fights that no longer exist.
     const keys = (await request(store.getAllKeys())) as string[];
-    for (const key of keys) if (key.startsWith('run:') && !after.has(key.slice(4))) store.delete(key);
+    for (const key of keys) {
+      if (key.startsWith('run:') && !after.has(key.slice(4))) store.delete(key);
+      if (key.startsWith('rec:')) {
+        const [, attemptId, lineId] = key.split(':');
+        if (!after.get(attemptId)?.recorded?.[lineId]) store.delete(key);
+      }
+    }
   }
   store.put({ rev: rev + 1, savedAt: Date.now(), workspace: strip(ws) } satisfies Meta, 'meta');
   await finished;
