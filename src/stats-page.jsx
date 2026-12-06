@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import {areas, claimKey, trainers} from './catalog';
+import {areas, claimKey, splitName, trainers} from './catalog';
 import {attemptsFor, computeStats} from './stats';
 import {activeProfile, currentAttempt} from './workspace';
 import {Heading, Sprite} from './shared';
@@ -8,6 +8,7 @@ const areaNames = new Map(areas.map(a => [claimKey(a), a.name.match(/^Route \d+/
 export const statNames = {
   area: key => areaNames.get(key),
   trainer: id => trainers.find(t => t.id === id)?.name,
+  split: splitName,
 };
 const date = time => new Date(time).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 
@@ -69,6 +70,8 @@ export function StatsPage({ws}) {
     ['Caught', stats.caught],
     ['Failed encounters', stats.failed],
     stats.bagUses > 0 && ['Healed from the bag ≈', stats.bagUses],
+    stats.revives > 0 && ['Revives', stats.revives],
+    stats.ruleBreaks > 0 && ['Rule breaks', stats.ruleBreaks],
   ].filter(Boolean);
   const empty = stats.groups.flatMap(g => g.rankings).filter(r => !r.items.length);
   return <>

@@ -20,6 +20,8 @@ export type RunStats = {
   deaths: number;
   kos: number;
   bagUses: number;
+  revives: number;
+  ruleBreaks: number;
   /** Most trainer wins reached in a single attempt. */
   furthest: number;
   // Kept as direct fields for the overview tile and older callers.
@@ -33,7 +35,12 @@ export type RunStats = {
   graveyard: GraveEntry[];
 };
 
-type Names = { area?: (key: string) => string | undefined; trainer?: (id: string) => string | undefined };
+type Names = {
+  area?: (key: string) => string | undefined;
+  trainer?: (id: string) => string | undefined;
+  /** Progression split (gym section) a trainer belongs to. */
+  split?: (trainerId: string) => string | undefined;
+};
 class Tally {
   map = new Map<string, { count: number; detail?: string }>();
   add(key: string | undefined, n = 1, detail?: string) {
@@ -81,10 +88,10 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
     killers: new Tally(), killerMoves: new Tally(), deathAreas: new Tally(), deathTrainers: new Tally(), runEnders: new Tally(),
     koEvents: new Tally(), sacrificed: new Tally(), caughtSpecies: new Tally(), starters: new Tally(), speciesTurns: new Tally(),
     speciesFights: new Tally(), moveUses: new Tally(), moveDamage: new Tally(), moveBiggest: new Tally(), items: new Tally(),
-    longest: new Tally(), fastest: new Tally(), toughest: new Tally(),
+    longest: new Tally(), fastest: new Tally(), toughest: new Tally(), levels: new Tally(), lifespan: new Tally(), deathSplits: new Tally(),
   };
   const mon = Object.fromEntries(MON_FIELDS.map(([key]) => [key, new Tally()])) as Record<keyof MonStat, Tally>;
-  const s = { attempts: attempts.length, resets: 0, wipes: 0, wins: 0, losses: 0, flawless: 0, caught: 0, failed: 0, deaths: 0, kos: 0, bagUses: 0, furthest: 0 };
+  const s = { attempts: attempts.length, resets: 0, wipes: 0, wins: 0, losses: 0, flawless: 0, caught: 0, failed: 0, deaths: 0, kos: 0, bagUses: 0, revives: 0, ruleBreaks: 0, furthest: 0 };
   const graveyard: GraveEntry[] = [];
   const trainerName = (id?: string, fallback?: string) => (id ? names.trainer?.(id) ?? fallback ?? id : fallback);
   const fastestWins: { label: string; turns: number }[] = [];
@@ -145,6 +152,15 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
         t.deathAreas.add(event.areaKey && (names.area?.(event.areaKey) ?? event.areaKey));
         t.deathTrainers.add(trainerName(event.trainerId, event.killer?.trainerName));
         graveyard.push({ ...event, attempt: attempt.number });
+        if (event.trainerId) t.deathSplits.add(names.split?.(event.trainerId));
+        const fights = run.monStats?.[event.monId]?.fights;
+        if (fights) t.lifespan.max(monLabel(event) + suffix, fights);
+      } else if (event.kind === 'level') {
+        t.levels.add(monLabel(event) + suffix, event.to - event.from);
+      } else if (event.kind === 'revive') {
+        s.revives++;
+      } else if (event.kind === 'rule') {
+        s.ruleBreaks++;
       } else if (event.kind === 'ko') {
         s.kos++;
         t.koEvents.add(monLabel(event) + suffix);
@@ -156,7 +172,11 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
   const fastest = fastestWins.sort((a, b) => a.turns - b.turns || a.label.localeCompare(b.label)).slice(0, 5).map((f) => ({ label: f.label, count: f.turns }));
   const koLeaders = mon.kos.map.size ? mon.kos.top() : t.koEvents.top();
   const ranking = (id: string, title: string, items: Count[], unit?: string, estimated = false): Ranking => ({ id, title, items, unit, ...(estimated ? { estimated } : {}) });
-  const monRankings = MON_FIELDS.map(([key, title, unit]) => ranking('mon-' + key, title, key === 'kos' ? koLeaders : mon[key].top(), unit));
+  const monRankings = [
+    ...MON_FIELDS.map(([key, title, unit]) => ranking('mon-' + key, title, key === 'kos' ? koLeaders : mon[key].top(), unit)),
+    ranking('levels', 'Most levels gained', t.levels.top(), 'levels'),
+    ranking('lifespan', 'Longest-lived fallen', t.lifespan.top(), 'fights'),
+  ];
   const groups: RankingGroup[] = [
     { id: 'pokemon', title: 'Your Pokémon', rankings: monRankings },
     {
@@ -177,6 +197,7 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
         ranking('killer-moves', 'Deadliest enemy moves', t.killerMoves.top(), 'kills'),
         ranking('death-trainers', 'Deadliest trainers', t.deathTrainers.top(), 'deaths'),
         ranking('death-areas', 'Where Pokémon died', t.deathAreas.top(), 'deaths'),
+        ranking('death-splits', 'Deaths per split', t.deathSplits.top(8), 'deaths'),
         ranking('longest', 'Longest fights', t.longest.top(), 'turns'),
         ranking('fastest', 'Fastest wins', fastest, 'turns'),
         ranking('toughest', 'Toughest fights', t.toughest.top(), 'HP lost'),

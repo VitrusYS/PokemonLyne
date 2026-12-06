@@ -4,7 +4,7 @@ import {effectiveness,familyFor,natureTitle,natureTone,areas,areaFor,choices,cla
 import {useBridge,useWorkspace} from './state';
 import {attemptForSave,correctionOf,currentAttempt,findAttempt,observe,trackEncounters,undoCorrection,updateRun} from './workspace';
 import {RuleNotices,UndoToast} from './rule-notices';
-import {recordBattle,revive} from './runEvents';
+import {recordBattle,recordLevelUps,revive} from './runEvents';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {StatsPage} from './stats-page';
 import {TeamPage} from './team-page';
@@ -128,6 +128,7 @@ function Main({store}) {
         if(area)next=updateRun(next,lineAttempt,r=>r.visited[claimKey(area)]?r:{...r,visited:{...r.visited,[claimKey(area)]:true}});
         const owned=run=>[...run.party,...run.box,...Object.values(run.claims).filter(c=>c.outcome==='Caught')];
         if(before)next=trackEncounters(next,lineAttempt,before,b,area&&claimKey(area),Date.now(),species=>owned(before).some(m=>familyFor(m.species)===familyFor(species)));
+        if(before)next=updateRun(next,lineAttempt,r=>recordLevelUps(r,before.party,{areaKey:area&&claimKey(area)}));
         const trainer=matchTrainer(b.trainerName);
         next=updateRun(next,lineAttempt,r=>recordBattle(r,b,{
           areaKey:area&&claimKey(area),trainerId:trainer?.id,trainerName:trainer?.name||b.trainerName,

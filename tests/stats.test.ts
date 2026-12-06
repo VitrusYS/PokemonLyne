@@ -71,3 +71,24 @@ test('per-Pokémon, move, fight and species rankings come from the tallies', () 
   assert.deepEqual(find('toughest')[0], { label: 'Rick', count: 90 });
   assert.deepEqual(find('species-turns')[0], { label: 'Treecko', count: 9 });
 });
+
+test('levels gained, lifespan of the fallen, deaths per split, revives and rule breaks', () => {
+  const run = {
+    ...emptyRun(),
+    monStats: { m1: { species: 'Treecko', fights: 7 } as any },
+    events: [
+      { kind: 'level', at: 1, monId: 'm1', species: 'Treecko', nickname: 'Leaf', from: 5, to: 7 },
+      { kind: 'level', at: 2, monId: 'm1', species: 'Treecko', nickname: 'Leaf', from: 7, to: 8 },
+      { kind: 'death', at: 3, monId: 'm1', species: 'Treecko', nickname: 'Leaf', level: 8, trainerId: 't1' },
+      { kind: 'revive', at: 4, monId: 'm1', species: 'Treecko' },
+      { kind: 'rule', at: 5, rule: 'dead-used', monId: 'm1', species: 'Treecko' },
+    ],
+  } as any;
+  const stats = computeStats([{ status: 'active', number: 1, run }], { split: (id) => (id === 't1' ? 'Brawly' : undefined) });
+  const rank = (id: string) => stats.groups.flatMap((g) => g.rankings).find((r) => r.id === id)!.items;
+  assert.deepEqual(rank('levels'), [{ label: 'Leaf (Treecko)', count: 3 }]);
+  assert.deepEqual(rank('lifespan'), [{ label: 'Leaf (Treecko)', count: 7 }]);
+  assert.deepEqual(rank('death-splits'), [{ label: 'Brawly', count: 1 }]);
+  assert.equal(stats.revives, 1);
+  assert.equal(stats.ruleBreaks, 1);
+});
