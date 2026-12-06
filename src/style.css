@@ -380,3 +380,5 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .claim-result{display:flex;gap:10px;align-items:center;padding:8px 10px;margin-bottom:8px;border-radius:8px;border:1px solid #6f9a63;background:#2b3a2c}
 .claim-result[data-outcome=Failed]{border-color:#9a6a63;background:#3b2a28}
 .claim-result>div{display:grid}
+
+.encounter-node[data-muted]{opacity:.6}
