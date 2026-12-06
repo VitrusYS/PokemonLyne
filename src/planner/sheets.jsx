@@ -20,8 +20,15 @@ export function Hp({value,wide}) {
 }
 
 /** Small card for a Pokémon with its marker colour against the current enemy. */
-export function MonChip({mon,v,active,onClick,children,label}) {
-  return <div className="mon-chip" data-active={active||undefined} style={v?{'--verdict':v.color}:undefined} title={v?`${v.label} · ${speedWord[v.speed]}`:undefined}>
+export function MonChip({mon,v,active,onClick,children,label,compact}) {
+  const hint=[`${mon.nickname||mon.species} · Lv ${mon.level}`,mon.item,v&&`${v.label} · ${speedWord[v.speed]}`].filter(Boolean).join('\n');
+  if(compact)return <div className="mon-chip compact" style={v?{'--verdict':v.color}:undefined} title={hint}>
+    <button className="mon-chip-main" onClick={onClick} aria-label={label||mon.species}>
+      <Sprite name={mon.species} size={36}/>
+      {mon.item && <span className="mon-chip-item"><ItemArt name={mon.item}/></span>}
+    </button>{children}
+  </div>;
+  return <div className="mon-chip" data-active={active||undefined} style={v?{'--verdict':v.color}:undefined} title={hint}>
     <button className="mon-chip-main" onClick={onClick} aria-label={label||mon.species}>
       <Sprite name={mon.species} size={40}/>
       <span className="mon-chip-text"><b>{mon.nickname||mon.species}</b><small>Lv {mon.level}{v&&<> · <span data-speed={v.speed}>{speedMark[v.speed]}</span></>}</small><Hp value={mon.hp}/></span>
