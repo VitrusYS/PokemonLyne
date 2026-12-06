@@ -34,7 +34,7 @@ export function TrainerArt({name}) {
   return src ? <img className="trainer-art" alt="" loading="lazy" src={src} onError={e=>e.currentTarget.hidden=true}/> : null;
 }
 export function ItemArt({name}) {
-  return name && <img className="item-art" alt="" loading="lazy" src={spriteBase+'items/'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png'}
+  return name && <img className="item-art" alt="" loading="lazy" src={spriteBase+'items/'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png'}
     onError={e=>e.currentTarget.hidden=true}/>;
 }
 export const colorStyle = type => ({'--move-color':TYPE_COLORS[type]||TYPE_COLORS.Normal});

@@ -1,3 +1,4 @@
+import {WildPanel} from './wild-panel';
 import {useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {battleSpeeds} from './engine';
@@ -110,14 +111,13 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
   const next=nextTrainer(run);
   const foe=live&&activeMon(battle,'foe');
   const wild=live&&battle.liveInfo?.battleType==='wild';
-  const dupe=wild&&[...run.party,...run.box,...Object.values(run.claims).filter(c=>c.outcome==='Caught')].some(m=>familyFor(m.species)===familyFor(foe.species));
   const [ownSpeed,foeSpeed]=live?battleSpeeds(battle):[];
   const switchBattle=live && Number.isInteger(swap) && battle.team[swap]?.hp>0 ? {...battle,active:swap}:null;
   return <><Heading title={live?(wild?'Wild encounter':'Live Battle'):'Live'}><span className="connection" role="status">{feed.label}</span></Heading>
     <BattleBar crit={crit} setCrit={setCrit}>{live?<button onClick={()=>openCalculator(battle)}>Switch to calculator</button>:
       <button onClick={()=>setLive(!useLive)}>{useLive?'Pause live tracking':'Resume live tracking'}</button>}</BattleBar>
-    {live?<><div className="row live-context"><strong>{wild?foe.species:battle.trainerName||'Trainer battle'}</strong>
-      <span>{wild?(dupe?'Duplicate family':area&&run.claims[claimKey(area)]?'Encounter used':area?'Eligible':'Unknown area'):'Turn '+(battle.turn||1)}</span></div>
+    {live?<>{wild?<WildPanel battle={battle} run={run} area={area} claim={area&&run.claims[claimKey(area)]}/>
+      :<div className="row live-context"><strong>{battle.trainerName||'Trainer battle'}</strong><span>{'Turn '+(battle.turn||1)}</span></div>}
       <div className={'live-scene'+(battle.weather==='Rain'?' rain':'')}>
         <Tags items={[battle.weather,battle.terrain&&battle.terrain+' Terrain',battle.trickRoom&&'Trick Room']}/>
         <div className="calc-columns"><LiveMon {...{battle,swap,setSwap}} side="player"/><LiveMon {...{battle,swap,setSwap}} side="foe"/></div>
@@ -134,7 +134,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       {switchBattle&&<section className="panel stack"><header><h2>Switch to {switchBattle.team[swap].species}</h2><button onClick={()=>setSwap(null)}>Close</button></header>
         {matchMoves(switchBattle,'foe',crit).filter(Boolean).map(row=><div className="row" key={row.slot}>{row.name}{row.name==='Sucker Punch'?<span>Fails on switch</span>:<Result row={row}/>}</div>)}</section>}
       <BattleLine {...{observed,planned}} onLoad={load}/>
-    </>:<>{useLive&&feed.label!=='Connected'&&<LuaSetup/>}<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
+    </>:<>{useLive&&['waiting','Connecting','Bridge unavailable'].includes(feed.label)&&<LuaSetup/>}{feed.label==='stale'&&<p className="muted">The game stopped sending updates. It may be paused or closed.</p>}<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
       <div className="sprite-list">{[...new Set(area.methods.flatMap(m=>slotsByRate(m).map(([s])=>s)))].slice(0,8).map(n=><Sprite name={n} key={n}/>)}</div></>:<span className="muted">Waiting for location</span>}</section>
       {next&&<a className="panel stack" href={pathFor('trainer',next.id)}><h2>Upcoming trainer</h2><strong>{next.name}</strong><span className="muted">{next.location}</span></a>}</div></>}
   </>;
