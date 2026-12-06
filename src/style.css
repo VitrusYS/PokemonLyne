@@ -254,7 +254,10 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .dot[data-live=tracking]{animation:live-pulse 2.6s ease-in-out infinite}
 @keyframes live-pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--profile) 70%,transparent)}50%{box-shadow:0 0 0 5px color-mix(in srgb,var(--profile) 0%,transparent);transform:scale(1.15)}}
 @media (prefers-reduced-motion:reduce){.dot[data-live=tracking]{animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--profile) 35%,transparent)}}
-.iv-mini [data-nature] b{color:inherit}
+.iv-mini b[data-iv=top]{color:#9fe08a}
+.iv-mini b[data-iv=good]{color:var(--sage)}
+.iv-mini b[data-iv=mid]{color:#e8c86a}
+.iv-mini b[data-iv=low]{color:#f2a9ab}
 
 /* Deaths */
 [data-dead] img{filter:grayscale(1) brightness(.7)}
