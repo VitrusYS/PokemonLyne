@@ -33,7 +33,7 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .lyne-start header input:hover,.lyne-start header input:focus{border-color:var(--line);background:var(--surface)}
 .lyne-start .trainer-art{width:36px;height:44px}
 .lyne-teams{display:grid;gap:2px}
-.lyne-teams>div{display:flex;flex-wrap:wrap;gap:1px}
+.lyne-teams>div{display:grid;grid-template-columns:repeat(6,1fr);justify-items:center;align-items:center;gap:4px;padding:3px 0}
 .lyne-teams>div+div{border-top:1px dashed var(--line);padding-top:2px}
 .lyne-matchup{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;padding:6px;border-radius:8px;border:2px solid var(--verdict,var(--line));background:color-mix(in srgb,var(--verdict,transparent) 10%,var(--surface))}
 .lyne-side{display:flex;align-items:center;gap:4px;min-width:0}
@@ -160,3 +160,6 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .mon-chip.compact .mon-chip-item{position:absolute;right:1px;bottom:1px}
 .mon-chip.compact .mon-chip-item .item-art{width:16px;height:16px}
 .box-row{gap:4px}
+.team-row .mon-chip-main{width:172px;grid-template-columns:40px 1fr auto}
+.team-row,.box-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,max-content));gap:6px}
+.team-row{grid-template-columns:repeat(auto-fill,172px)}
