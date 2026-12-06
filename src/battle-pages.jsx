@@ -93,6 +93,15 @@ function LiveMon({battle,side,swap,setSwap}) {
     })}</div>
   </section>;
 }
+function LuaSetup() {
+  const [copied,setCopied]=useState(false);
+  const command=typeof __LUA_COMMAND__==='string'?__LUA_COMMAND__:'';
+  return <section className="panel stack lua-setup">
+    <h2>Connect your game</h2>
+    <span className="muted">In mGBA open your Run &amp; Bun ROM, then Tools → Scripting, and paste this line into the console:</span>
+    {command&&<div className="row"><code>{command}</code><button onClick={()=>navigator.clipboard?.writeText(command).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);})}>{copied?'Copied':'Copy'}</button></div>}
+  </section>;
+}
 export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive}) {
   const [swap,setSwap]=useState(null);
   const battle=feed.state?.battle;
@@ -106,7 +115,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
   const switchBattle=live && Number.isInteger(swap) && battle.team[swap]?.hp>0 ? {...battle,active:swap}:null;
   return <><Heading title={live?(wild?'Wild encounter':'Live Battle'):'Live'}><span className="connection" role="status">{feed.label}</span></Heading>
     <BattleBar crit={crit} setCrit={setCrit}>{live?<button onClick={()=>openCalculator(battle)}>Switch to calculator</button>:
-      <button onClick={()=>setLive(!useLive)}>{useLive?'Disconnect bridge':'Connect bridge'}</button>}</BattleBar>
+      <button onClick={()=>setLive(!useLive)}>{useLive?'Pause live tracking':'Resume live tracking'}</button>}</BattleBar>
     {live?<><div className="row live-context"><strong>{wild?foe.species:battle.trainerName||'Trainer battle'}</strong>
       <span>{wild?(dupe?'Duplicate family':area&&run.claims[claimKey(area)]?'Encounter used':area?'Eligible':'Unknown area'):'Turn '+(battle.turn||1)}</span></div>
       <div className={'live-scene'+(battle.weather==='Rain'?' rain':'')}>
@@ -125,8 +134,8 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       {switchBattle&&<section className="panel stack"><header><h2>Switch to {switchBattle.team[swap].species}</h2><button onClick={()=>setSwap(null)}>Close</button></header>
         {matchMoves(switchBattle,'foe',crit).filter(Boolean).map(row=><div className="row" key={row.slot}>{row.name}{row.name==='Sucker Punch'?<span>Fails on switch</span>:<Result row={row}/>}</div>)}</section>}
       <BattleLine {...{observed,planned}} onLoad={load}/>
-    </>:<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
+    </>:<>{useLive&&feed.label!=='Connected'&&<LuaSetup/>}<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
       <div className="sprite-list">{[...new Set(area.methods.flatMap(m=>slotsByRate(m).map(([s])=>s)))].slice(0,8).map(n=><Sprite name={n} key={n}/>)}</div></>:<span className="muted">Waiting for location</span>}</section>
-      {next&&<a className="panel stack" href={pathFor('trainer',next.id)}><h2>Upcoming trainer</h2><strong>{next.name}</strong><span className="muted">{next.location}</span></a>}</div>}
+      {next&&<a className="panel stack" href={pathFor('trainer',next.id)}><h2>Upcoming trainer</h2><strong>{next.name}</strong><span className="muted">{next.location}</span></a>}</div></>}
   </>;
 }

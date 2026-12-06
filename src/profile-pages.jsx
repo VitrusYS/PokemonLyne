@@ -37,11 +37,18 @@ export function useConfirm() {
   return [confirm, dialog];
 }
 
-export function ProfileChip({ws}) {
+const liveText = {
+  tracking: 'Connected to your game',
+  elsewhere: 'Game connected, but not tracked in this attempt',
+  off: 'Game not connected',
+};
+/** `live`: 'tracking' (pulses), 'elsewhere' or 'off'. */
+export function ProfileChip({ws, live = 'off'}) {
   const profile = activeProfile(ws), attempt = currentAttempt(ws);
   return (
-    <a className="profile-chip" href={pathFor('profiles')} style={{'--profile': profile.color}} title="Profiles and attempts">
-      <span className="dot" aria-hidden="true"/>
+    <a className="profile-chip" href={pathFor('profiles')} style={{'--profile': profile.color}} title={liveText[live] + ' · Profiles and attempts'}>
+      <span className="dot" data-live={live} aria-hidden="true"/>
+      <span className="visually-hidden">{liveText[live]}.</span>
       <strong>{profile.name}</strong>
       <span>Attempt {attempt.number}{attempt.status !== 'active' ? ' · ' + statusText[attempt.status] : ''}</span>
     </a>

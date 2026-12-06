@@ -13,6 +13,8 @@ export type RunData = {
   enabledMethods: Record<string, boolean>;
   lines: Record<string, any[]>;
   recorded: Record<string, any[]>;
+  /** Last wild encounter seen in this attempt, used to recognise the catch afterwards. */
+  lastWild?: { areaKey: string; species: string; at: number };
 };
 export type AttemptStatus = 'active' | 'wiped' | 'ended' | 'reset';
 export type Attempt = {
@@ -35,7 +37,8 @@ export type Workspace = {
   schema: 2;
   activeProfileId: string;
   profiles: Profile[];
-  settings: { useLive: boolean };
+  /** Live tracking runs by default; the player can pause it. */
+  settings: { livePaused: boolean };
   prompt?: Prompt;
   /** Games the player chose not to track; the feed keeps showing but nothing is recorded. */
   ignoredSaveKeys?: string[];
@@ -71,10 +74,10 @@ function newAttempt(number: number, now: number, saveKey?: string, playerName?: 
 export function newProfile(name: string, color = PROFILE_COLORS[0], now = Date.now()): Profile {
   return { id: uid(), name: name.trim() || 'Profile', color, createdAt: now, attempts: [newAttempt(1, now)] };
 }
-export function initialWorkspace(now = Date.now(), run?: Partial<RunData>, useLive = false): Workspace {
+export function initialWorkspace(now = Date.now(), run?: Partial<RunData>): Workspace {
   const profile = newProfile('Main', PROFILE_COLORS[0], now);
   if (run) profile.attempts[0].run = { ...emptyRun(), ...run };
-  return { schema: 2, activeProfileId: profile.id, profiles: [profile], settings: { useLive } };
+  return { schema: 2, activeProfileId: profile.id, profiles: [profile], settings: { livePaused: false } };
 }
 
 export const activeProfile = (ws: Workspace) =>
@@ -247,6 +250,49 @@ export function observe(ws: Workspace, battle: Battle, now = Date.now(), playerN
   return { ws, attemptId: attempt.id, recording: true };
 }
 
+// ---- Encounters ----
+/**
+ * Remembers the wild Pokémon the player is facing in an area and marks the area as caught when a
+ * new Pokémon of that species shows up in the team or box afterwards. Areas that already have a
+ * result keep it. Failed attempts are not inferred here.
+ */
+export function trackEncounters(
+  ws: Workspace,
+  attemptId: string,
+  before: RunData,
+  battle: Battle,
+  areaKey?: string,
+  now = Date.now(),
+): Workspace {
+  return updateRun(ws, attemptId, (run) => {
+    let next = run;
+    const foe = battle.foes?.[battle.opponent];
+    if (battle.liveInfo?.phase === 'active' && battle.liveInfo.battleType === 'wild' && areaKey && foe)
+      if (next.lastWild?.areaKey !== areaKey || next.lastWild.species !== foe.species)
+        next = { ...next, lastWild: { areaKey, species: foe.species, at: now } };
+    const wild = next.lastWild;
+    if (!wild) return next;
+    const seen = new Set([...before.party, ...before.box].map((m) => m.id));
+    const caught = [...next.party, ...next.box].find((m) => !seen.has(m.id) && m.species === wild.species);
+    if (!caught) return next;
+    const { lastWild, ...rest } = next;
+    if (rest.claims[wild.areaKey]) return rest;
+    return {
+      ...rest,
+      claims: {
+        ...rest.claims,
+        [wild.areaKey]: {
+          outcome: 'Caught',
+          species: caught.species,
+          ...(caught.nickname ? { nickname: caught.nickname } : {}),
+          date: now,
+          automatic: true,
+        },
+      },
+    };
+  });
+}
+
 // ---- Prompt answers ----
 /** New game belongs to the chosen profile: its running attempt ends as a reset. */
 export function assignNewGame(ws: Workspace, profileId: string, now = Date.now()): Workspace {
@@ -302,7 +348,7 @@ export function validateWorkspace(value: any): Workspace {
   const ws = value as Workspace;
   return {
     ...ws,
-    settings: { useLive: !!ws.settings?.useLive },
+    settings: { livePaused: !!ws.settings?.livePaused },
     activeProfileId: ws.profiles.some((p) => p.id === ws.activeProfileId) ? ws.activeProfileId : ws.profiles[0].id,
     profiles: ws.profiles.map((p) => ({
       ...p,
