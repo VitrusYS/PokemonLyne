@@ -65,6 +65,29 @@ export function Overview({run}) {
       <div className="encounter-scroll">{available.length?available.map(area=><a key={area.id} href={pathFor('route',area.id)}><strong>{area.name}</strong><EncounterSprites area={area} run={run} limit={8}/></a>):<a href={pathFor('routes')} className="muted">Browse routes</a>}</div>
     </section><Stats run={run}/></aside></div><Timeline run={run} compact/></>;
 }
+/** Areas with wild encounters but no trainers in the progression (e.g. Route 101). */
+const encounterOnlyAreas=areas.filter(a=>(a.methods.length||a.specials.length)&&!trainers.some(t=>areaFor(t.location)?.id===a.id));
+/** Inserts encounter-only areas, in route order, between the trainers whose areas surround them. */
+function withEncounterAreas(list) {
+  const out=[], placed=new Set(), start=trainers.indexOf(list[0]);
+  let floor=start>0?areaFor(trainers[start-1].location)?.order??-1:-1;
+  for(const trainer of list){
+    const order=areaFor(trainer.location)?.order;
+    if(order!==undefined){
+      for(const area of encounterOnlyAreas)
+        if(!placed.has(area.id)&&area.order>floor&&area.order<order){placed.add(area.id);out.push({area});}
+      floor=Math.max(floor,order);
+    }
+    out.push({trainer});
+  }
+  return out;
+}
+function EncounterNode({area,run,claim,deaths,muted}) {
+  return <a className="tile encounter-node" href={pathFor('route',area.id)} data-muted={muted||undefined} data-tone={claim?.outcome==='Failed'?'failed':claim?.outcome==='Caught'?'won':'open'}>
+    <strong>{claim?.nickname || claim?.species || 'Encounter'}</strong>{claim?.species?<Sprite name={claim.species}/>:<EncounterSprites area={area} run={run} limit={5}/>}
+    {deaths.length>0&&<DeathMarks deaths={deaths}/>}
+  </a>;
+}
 export function Timeline({run,compact=false}) {
   const next=nextTrainer(run), nextIndex=trainers.indexOf(next);
   const scroll=useRef(null);
@@ -89,17 +112,20 @@ export function Timeline({run,compact=false}) {
   return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2>
     {compact?<a className="button" href={pathFor('timeline')}>Open timeline</a>:
       <button onClick={()=>setFullRoute(v=>!v)}>{fullRoute?'Back to next trainer':'Full route'}</button>}</header>
-    {fullRoute?<RouteMap run={run} next={next} cursor={cursor}/>:<div ref={scroll} className={'timeline-scroll'+(next?' timeline-centered':'')} tabIndex={0} aria-label="Scroll through trainer progression">{shown.map((trainer,i)=>{
-      const prev=shown[i-1], starts=prev?.location!==trainer.location;
+    {fullRoute?<RouteMap run={run} next={next} cursor={cursor}/>:<div ref={scroll} className={'timeline-scroll'+(next?' timeline-centered':'')} tabIndex={0} aria-label="Scroll through trainer progression">{withEncounterAreas(shown).map((item,i,list)=>{
+      if(item.area){
+        const area=item.area, claim=run.claims[claimKey(area)], here=deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area));
+        return <div className="event-group route-start" key={'area-'+area.id}><small>{area.name}</small><div className="event-row">
+          <EncounterNode area={area} run={run} claim={claim} deaths={here} muted={!claim&&!run.visited[claimKey(area)]}/></div></div>;
+      }
+      const trainer=item.trainer, prev=list.slice(0,i).reverse().find(x=>x.trainer)?.trainer;
+      const starts=prev?.location!==trainer.location||!!list[i-1]?.area;
       const area=areaFor(trainer.location), claim=area && run.claims[claimKey(area)];
       const encounter=area && starts && !seen.has(area.id) && (area.methods.length || area.specials.length) && (run.visited[claimKey(area)] || claim);
       if(encounter) seen.add(area.id);
       return <div className={'event-group'+(starts?' route-start':'')+(trainer.optional?' optional':'')} key={trainer.id}>
         <small>{starts?trainer.location:'\u00a0'}</small><div className="event-row">
-          {encounter?<a className="tile encounter-node" href={pathFor('route',area.id)} data-tone={claim?.outcome==='Failed'?'failed':claim?.outcome==='Caught'?'won':'open'}>
-            <strong>{claim?.nickname || claim?.species || 'Encounter'}</strong>{claim?.species?<Sprite name={claim.species}/>:<EncounterSprites area={area} run={run} limit={5}/>}
-            {(()=>{const here=deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area));return here.length?<DeathMarks deaths={here}/>:null;})()}
-          </a>:null}
+          {encounter?<EncounterNode area={area} run={run} claim={claim} deaths={deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area))}/>:null}
           <TrainerTile trainer={trainer} deaths={deaths.filter(d=>d.trainerId===trainer.id)}
             label={trainer.optional?'Optional':run.wins[trainer.id]?'Won':lost.has(trainer.id)?'Lost':undefined}
             state={trainer===next&&!lost.has(trainer.id)?'current':run.wins[trainer.id]?'won':lost.has(trainer.id)?'lost':'future'}/>
