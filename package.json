@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "vite preview",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.cjs",
     "live:bridge": "node RunAndBunStatus/bridge/server.mjs --origin http://127.0.0.1:5174 --origin http://localhost:5174"
   },
   "dependencies": {
