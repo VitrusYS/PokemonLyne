@@ -75,6 +75,7 @@ export const StartNode=memo(function StartNode({data}) {
       <DetailsButton data={data} nodeId="start"/>
       {!lyne.readOnly && <button onClick={()=>setReady(ready?null:a.checkReady(lyne))} aria-pressed={!!ready}>{ready?'Hide check':'Check team'}</button>}
       {!lyne.readOnly && <button onClick={()=>a.useGameTeam(lyne.id)}>Use game team</button>}
+      {!lyne.readOnly && <button onClick={()=>a.takeStateFrom(lyne)} title="Copy your team as it is after a turn of another lyne">Take state from…</button>}
       <button className="primary" onClick={()=>a.planFrom(lyne,'start')}>Plan first turn</button>
       <button onClick={()=>a.exportLyne(lyne)}>{data.copied?'Copied':'Export'}</button>
       <button className="minimal danger-text" onClick={()=>a.removeLyne(lyne)}>Delete</button>
