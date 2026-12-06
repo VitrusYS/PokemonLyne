@@ -8,6 +8,7 @@ import {recordBattle,recordLevelUps,revive} from './runEvents';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {StatsPage} from './stats-page';
 import {TeamPage} from './team-page';
+import {LinesPage,lineEditor} from './lines-page';
 import {AreaIndex,Overview,RoutePage,Timeline,TrainerPage} from './run-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
 import {BattleLine,LivePage,Planner,observedEvents} from './battle-pages';
@@ -172,14 +173,10 @@ function Main({store}) {
   else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer}/>;
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
-  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={run.lines[liveKey]||[]} load={node=>load(node,liveKey)}/>;
+  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} edit={lineEditor(change,liveKey)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={run.lines[liveKey]||[]} load={node=>load(node,liveKey)}/>;
   else if(page==='calculator')body=<Calculator battle={draft} onChange={setDraft} {...{crit,setCrit,actions,setActions}}>
-    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} battle={draft} onAppend={add} load={load}/></Calculator>;
-  else if(page==='planner')body=<><Heading title="Line planner"><a className="button" href={pathFor('calculator')}>Calculator</a></Heading>
-    {!Object.keys(run.lines).length&&!Object.keys(run.recorded).length&&<span className="muted">No battle lines</span>}
-    {Object.entries(run.lines).map(([key,nodes])=><section className="panel section-gap" key={key}><h2>{trainers.find(t=>t.id===key)?.name||'Battle plan'}</h2><BattleLine planned={nodes} onLoad={node=>load(node,key)}/></section>)}
-    {Object.entries(run.recorded).reverse().map(([key,nodes])=><section className="panel section-gap" key={key}><h2>{nodes[0].battle.trainerName||nodes[0].battle.foes[0]?.species||'Recorded battle'}</h2>
-      <BattleLine observed={nodes} planned={(run.lines[nodes[0].key]||[]).filter(n=>nodes.some(obs=>obs.id===n.parent))} onLoad={node=>load(node,nodes[0].key)}/></section>)}</>;
+    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lineEditor(change,lineKey)} battle={draft} onAppend={add} load={load}/></Calculator>;
+  else if(page==='planner')body=<LinesPage run={run} change={change} load={load}/>;
   else if(page==='stats')body=<StatsPage ws={ws}/>;
   else if(page==='profiles')body=<ProfilesPage ws={ws} update={update} replace={store.replace}/>;
   else if(page==='credits')body=<Credits/>;

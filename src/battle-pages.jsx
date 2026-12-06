@@ -1,6 +1,7 @@
 import {WildPanel} from './wild-panel';
 import {residualDamage,switchEntry} from './battleEffects';
 import {planLanes,planOutcome} from './battleLine';
+import {describeAction} from './lines';
 import {useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {battleSpeeds} from './engine';
@@ -21,29 +22,61 @@ export function observedEvents(from,to) {
     return events;
   });
 }
-export function BattleLine({observed=[],planned=[],selected,onLoad}) {
-  const [events,setEvents]=useState(null);
-  function nodes(line,isPlan=false) {
+/**
+ * Recorded turns on top, planned turns underneath, each plan in the column after the turn it
+ * branches from. Clicking a turn opens its details; `edit` enables naming, notes, tags and deleting.
+ */
+export function BattleLine({observed=[],planned=[],selected,onLoad,edit}) {
+  const [focus,setFocus]=useState(null);
+  const all=[...observed,...planned], current=all.find(n=>n.id===focus);
+  const isPlan=current&&planned.some(n=>n.id===current.id);
+  function nodes(line,plan=false) {
     return line.map((node,index)=>{
       const player=activeMon(node.battle,'player'),foe=activeMon(node.battle,'foe');
-      const outcome=isPlan?planOutcome(node,observed):undefined;
+      const outcome=plan?planOutcome(node,observed):undefined;
       return <div className="turn-fragment" key={node.id}>
-        {(index>0||node.parent)?<button className="turn-edge" onFocus={()=>setEvents(node.events)} onMouseEnter={()=>setEvents(node.events)} onClick={()=>setEvents(node.events)} aria-label="Inspect turn events">Turn {(node.battle.turn||2)-1}</button>:<span className="turn-edge-space"/>}
-        <button className="turn-node" aria-pressed={selected===node.id} data-outcome={outcome} onClick={()=>onLoad(node)}>
-          <strong>{node.battle.turn>1?'After turn '+(node.battle.turn-1):'Battle start'}{outcome&&<small className="plan-outcome">{outcome==='happened'?' · Happened':' · Different'}</small>}</strong>
+        {(index>0||node.parent)?<span className="turn-edge" aria-hidden="true">Turn {(node.battle.turn||2)-1}</span>:<span className="turn-edge-space"/>}
+        <button className="turn-node" aria-pressed={focus===node.id||selected===node.id} data-outcome={outcome} data-tag={node.tag}
+          onClick={()=>setFocus(focus===node.id?null:node.id)}>
+          <strong>{node.title||(node.battle.turn>1?'After turn '+(node.battle.turn-1):'Battle start')}{outcome&&<small className="plan-outcome">{outcome==='happened'?' · Happened':' · Different'}</small>}</strong>
           <span>{player&&<Sprite name={player.species}/>} {safePokemon(player)?.originalCurHP??'—'} · {foe&&<Sprite name={foe.species}/>} {safePokemon(foe)?.originalCurHP??'—'}</span>
+          {node.plan&&<small className="turn-plan">{node.plan.player} · {node.plan.foe}</small>}
         </button>
       </div>;
     });
   }
   const lanes=planLanes(observed,planned);
   return <section className="battle-line"><header className="row"><h2>Battle line</h2></header>
-    {!observed.length&&!planned.length&&<p className="muted">No turns recorded</p>}
-    <div className="line-viewport">
-      {observed.length>0&&<div className="turn-lane" aria-label="Recorded turns">{nodes(observed)}</div>}
-      {lanes.map(lane=><div className="turn-lane planned" key={lane.parent} style={{'--column':lane.column}} aria-label="Planned turns">{nodes(lane.nodes,true)}</div>)}
-    </div>{events&&<ol className="turn-events">{events.length?events.map((text,i)=><li key={i}>{text}</li>):<li>No recorded changes</li>}</ol>}
+    {!observed.length&&!planned.length&&<p className="muted">No turns yet. Plan one in the calculator.</p>}
+    <div className="line-layout">
+      <div className="line-viewport">
+        {observed.length>0&&<div className="turn-lane" aria-label="Recorded turns">{nodes(observed)}</div>}
+        {lanes.map(lane=><div className="turn-lane planned" key={lane.parent} style={{'--column':lane.column}} aria-label="Planned turns">{nodes(lane.nodes,true)}</div>)}
+      </div>
+      {current&&<TurnInspector node={current} plan={isPlan} edit={isPlan?edit:undefined} onLoad={()=>onLoad(current)}
+        onDelete={()=>{edit?.remove(current.id);setFocus(null);}} onClose={()=>setFocus(null)}/>}
+    </div>
   </section>;
+}
+function TurnInspector({node,plan,edit,onLoad,onDelete,onClose}) {
+  return <aside className="turn-inspector" aria-label="Selected turn">
+    <header className="row"><strong>{plan?'Planned turn':'Recorded turn'}</strong><button className="minimal" onClick={onClose} aria-label="Close">×</button></header>
+    {edit?<input className="inspector-title" aria-label="Name" placeholder={node.battle.turn>1?'After turn '+(node.battle.turn-1):'Battle start'} defaultValue={node.title||''} key={node.id+'t'}
+      onBlur={e=>edit.patch(node.id,{title:e.target.value.trim()||undefined})} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>
+      :<h3>{node.battle.turn>1?'After turn '+(node.battle.turn-1):'Battle start'}</h3>}
+    {node.plan&&<p className="turn-plan-full"><span>You: <b>{node.plan.player}</b></span><span>Them: <b>{node.plan.foe}</b></span></p>}
+    {node.events?.length>0&&<ol className="turn-events">{node.events.map((text,i)=><li key={i}>{text}</li>)}</ol>}
+    {edit&&<>
+      <div className="segmented" role="group" aria-label="Tag">{[['','None'],['main','Main line'],['risk','Risk']].map(([tag,label])=>
+        <button key={label} aria-pressed={(node.tag||'')===tag} onClick={()=>edit.patch(node.id,{tag:tag||undefined})}>{label}</button>)}</div>
+      <textarea aria-label="Note" placeholder="Note" defaultValue={node.note||''} key={node.id+'n'} rows={3} onBlur={e=>edit.patch(node.id,{note:e.target.value.trim()||undefined})}/>
+    </>}
+    {!edit&&node.note&&<p>{node.note}</p>}
+    <div className="row-end">
+      {edit&&<button className="minimal danger-text" onClick={onDelete}>Delete turn and what follows</button>}
+      <button className="primary" onClick={onLoad}>Open in calculator</button>
+    </div>
+  </aside>;
 }
 
 const actionOptions = (battle,side,action,crit) => {
@@ -54,6 +87,8 @@ const actionOptions = (battle,side,action,crit) => {
   if(!action.range || !result.rolls.length)return [{...base,move,critical:crit,outcome:'max'}];
   return [...new Set(action.range)].map(roll=>({...base,move,critical:crit,outcome:'max',rollIndex:result.rolls.indexOf(roll)})).filter(a=>a.rollIndex>=0);
 };
+// Generic engine caveats are not something the player can act on; keep what happened in the turn.
+const readableEvent=text=>!/^(Projected actions|Timer rows|Without recorded action checks|Equal-speed residual order)/.test(text);
 export function planTurn(battle,actions,crit) {
   if (!actions.player || !actions.foe) return {result:[],error:'Choose one action on each side.'};
   const plans=new Map(), errors=[];
@@ -64,16 +99,18 @@ export function planTurn(battle,actions,crit) {
         let turns=[resolveTurn(clean,{player,foe,first:'auto',remaining:clean.effectTurns||{}})];
         // A speed tie can go either way: plan both orders as separate branches.
         if(/speed tie/i.test(turns[0].error||''))turns=['player','foe'].map(first=>resolveTurn(clean,{player,foe,first,remaining:clean.effectTurns||{}}));
+        const plan={player:describeAction(clean,'player',player,matchMoves(clean,'player',crit)[actions.player.slot]?.rolls?.length),
+          foe:describeAction(clean,'foe',foe,matchMoves(clean,'foe',crit)[actions.foe.slot]?.rolls?.length)};
         for(const turn of turns){
           if(turn.error){errors.push(turn.error);continue;}
-          plans.set(battleSignature(turn.battle),{battle:turn.battle,events:turn.events.map(e=>e.text).concat(turn.warnings)});
+          plans.set(battleSignature(turn.battle),{battle:turn.battle,plan,events:turn.events.map(e=>e.text.replace(' · explicit branch assumption',' (speed tie)').replace(/\s*Timer rows report[^.]*\./,'')).filter(readableEvent)});
         }
       } catch (error) {errors.push(error.message);}
     }
   }
   return {result:[...plans.values()],error: errors[0] || (plans.size?'':'Pick a current damage roll.')};
 }
-export function Planner({battle,observed,planned,selected,actions,crit,onAppend,load}) {
+export function Planner({battle,observed,planned,selected,actions,crit,onAppend,load,edit}) {
   const [error,setError]=useState('');
   function append() {
     const resolved=planTurn(battle,actions,crit);
@@ -81,7 +118,7 @@ export function Planner({battle,observed,planned,selected,actions,crit,onAppend,
     if(resolved.result.length)onAppend(resolved.result.map(node=>({...node,id:crypto.randomUUID(),parent:selected})));
   }
   return <><div className="row planner-controls"><button className="primary" type="button" disabled={!actions.player||!actions.foe} onClick={append}>Add planned turn</button>
-    {error&&<span role="status" className="error">{error}</span>}</div><BattleLine {...{observed,planned,selected}} onLoad={load}/></>;
+    {error&&<span role="status" className="error">{error}</span>}</div><BattleLine {...{observed,planned,selected,edit}} onLoad={load}/></>;
 }
 
 const statusText={slp:'Asleep',par:'Paralyzed',brn:'Burned',psn:'Poisoned',tox:'Badly poisoned',frz:'Frozen'};
@@ -181,7 +218,7 @@ function SwitchPreview({battle,index,crit,onClose}) {
     </div>
   </section>;
 }
-export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive}) {
+export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive,edit}) {
   const [swap,setSwap]=useState(null);
   // While the game animates or the player is in the bag/party menu, the reader marks updates as
   // in progress. Keep showing the last settled decision of the same fight until the turn settles.
@@ -218,7 +255,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
           </div>)}</div>;
       })}</div>
       {switchBattle&&<SwitchPreview battle={battle} index={swap} crit={crit} onClose={()=>setSwap(null)}/>}
-      <BattleLine {...{observed,planned}} onLoad={load}/>
+      <BattleLine {...{observed,planned,edit}} onLoad={load}/>
     </>:<>{useLive&&['waiting','Connecting','Bridge unavailable'].includes(feed.label)&&<LuaSetup/>}{feed.label==='stale'&&<p className="muted">The game stopped sending updates. It may be paused or closed.</p>}<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
       <div className="sprite-list">{[...new Set(area.methods.flatMap(m=>slotsByRate(m).map(([s])=>s)))].slice(0,8).map(n=><Sprite name={n} key={n}/>)}</div></>:<span className="muted">Waiting for location</span>}</section>
       {next&&<a className="panel stack" href={pathFor('trainer',next.id)}><h2>Upcoming trainer</h2><strong>{next.name}</strong><span className="muted">{next.location}</span></a>}</div></>}

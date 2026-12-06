@@ -421,3 +421,24 @@ h2 .level-cap{font-weight:500;margin-left:8px}
 .turn-node[data-outcome=happened]{border-color:#6f9a63 !important}
 .turn-node[data-outcome=different]{border-color:#9a6a63 !important}
 .plan-outcome{font-weight:400;color:var(--muted)}
+
+/* Battle line details */
+.line-layout{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start}
+.turn-inspector{width:300px;display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:9px;background:#232d27}
+.turn-inspector header{justify-content:space-between}
+.inspector-title,.line-name{font-weight:650;background:transparent;border-color:transparent}
+.inspector-title:hover,.inspector-title:focus,.line-name:hover,.line-name:focus{border-color:var(--line);background:#1d2620}
+.line-name{font-size:17px;width:min(320px,50vw)}
+.turn-plan{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+.turn-plan-full{display:grid;gap:2px;margin:0}
+.turn-node[data-tag=main]{box-shadow:inset 3px 0 0 var(--sage)}
+.turn-node[data-tag=risk]{box-shadow:inset 3px 0 0 #e8a65f}
+.turn-inspector textarea{width:100%;resize:vertical}
+.import-line{margin-top:10px}
+.import-line textarea{width:100%;margin:8px 0}
+.line-card>header{gap:10px;flex-wrap:wrap}
+@media (max-width:900px){.line-layout{grid-template-columns:1fr}.turn-inspector{width:auto}}
+
+.turn-edge,.planned .turn-edge{border:0;background:none;padding:0;font-size:11px;color:var(--muted);text-align:center}
+.line-card .battle-line>header{display:none}
+.line-card>header>.muted{margin-right:auto}
