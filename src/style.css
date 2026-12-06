@@ -369,3 +369,7 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .fight-record{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .fight-record span{font-size:13px;padding:3px 9px;border-radius:999px;border:1px solid #6f9a63;color:#c9eebc;background:#2b3a2c}
 .fight-record span[data-result=lost]{border-color:#9a6a63;color:#ffd2cb;background:#3b2a28}
+
+[data-tone=lost]{background:#472f2e;border-color:#9a6a63}
+.death-marks{display:flex;gap:2px;margin-top:3px;padding-top:3px;border-top:1px dashed #7a4b47}
+.death-marks .sprite img{filter:grayscale(1) brightness(.75)}
