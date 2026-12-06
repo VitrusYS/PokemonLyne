@@ -24,10 +24,10 @@ test('a new lyne has a start state and no turns', () => {
 test('new turns are placed right of their parent, siblings stacked below', () => {
   let l = addTurns(base(), [{ id: 'a', parent: 'start', battle }], 2);
   l = addTurns(l, [{ id: 'b', parent: 'start', battle }], 3);
-  assert.deepEqual(l.nodes[0].pos, { x: 260, y: 0 });
-  assert.deepEqual(l.nodes[1].pos, { x: 260, y: 140 });
+  assert.deepEqual(l.nodes[0].pos, { x: 380, y: 0 });
+  assert.deepEqual(l.nodes[1].pos, { x: 380, y: 230 });
   l = addTurns(l, [{ id: 'c', parent: 'a', battle }], 4);
-  assert.deepEqual(l.nodes[2].pos, { x: 520, y: 0 });
+  assert.deepEqual(l.nodes[2].pos, { x: 760, y: 0 });
   assert.equal(l.updatedAt, 4);
 });
 
@@ -108,4 +108,14 @@ test('upcoming trainers come first, beaten ones after', () => {
   const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }] as any[];
   const order = upcomingTrainers({ cursor: 2, wins: { a: 1, c: 1 } } as any, list).map((t) => t.id);
   assert.deepEqual(order, ['d', 'b', 'a', 'c']);
+});
+
+test('new and imported lynes go below everything already on the canvas', async () => {
+  const { shiftLyne, freeSpot } = await import('../src/lyne');
+  const l = addTurns(base(), [{ id: 'a', parent: 'start', battle }, { id: 'b', parent: 'start', battle }], 2);
+  assert.deepEqual(freeSpot([]), { x: 0, y: 0 });
+  assert.deepEqual(freeSpot([l]), { x: 0, y: 230 + 320 });
+  const moved = shiftLyne(l, 10, 500);
+  assert.deepEqual(moved.start.pos, { x: 10, y: 500 });
+  assert.deepEqual(moved.nodes[1].pos, { x: 390, y: 730 });
 });

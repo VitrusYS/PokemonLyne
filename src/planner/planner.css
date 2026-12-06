@@ -1,0 +1,75 @@
+/* Lyne planner: the canvas takes the whole tab under the header. */
+main.full-tab{max-width:none;padding:0;height:calc(100vh - 69px);display:flex;flex-direction:column}
+main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
+.planner-canvas{position:relative;flex:1;min-height:420px;overflow:hidden;background:var(--base)}
+.planner-canvas .react-flow{--xy-background-color:var(--base);--xy-node-border-radius:10px;--xy-edge-stroke:#7d927f;--xy-edge-stroke-width:2;--xy-minimap-background-color:var(--panel);--xy-controls-button-background-color:var(--surface);--xy-controls-button-background-color-hover:#3b4b3e;--xy-controls-button-color:var(--text);--xy-controls-button-border-color:var(--line)}
+.planner-canvas .react-flow__node{transition:box-shadow .15s}
+.planner-canvas .react-flow__node:not(.dragging){animation:lyne-in .25s ease-out}
+@keyframes lyne-in{from{opacity:0;transform-origin:center;scale:.94}to{opacity:1;scale:1}}
+.planner-canvas .react-flow__edge.tag-main path{stroke:#8fd16a;stroke-width:3}
+.planner-canvas .react-flow__edge.tag-risk path{stroke:#efa354;stroke-dasharray:6 4}
+.planner-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#262c28e8;border:1px solid var(--line);border-radius:10px;padding:6px;max-width:calc(100% - 40px);box-shadow:0 8px 20px #0a110b66}
+.planner-toolbar .toggle{display:inline-flex;gap:6px;align-items:center;padding:0 6px;color:var(--muted)}
+.planner-toolbar .toggle input{min-height:0}
+.planner-message{display:inline-flex;align-items:center;gap:4px}
+.planner-import{display:grid;gap:6px;width:min(520px,80vw);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:64px;transition:opacity .2s,transform .2s;box-shadow:0 12px 28px #0a110b80}
+.planner-import:not([data-open]){opacity:0;transform:translateY(-12px);pointer-events:none}
+.planner-import textarea{font:12px monospace;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px}
+.planner-empty{margin-top:140px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 24px}
+
+/* Nodes */
+.lyne-node{width:300px;display:grid;gap:7px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);box-shadow:0 6px 16px #0a110b55;font-size:13px}
+.lyne-node.selected{border-color:#8a9d8a}
+.react-flow__node.selected .lyne-node{border-color:var(--focus);box-shadow:0 0 0 2px #d1e9c544,0 6px 16px #0a110b55}
+.lyne-node header{display:flex;align-items:center;gap:6px;min-width:0}
+.lyne-node header b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lyne-node footer{display:flex;flex-wrap:wrap;gap:5px}
+.lyne-node footer button{min-height:26px;padding:2px 8px;font-size:12px}
+.lyne-node .tag{font-size:11px;padding:1px 6px;border-radius:9px;background:var(--teal);color:var(--sage)}
+.lyne-turn[data-tag=main]{border-color:#6d9a5c}
+.lyne-turn[data-tag=risk]{border-color:#b0804a}
+.lyne-start{width:340px;border-color:#6d9a5c;background:linear-gradient(#2e3a31,var(--panel) 60%)}
+.lyne-start header input{flex:1;min-width:0;font-weight:600;font-size:15px;background:transparent;border-color:transparent}
+.lyne-start header input:hover,.lyne-start header input:focus{border-color:var(--line);background:var(--surface)}
+.lyne-start .trainer-art{width:36px;height:44px}
+.lyne-teams{display:grid;gap:2px}
+.lyne-teams>div{display:flex;flex-wrap:wrap;gap:1px}
+.lyne-teams>div+div{border-top:1px dashed var(--line);padding-top:2px}
+.lyne-matchup{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;padding:6px;border-radius:8px;border:2px solid var(--verdict,var(--line));background:color-mix(in srgb,var(--verdict,transparent) 10%,var(--surface))}
+.lyne-side{display:flex;align-items:center;gap:4px;min-width:0}
+.lyne-side>div{display:grid;min-width:0;line-height:1.15}
+.lyne-side b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lyne-side .muted{font-size:10px}
+.lyne-side.foe{flex-direction:row-reverse;text-align:right}
+.lyne-item{display:inline-grid;place-items:center}
+.lyne-vs{font-size:12px;color:var(--muted)}
+.lyne-vs[data-speed=fast]{color:#8fd16a}
+.lyne-vs[data-speed=slow]{color:#e66e70}
+.lyne-verdict{grid-column:1/-1;text-align:center;font-size:11px;color:var(--verdict,var(--muted))}
+.lyne-hp{display:block;width:64px;height:5px;border-radius:3px;background:#151917;overflow:hidden;margin-top:2px}
+.lyne-hp>span{display:block;height:100%;background:#6fcf6a;transition:width .3s}
+.lyne-hp>span[data-tone=mid]{background:#e3d951}
+.lyne-hp>span[data-tone=low]{background:#e66e70}
+.lyne-plan{display:grid;margin:0;font-size:12px}
+.lyne-note{margin:0;font-size:12px;white-space:pre-wrap}
+
+/* Notes and text on the canvas */
+.lyne-annotation{position:relative}
+.lyne-sticky{display:flex;background:#4a4527;border:1px solid #8a7f3c;border-radius:8px;padding:8px;box-shadow:0 6px 14px #0a110b55}
+.lyne-sticky textarea{flex:1;resize:none;background:transparent;border:0;color:#f4ecc4;font-family:inherit;font-size:13px;line-height:1.4;outline:none}
+.lyne-text input{background:transparent;border-color:transparent;font-size:20px;font-weight:600;color:var(--text)}
+.lyne-text input:hover,.lyne-text input:focus{border-color:var(--line)}
+.lyne-remove{position:absolute;top:-10px;right:-10px;min-height:22px;width:22px;padding:0;border-radius:50%;background:var(--panel)!important;border-color:var(--line)!important;opacity:0;transition:opacity .15s}
+.lyne-annotation:hover .lyne-remove,.react-flow__node.selected .lyne-remove{opacity:1}
+
+/* Trainer picker slides in from the right */
+.trainer-picker{position:absolute;z-index:10;top:0;right:0;bottom:0;width:min(420px,92vw);display:flex;flex-direction:column;gap:8px;padding:12px;background:#262c28f5;border-left:1px solid var(--line);box-shadow:-12px 0 28px #0a110b80;transition:transform .25s ease,opacity .25s;transform:translateX(0)}
+.trainer-picker:not([data-open]){transform:translateX(105%);opacity:0;pointer-events:none}
+.trainer-picker header{display:flex;justify-content:space-between;align-items:center}
+.trainer-picker h2{margin:0;font-size:16px}
+.trainer-picker ol{list-style:none;margin:0;padding:0;overflow:auto;display:grid;gap:4px}
+.trainer-picker li button{width:100%;display:grid;grid-template-columns:40px 1fr;gap:2px 10px;align-items:center;text-align:left;padding:6px}
+.trainer-picker .picker-art{grid-row:span 2;width:40px;height:48px;display:grid;place-items:center}
+.trainer-picker .picker-art .trainer-art{width:40px;height:48px}
+.trainer-picker .picker-name{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}
+.trainer-picker .picker-name .muted{font-size:12px}

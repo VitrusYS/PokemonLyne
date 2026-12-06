@@ -1,0 +1,8 @@
+import {rosterFor,rosterMon} from '../catalog';
+import {makeMon} from '../engine';
+
+/** A battle against a trainer with the given party (or a placeholder Pokémon when empty). */
+export function planFor(trainer,party,box=[]) {
+  return {mode:'rnb',team:party.length?structuredClone(party):[makeMon('Treecko','rnb',{level:5,moves:['Pound','Leer','','']})],box:structuredClone(box),
+    foes:rosterFor(trainer).map(rosterMon),trainerName:trainer?.name,active:0,opponent:0,weather:'',terrain:'',doubles:!!trainer?.doubles,trickRoom:false,gravity:false,playerSide:{},foeSide:{},turn:1};
+}

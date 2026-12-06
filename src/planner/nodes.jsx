@@ -1,0 +1,101 @@
+import {createContext,memo,useContext,useMemo} from 'react';
+import {Handle,NodeResizer,Position} from '@xyflow/react';
+import {matchup} from '../engine';
+import {trainers} from '../catalog';
+import {ItemArt,Sprite,TrainerArt} from '../shared';
+
+/** Actions of the planner page, shared with every node on the canvas. */
+export const PlannerActions=createContext(null);
+const useActions=()=>useContext(PlannerActions);
+
+const monName=m=>m?.nickname||m?.species||'?';
+function Hp({value}) {
+  const v=Math.max(0,Math.min(100,Math.round(value??100)));
+  return <span className="lyne-hp" title={v+'% HP'}><span style={{width:v+'%'}} data-tone={v>50?'high':v>20?'mid':'low'}/></span>;
+}
+function Side({mon,foe}) {
+  return <div className={'lyne-side'+(foe?' foe':'')}>
+    <Sprite name={mon?.species||'?'} size={34}/>
+    <div><b>{monName(mon)}</b><span className="muted">Lv {mon?.level}</span><Hp value={mon?.hp}/></div>
+    {mon?.item && <span className="lyne-item" title={mon.item}><ItemArt name={mon.item}/></span>}
+  </div>;
+}
+/** Speed and OHKO verdict for the active pair, like the R&B calculator's markers. */
+function useVerdict(battle) {
+  return useMemo(()=>{try{return matchup(battle);}catch{return null;}},[battle]);
+}
+const speedText={fast:'You move first',slow:'They move first',tie:'Speed tie'};
+function Matchup({battle,children}) {
+  const verdict=useVerdict(battle);
+  return <div className="lyne-matchup" style={verdict?{'--verdict':verdict.color}:undefined}>
+    <Side mon={battle.team[battle.active]}/>
+    <span className="lyne-vs" data-speed={verdict?.speed} title={verdict?speedText[verdict.speed]:''}>{verdict?.speed==='fast'?'▶':verdict?.speed==='slow'?'◀':'='}</span>
+    <Side mon={battle.foes[battle.opponent]} foe/>
+    {verdict && <span className="lyne-verdict">{verdict.label}</span>}
+    {children}
+  </div>;
+}
+
+export const StartNode=memo(function StartNode({data}) {
+  const {lyne}=data, a=useActions(), battle=lyne.start.battle;
+  const trainer=trainers.find(t=>t.id===lyne.trainerId);
+  return <article className={'lyne-node lyne-start'+(data.selected?' selected':'')}>
+    <header>
+      {trainer && <TrainerArt name={trainer.name}/>}
+      <input className="nodrag" aria-label="Lyne name" defaultValue={lyne.name} key={lyne.name} readOnly={lyne.readOnly}
+        onBlur={e=>{const v=e.target.value.trim();if(v&&v!==lyne.name)a.rename(lyne.id,v);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>
+      {lyne.readOnly && <span className="tag">Recorded</span>}
+    </header>
+    <div className="lyne-teams">
+      <div title="Your team">{battle.team.map((m,i)=><Sprite key={m.id||i} name={m.species} size={30}/>)}</div>
+      <div title="Their team">{battle.foes.map((m,i)=><Sprite key={m.id||i} name={m.species} size={30}/>)}</div>
+    </div>
+    <Matchup battle={battle}/>
+    <footer className="nodrag">
+      {!lyne.readOnly && <button onClick={()=>a.useGameTeam(lyne.id)}>Use game team</button>}
+      <button className="primary" onClick={()=>a.planFrom(lyne,'start')}>Plan first turn</button>
+      <button onClick={()=>a.exportLyne(lyne)}>{data.copied?'Copied':'Export'}</button>
+      <button className="minimal danger-text" onClick={()=>a.removeLyne(lyne)}>Delete</button>
+    </footer>
+    <Handle type="source" position={Position.Right}/>
+  </article>;
+});
+
+export const TurnNode=memo(function TurnNode({data}) {
+  const {lyne,node}=data, a=useActions();
+  return <article className={'lyne-node lyne-turn'+(data.selected?' selected':'')} data-tag={node.tag}>
+    <Handle type="target" position={Position.Left}/>
+    <header><b>{node.title||'Turn '+(node.battle.turn??'')}</b>{node.tag && <span className="tag">{node.tag==='main'?'Main line':'Risk'}</span>}</header>
+    {node.plan && <p className="lyne-plan"><span>You: {node.plan.player}</span><span>Them: {node.plan.foe}</span></p>}
+    <Matchup battle={node.battle}/>
+    {node.note && <p className="lyne-note muted">{node.note}</p>}
+    <footer className="nodrag">
+      <button className="primary" onClick={()=>a.planFrom(lyne,node.id)}>{lyne.readOnly?'Plan from here':'Next turn'}</button>
+      {!lyne.readOnly && <button className="minimal danger-text" onClick={()=>a.removeTurn(lyne.id,node.id)}>Delete</button>}
+    </footer>
+    <Handle type="source" position={Position.Right}/>
+  </article>;
+});
+
+function useAnnotation(data) {
+  const a=useActions();
+  return {...data,save:patch=>a.saveAnnotation(data.lyne.id,{...data.annotation,...patch}),remove:()=>a.removeAnnotation(data.lyne.id,data.annotation.id)};
+}
+export const NoteNode=memo(function NoteNode({data,selected}) {
+  const {annotation,save,remove}=useAnnotation(data);
+  return <div className="lyne-annotation lyne-sticky" style={{width:annotation.size?.w??220,height:annotation.size?.h??140}}>
+    <NodeResizer isVisible={selected} minWidth={140} minHeight={80} onResizeEnd={(_,s)=>save({size:{w:Math.round(s.width),h:Math.round(s.height)}})}/>
+    <textarea className="nodrag" aria-label="Note" defaultValue={annotation.text} placeholder="Note" onBlur={e=>e.target.value!==annotation.text&&save({text:e.target.value})}/>
+    <button className="minimal lyne-remove nodrag" aria-label="Remove note" onClick={remove}>✕</button>
+  </div>;
+});
+export const TextNode=memo(function TextNode({data}) {
+  const {annotation,save,remove}=useAnnotation(data);
+  return <div className="lyne-annotation lyne-text">
+    <input className="nodrag" aria-label="Text" defaultValue={annotation.text} placeholder="Text" size={Math.max(6,(annotation.text||'').length)}
+      onBlur={e=>e.target.value!==annotation.text&&save({text:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>
+    <button className="minimal lyne-remove nodrag" aria-label="Remove text" onClick={remove}>✕</button>
+  </div>;
+});
+
+export const nodeTypes={start:StartNode,turn:TurnNode,note:NoteNode,text:TextNode};

@@ -2,18 +2,19 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {effectiveness,familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
-import {attemptForSave,correctionOf,currentAttempt,findAttempt,observe,trackEncounters,undoCorrection,updateRun} from './workspace';
+import {activeProfile,attemptForSave,correctionOf,currentAttempt,findAttempt,observe,trackEncounters,undoCorrection,updateLynes,updateRun} from './workspace';
 import {RuleNotices,UndoToast} from './rule-notices';
 import {recordBattle,recordLevelUps,revive} from './runEvents';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {StatsPage} from './stats-page';
 import {TeamPage} from './team-page';
-import {LinesPage,lineEditor} from './lines-page';
+import {PlannerPage} from './planner/PlannerPage';
+import {addLyne,appendTurns,lyneEditor,lyneForKey,lyneUpdater} from './planner/ops';
+import {planFor} from './planner/planFor';
 import {AreaIndex,Overview,RoutePage,Timeline,TrainerPage} from './run-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
 import {BattleLine,LivePage,Planner,observedEvents} from './battle-pages';
 import {Heading,pathFor,Sprite,Tags} from './shared';
-import {makeMon} from './engine';
 import './style.css';
 
 const menu=[['overview','Run overview'],['profiles','Profiles'],['timeline','Timeline'],['live','Live'],['calculator','Calculator'],['planner','Line planner'],['routes','Routes'],['team','Team & Box'],['stats','Run Stats']];
@@ -71,10 +72,6 @@ function Credits() {
     <li><a href="https://github.com/May8th1995/RBDex">RBDex</a> · Base PP data</li>
     <li>PokéAPI and Pokémon Showdown · Pokémon and trainer sprite references</li></ul></>;
 }
-function planFor(trainer,party) {
-  return {mode:'rnb',team:party.length?structuredClone(party):[makeMon('Treecko','rnb',{level:5,moves:['Pound','Leer','','']})],
-    foes:rosterFor(trainer).map(rosterMon),trainerName:trainer?.name,active:0,opponent:0,weather:'',terrain:'',doubles:!!trainer?.doubles,trickRoom:false,gravity:false,playerSide:{},foeSide:{},turn:1};
-}
 function App() {
   const store=useWorkspace();
   if(!store.ws)return <main className="loading" aria-busy="true"/>;
@@ -92,7 +89,9 @@ function Main({store}) {
     if(label&&after!==before)setUndo({label,attemptId,correction:correctionOf(before,after)});
     return next;
   });
-  const revert=()=>{if(undo)update(w=>findAttempt(w,undo.attemptId)?updateRun(w,undo.attemptId,r=>undoCorrection(r,undo.correction)):w);setUndo(null);};
+  const revert=()=>{if(undo?.restore)update(undo.restore);else if(undo)update(w=>findAttempt(w,undo.attemptId)?updateRun(w,undo.attemptId,r=>undoCorrection(r,undo.correction)):w);setUndo(null);};
+  const updateLyne=lyneUpdater(update,setUndo);
+  const [confirm,confirmDialog]=useConfirm();
   const setLive=on=>update(w=>({...w,settings:{...w.settings,livePaused:!on}}));
   const [crit,setCrit]=useState(false),[actions,setActions]=useState({}),[draft,setDraft]=useState(null);
   const [lineKey,setLineKey]=useState('free'),[selected,setSelected]=useState(null),[observed,setObserved]=useState([]);
@@ -101,7 +100,8 @@ function Main({store}) {
   const matchTrainer=name=>trainers.find(t=>t.name===name||t.calculatorNames.some(n=>n.trim()===name));
   const keyFor=b=>matchTrainer(b?.trainerName)?.id || (b?.liveInfo?.battleType==='wild'?'wild:'+keyOf(b?.foes[b.opponent]?.species||''):'live');
   const liveKey=keyFor(battle);
-  const planned=run.lines[lineKey]||[];
+  const activeLyne=lyneForKey(ws,lineKey), liveLyne=lyneForKey(ws,liveKey);
+  const planned=activeLyne?.nodes||[];
   useEffect(()=>{
     const listener=()=>{setPage(location());window.scrollTo(0,0);};
     window.addEventListener('hashchange',listener);return()=>window.removeEventListener('hashchange',listener);
@@ -161,9 +161,21 @@ function Main({store}) {
   function load(node,key=lineKey) {
     setDraft(structuredClone(node.battle));setLineKey(key);setSelected(node.id);setActions({});go('calculator');
   }
+  /** Planned turns go into the lyne for this fight; the first one creates (and loads) that lyne. */
   function add(nodes) {
-    change(r=>({...r,lines:{...r.lines,[lineKey]:[...(r.lines[lineKey]||[]),...nodes]}}));setActions({});
+    if(activeLyne)updateLyne(activeLyne.id,l=>appendTurns(l,nodes));
+    else update(w=>{
+      const name=trainers.find(t=>t.id===lineKey)?.name||(lineKey.startsWith('wild:')?'Wild '+lineKey.slice(5):draft?.trainerName||'Battle plan');
+      const r=addLyne(w,{name,trainerId:lineKey,battle:structuredClone(draft)});
+      return updateLynes(r.ws,activeProfile(r.ws).id,ls=>ls.map(l=>l.id===r.lyne.id?appendTurns(l,nodes):l));
+    });
+    setActions({});
   }
+  function planFrom(lyne,nodeId) {
+    const node=nodeId==='start'?null:lyne.nodes.find(n=>n.id===nodeId);
+    setDraft(structuredClone(node?node.battle:lyne.start.battle));setLineKey(lyne.id);setSelected(node?node.id:null);setActions({});go('calculator');
+  }
+  const alive=list=>list.filter(m=>!m.dead&&!run.deaths?.[m.id]);
   useEffect(()=>{if(page==='calculator'&&!draft)openTrainer(next);},[page]);
   const trainer=page==='trainer'&&trainers.find(t=>t.id===id), area=page==='route'&&areas.find(a=>a.id===id);
   let body;
@@ -173,18 +185,18 @@ function Main({store}) {
   else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer}/>;
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
-  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} edit={lineEditor(change,liveKey)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={run.lines[liveKey]||[]} load={node=>load(node,liveKey)}/>;
+  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} load={node=>load(node,liveKey)}/>;
   else if(page==='calculator')body=<Calculator battle={draft} onChange={setDraft} {...{crit,setCrit,actions,setActions}}>
-    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lineEditor(change,lineKey)} battle={draft} onAppend={add} load={load}/></Calculator>;
-  else if(page==='planner')body=<LinesPage run={run} change={change} load={load}/>;
+    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator>;
+  else if(page==='planner')body=<PlannerPage {...{ws,update,setUndo,planFrom,confirm}} party={alive(displayRun.party)} box={alive(displayRun.box||[])}/>;
   else if(page==='stats')body=<StatsPage ws={ws}/>;
   else if(page==='profiles')body=<ProfilesPage ws={ws} update={update} replace={store.replace}/>;
   else if(page==='credits')body=<Credits/>;
   else if(['pokemon','item'].includes(page)&&id)body=<ReferencePage {...{page}} name={id}/>;
   else body=<Heading title="Page unavailable"><a href={pathFor('overview')}>Run overview</a></Heading>;
   return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a><ProfileChip ws={ws} live={feed.label!=='Connected'||!battle?'off':following?'tracking':'elsewhere'}/></header>
-    <Navigation page={page}/><main><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>
+    <Navigation page={page}/><main className={page==='planner'?'full-tab':undefined}><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>
       <RuleNotices run={displayRun} change={change} active={attempt.status==='active'}/>{body}</main>
-    <UndoToast undo={undo} onUndo={revert} onClose={()=>setUndo(null)}/></>;
+    <UndoToast undo={undo} onUndo={revert} onClose={()=>setUndo(null)}/>{confirmDialog}</>;
 }
 createRoot(document.getElementById('app')).render(<App/>);
