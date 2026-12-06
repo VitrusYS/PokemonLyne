@@ -31,7 +31,7 @@ export type Lyne = {
 };
 
 export const START = 'start';
-const STEP_X = 260, STEP_Y = 140;
+const STEP_X = 380, STEP_Y = 230;
 
 export function createLyne(o: { id: string; name: string; trainerId?: string; battle: Battle; pos: Pos; now: number }): Lyne {
   return { id: o.id, name: o.name, trainerId: o.trainerId, createdAt: o.now, updatedAt: o.now, start: { battle: o.battle, pos: o.pos }, nodes: [], annotations: [] };
@@ -188,4 +188,15 @@ export function upcomingTrainers<T extends { id: string }>(run: { cursor: number
   const beaten = (t: T) => !!run.wins?.[t.id];
   const ahead = trainers.slice(run.cursor), behind = trainers.slice(0, run.cursor);
   return [...ahead.filter((t) => !beaten(t)), ...behind.filter((t) => !beaten(t)), ...trainers.filter(beaten)];
+}
+
+/** Moves a whole lyne (start, turns, notes) by an offset. */
+export function shiftLyne(lyne: Lyne, dx: number, dy: number): Lyne {
+  const by = (p: Pos | undefined) => (p ? { x: p.x + dx, y: p.y + dy } : p);
+  return { ...lyne, start: { ...lyne.start, pos: by(lyne.start.pos)! }, nodes: lyne.nodes.map((n) => ({ ...n, pos: by(n.pos) })), annotations: lyne.annotations.map((a) => ({ ...a, pos: by(a.pos)! })) };
+}
+/** Where the next new lyne starts: below everything on the canvas. */
+export function freeSpot(lynes: Lyne[], gap = 320): Pos {
+  const ys = lynes.flatMap((l) => [l.start.pos.y, ...l.nodes.map((n) => n.pos?.y ?? l.start.pos.y), ...l.annotations.map((a) => a.pos.y + (a.size?.h ?? 0))]);
+  return { x: 0, y: ys.length ? Math.max(...ys) + gap : 0 };
 }
