@@ -1,0 +1,191 @@
+// A lyne is one fight plan: a start node (trainer + the team as planned) and the tree of turns
+// that follows. Lynes live in a profile's library and are loaded into attempts. Every lyne keeps
+// its own team, so two lynes against the same trainer can use different Pokémon.
+// All functions are pure.
+import type { Battle } from './engine';
+import { branchIds, importLine, type PlanNode } from './lines';
+
+export type Pos = { x: number; y: number };
+export type Annotation = {
+  id: string;
+  kind: 'note' | 'text' | 'image';
+  pos: Pos;
+  size?: { w: number; h: number };
+  text?: string;
+  /** Picture file name inside the chosen picture folder. */
+  file?: string;
+};
+/** `parent: 'start'` = the first turn after the start node. */
+export type LyneNode = PlanNode & { pos?: Pos };
+export type Lyne = {
+  id: string;
+  name: string;
+  trainerId?: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Recorded fights shown as lynes; they can be looked at and branched from, not edited. */
+  readOnly?: boolean;
+  start: { battle: Battle; pos: Pos };
+  nodes: LyneNode[];
+  annotations: Annotation[];
+};
+
+export const START = 'start';
+const STEP_X = 260, STEP_Y = 140;
+
+export function createLyne(o: { id: string; name: string; trainerId?: string; battle: Battle; pos: Pos; now: number }): Lyne {
+  return { id: o.id, name: o.name, trainerId: o.trainerId, createdAt: o.now, updatedAt: o.now, start: { battle: o.battle, pos: o.pos }, nodes: [], annotations: [] };
+}
+
+const posOf = (lyne: Lyne, id: string | undefined): Pos | undefined =>
+  !id || id === START ? lyne.start.pos : lyne.nodes.find((n) => n.id === id)?.pos;
+
+/** Places turns without a position right of their parent, below any sibling already there. */
+function place(lyne: Lyne, nodes: LyneNode[]): LyneNode[] {
+  const out = [...lyne.nodes];
+  for (const node of nodes) {
+    let pos = node.pos;
+    if (!pos) {
+      const parent = posOf({ ...lyne, nodes: out }, node.parent) ?? lyne.start.pos;
+      const siblings = out.filter((n) => (n.parent ?? START) === (node.parent ?? START) && n.pos);
+      const lowest = siblings.reduce((y, n) => Math.max(y, n.pos!.y), -Infinity);
+      pos = { x: parent.x + STEP_X, y: siblings.length ? lowest + STEP_Y : parent.y };
+    }
+    out.push({ ...node, pos });
+  }
+  return out;
+}
+
+export const addTurns = (lyne: Lyne, turns: LyneNode[], now: number): Lyne => ({ ...lyne, nodes: place(lyne, turns), updatedAt: now });
+
+export function moveItem(lyne: Lyne, id: string, pos: Pos, now: number): Lyne {
+  if (id === START) return { ...lyne, start: { ...lyne.start, pos }, updatedAt: now };
+  if (lyne.nodes.some((n) => n.id === id)) return { ...lyne, nodes: lyne.nodes.map((n) => (n.id === id ? { ...n, pos } : n)), updatedAt: now };
+  if (lyne.annotations.some((a) => a.id === id))
+    return { ...lyne, annotations: lyne.annotations.map((a) => (a.id === id ? { ...a, pos } : a)), updatedAt: now };
+  return lyne;
+}
+
+export function removeTurns(lyne: Lyne, id: string, now: number): Lyne {
+  const ids = branchIds(lyne.nodes, id);
+  return { ...lyne, nodes: lyne.nodes.filter((n) => !ids.has(n.id)), updatedAt: now };
+}
+export const patchTurn = (lyne: Lyne, id: string, patch: Partial<Pick<LyneNode, 'title' | 'note' | 'tag'>>, now: number): Lyne => ({
+  ...lyne,
+  nodes: lyne.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)),
+  updatedAt: now,
+});
+export function upsertAnnotation(lyne: Lyne, a: Annotation, now: number): Lyne {
+  const exists = lyne.annotations.some((x) => x.id === a.id);
+  return { ...lyne, annotations: exists ? lyne.annotations.map((x) => (x.id === a.id ? a : x)) : [...lyne.annotations, a], updatedAt: now };
+}
+export const removeAnnotation = (lyne: Lyne, id: string, now: number): Lyne => ({
+  ...lyne,
+  annotations: lyne.annotations.filter((a) => a.id !== id),
+  updatedAt: now,
+});
+
+export const snap = (pos: Pos, grid: number, on: boolean): Pos =>
+  on ? { x: Math.round(pos.x / grid) * grid, y: Math.round(pos.y / grid) * grid } : pos;
+
+/** Turns whose parent is not part of the lyne (recorded turns, deleted turns) hang off the start. */
+function attachOrphans(nodes: LyneNode[]): LyneNode[] {
+  const ids = new Set(nodes.map((n) => n.id));
+  return nodes.map((n) => (n.parent && ids.has(n.parent) ? n : { ...n, parent: START }));
+}
+
+/** Older runs kept plans per trainer in `run.lines`; each becomes one lyne. */
+export function linesToLynes(
+  run: { lines: Record<string, PlanNode[]>; lineNames?: Record<string, string> },
+  o: { battleFor: (key: string, nodes: PlanNode[]) => Battle; nameFor: (key: string) => string; trainerIdFor: (key: string) => string | undefined; newId: () => string; now: number },
+): Lyne[] {
+  return Object.entries(run.lines ?? {})
+    .filter(([, nodes]) => nodes?.length)
+    .map(([key, nodes]) => {
+      const lyne = createLyne({ id: o.newId(), name: o.nameFor(key), trainerId: o.trainerIdFor(key), battle: o.battleFor(key, nodes), pos: { x: 0, y: 0 }, now: o.now });
+      return addTurns(lyne, attachOrphans(nodes.map(({ pos, ...n }: any) => n)), o.now);
+    });
+}
+
+// ---- Sharing ----
+const FORMAT = 'pokemon-lyne-lyne', LIBRARY = 'pokemon-lyne-library';
+const NOT_LYNE = 'This is not a Pokémon Lyne line.';
+const toBase64 = (text: string) => {
+  const bytes = new TextEncoder().encode(text);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const fromBase64 = (b64: string) => new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+const noLive = (b: Battle): Battle => {
+  const { liveInfo, box, ...rest } = b as any;
+  return { ...rest, liveInfo: undefined, box: box ?? undefined };
+};
+const clean = (l: Lyne): Lyne => ({
+  ...l,
+  readOnly: undefined,
+  start: { ...l.start, battle: noLive(l.start.battle) },
+  nodes: l.nodes.map((n) => ({ ...n, battle: noLive(n.battle) })),
+});
+
+export const exportLyne = (lyne: Lyne) => 'LYNE2:' + toBase64(JSON.stringify({ format: FORMAT, version: 2, lyne: clean(lyne) }));
+
+type ImportOptions = { newId: () => string; now: number; takenNames: Set<string> };
+function validLyne(l: any): l is Lyne {
+  return l && typeof l.name === 'string' && l.start?.battle && Array.isArray(l.start.battle.team) && Array.isArray(l.nodes) &&
+    l.nodes.every((n: any) => typeof n?.id === 'string' && Array.isArray(n.battle?.team) && Array.isArray(n.battle?.foes));
+}
+/** Fresh ids for the lyne and its turns, a free name, no recorded/read-only flag. */
+function adopt(l: Lyne, o: ImportOptions): Lyne {
+  const ids = new Map(l.nodes.map((n) => [n.id, o.newId()]));
+  const name = o.takenNames.has(l.name) ? l.name + ' (imported)' : l.name;
+  o.takenNames.add(name);
+  return {
+    ...clean(l),
+    id: o.newId(),
+    name,
+    createdAt: o.now,
+    updatedAt: o.now,
+    annotations: (l.annotations ?? []).map((a) => ({ ...a, id: o.newId() })),
+    start: { pos: l.start.pos ?? { x: 0, y: 0 }, battle: noLive(l.start.battle) },
+    nodes: l.nodes.map((n) => ({ ...n, battle: noLive(n.battle), id: ids.get(n.id)!, parent: n.parent && ids.has(n.parent) ? ids.get(n.parent) : START })),
+  };
+}
+
+export function importLyne(text: string, o: ImportOptions): Lyne {
+  const raw = text.trim();
+  if (raw.startsWith('LYNE1:')) {
+    const line = importLine(raw, o.newId);
+    const lyne = createLyne({ id: o.newId(), name: line.name, battle: line.nodes[0]?.battle, pos: { x: 0, y: 0 }, now: o.now });
+    if (!lyne.start.battle) throw new Error(NOT_LYNE);
+    return adopt(addTurns(lyne, line.nodes, o.now), o);
+  }
+  let value: any;
+  try {
+    value = JSON.parse(fromBase64(raw.replace(/^LYNE2:/, '')));
+  } catch {
+    throw new Error(NOT_LYNE);
+  }
+  if (value?.format !== FORMAT || value.version !== 2) throw new Error(NOT_LYNE);
+  if (!validLyne(value.lyne)) throw new Error('This line is damaged and cannot be imported.');
+  return adopt(value.lyne, o);
+}
+
+export const exportLibrary = (lynes: Lyne[]) => JSON.stringify({ format: LIBRARY, version: 1, lynes: lynes.map(clean) });
+export function importLibrary(text: string, o: ImportOptions): Lyne[] {
+  let value: any;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error('This is not a Pokémon Lyne library.');
+  }
+  if (value?.format !== LIBRARY || !Array.isArray(value.lynes)) throw new Error('This is not a Pokémon Lyne library.');
+  return value.lynes.filter(validLyne).map((l: Lyne) => adopt(l, o));
+}
+
+/** Trainer picker order: not yet beaten from the current progress on, then skipped ones, then beaten ones. */
+export function upcomingTrainers<T extends { id: string }>(run: { cursor: number; wins: Record<string, number> }, trainers: T[]): T[] {
+  const beaten = (t: T) => !!run.wins?.[t.id];
+  const ahead = trainers.slice(run.cursor), behind = trainers.slice(0, run.cursor);
+  return [...ahead.filter((t) => !beaten(t)), ...behind.filter((t) => !beaten(t)), ...trainers.filter(beaten)];
+}
