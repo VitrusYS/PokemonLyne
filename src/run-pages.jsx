@@ -6,12 +6,18 @@ import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './share
 import {pokemon} from './engine';
 import movePP from './data/move-pp.json';
 
-function TrainerTile({trainer,label,state}) {
+function TrainerTile({trainer,label,state,deaths=[]}) {
   return <a href={pathFor('trainer',trainer.id)} className="tile trainer-tile" data-tone={state} aria-current={state==='current'?'step':undefined}>
     <div><span className="muted">{label || trainer.location}</span><strong>{trainer.name}</strong>
       <span className="sprite-list">{rosterFor(trainer).map((mon,i)=><Sprite key={i} name={mon.species.trim()}/>)}</span>
+      {deaths.length>0&&<DeathMarks deaths={deaths}/>}
     </div><TrainerArt name={trainer.name}/>
   </a>;
+}
+/** Greyed portraits of the Pokémon that died here; hover shows who and how. */
+function DeathMarks({deaths}) {
+  return <span className="death-marks">{deaths.map(d=><span key={d.monId} title={`${d.nickname||d.species} died${d.killer?` to ${d.killer.species}${d.killer.move?' ('+d.killer.move+')':''}`:''}`}>
+    <Sprite name={d.species}/></span>)}</span>;
 }
 function isDupe(run,name) {
   return [...run.party,...run.box,...Object.values(run.claims).filter(v=>v.outcome==='Caught')].some(mon=>familyFor(mon.species)===familyFor(name));
@@ -66,6 +72,8 @@ export function Timeline({run,compact=false}) {
   const cursor=nextIndex<0?trainers.length:nextIndex;
   const shown=compact?trainers.slice(Math.max(0,cursor-2),cursor+5).filter(t=>!t.optional):trainers;
   const seen=new Set();
+  const deaths=Object.values(run.deaths??{});
+  const lost=new Set((run.events??[]).filter(e=>e.kind==='fight'&&e.result==='lost').map(e=>e.trainerId));
   useEffect(()=>{
     const track=scroll.current, card=track?.querySelector('[aria-current="step"]');
     if(!card)return;
@@ -89,9 +97,12 @@ export function Timeline({run,compact=false}) {
       return <div className={'event-group'+(starts?' route-start':'')+(trainer.optional?' optional':'')} key={trainer.id}>
         <small>{starts?trainer.location:'\u00a0'}</small><div className="event-row">
           {encounter?<a className="tile encounter-node" href={pathFor('route',area.id)} data-tone={claim?.outcome==='Failed'?'failed':claim?.outcome==='Caught'?'won':'open'}>
-            <strong>{claim?.species || 'Encounter'}</strong>{claim?.species?<Sprite name={claim.species}/>:<EncounterSprites area={area} run={run} limit={5}/>}
+            <strong>{claim?.nickname || claim?.species || 'Encounter'}</strong>{claim?.species?<Sprite name={claim.species}/>:<EncounterSprites area={area} run={run} limit={5}/>}
+            {(()=>{const here=deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area));return here.length?<DeathMarks deaths={here}/>:null;})()}
           </a>:null}
-          <TrainerTile trainer={trainer} label={trainer.optional?'Optional':run.wins[trainer.id]?'Won':undefined} state={trainer===next?'current':run.wins[trainer.id]?'won':'future'}/>
+          <TrainerTile trainer={trainer} deaths={deaths.filter(d=>d.trainerId===trainer.id)}
+            label={trainer.optional?'Optional':run.wins[trainer.id]?'Won':lost.has(trainer.id)?'Lost':undefined}
+            state={trainer===next&&!lost.has(trainer.id)?'current':run.wins[trainer.id]?'won':lost.has(trainer.id)?'lost':'future'}/>
         </div>
       </div>;
     })}</div>}
