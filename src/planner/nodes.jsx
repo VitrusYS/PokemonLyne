@@ -1,4 +1,4 @@
-import {createContext,memo,useContext,useMemo} from 'react';
+import {createContext,memo,useContext,useEffect,useMemo,useState} from 'react';
 import {Handle,NodeResizer,Position} from '@xyflow/react';
 import {matchup} from '../engine';
 import {trainers} from '../catalog';
@@ -98,4 +98,21 @@ export const TextNode=memo(function TextNode({data}) {
   </div>;
 });
 
-export const nodeTypes={start:StartNode,turn:TurnNode,note:NoteNode,text:TextNode};
+export const ImageNode=memo(function ImageNode({data,selected}) {
+  const {annotation,save,remove}=useAnnotation(data), a=useActions();
+  const [url,setUrl]=useState(undefined);
+  useEffect(()=>{
+    let live=true,made;
+    a.pictureFor(annotation.file).then(u=>{made=u;if(live)setUrl(u??null);});
+    return()=>{live=false;if(made)URL.revokeObjectURL(made);};
+  },[annotation.file,a.folderVersion]);
+  const size={width:annotation.size?.w??320,height:annotation.size?.h??220};
+  return <div className="lyne-annotation lyne-image" style={size}>
+    <NodeResizer isVisible={selected} keepAspectRatio minWidth={80} minHeight={60} onResizeEnd={(_,s)=>save({size:{w:Math.round(s.width),h:Math.round(s.height)}})}/>
+    {url ? <img src={url} alt={annotation.text||'Picture'} draggable={false}/>
+      : url===null && <div className="lyne-image-missing"><span>Picture “{annotation.file}” not found.</span><button className="nodrag" onClick={a.chooseFolder}>Choose picture folder</button></div>}
+    <button className="minimal lyne-remove nodrag" aria-label="Remove picture" onClick={remove}>✕</button>
+  </div>;
+});
+
+export const nodeTypes={start:StartNode,turn:TurnNode,note:NoteNode,text:TextNode,image:ImageNode};
