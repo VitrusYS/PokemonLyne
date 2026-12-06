@@ -1,5 +1,6 @@
 import {WildPanel} from './wild-panel';
-import {useState} from 'react';
+import {residualDamage} from './battleEffects';
+import {useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {battleSpeeds} from './engine';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
@@ -78,18 +79,59 @@ export function Planner({battle,observed,planned,selected,actions,crit,onAppend,
     {error&&<span role="status" className="error">{error}</span>}</div><BattleLine {...{observed,planned,selected}} onLoad={load}/></>;
 }
 
+const statusText={slp:'Asleep',par:'Paralyzed',brn:'Burned',psn:'Poisoned',tox:'Badly poisoned',frz:'Frozen'};
+const stageNames={atk:'Atk',def:'Def',spa:'SpA',spd:'SpD',spe:'Spe',accuracy:'Acc',evasion:'Eva'};
+/** Compact badges for active effects only, with the counts the reader provides. */
+export function liveBadges(battle,side) {
+  const mon=activeMon(battle,side), field=battle[side==='player'?'playerSide':'foeSide']||{}, key=side==='player'?'playerSide':'foeSide';
+  if(!mon)return [];
+  const turns=k=>battle.effectTurns?.[key+'.'+k];
+  const badges=[];
+  if(mon.status==='slp')badges.push({text:mon.sleepTurnsRemaining!==undefined?`Asleep · wakes in ${mon.sleepTurnsRemaining}`:`Asleep${mon.sleepTurnsElapsed!==undefined?' · turn '+(mon.sleepTurnsElapsed+1):''}`,tone:'bad'});
+  else if(mon.status==='tox')badges.push({text:`Badly poisoned${mon.toxicCounter!==undefined?' · '+Math.min(15,mon.toxicCounter+1)+'/16':''}`,tone:'bad'});
+  else if(mon.status)badges.push({text:statusText[mon.status]||mon.status,tone:'bad'});
+  for(const [stat,label] of Object.entries(stageNames)){
+    const n=stat==='accuracy'?mon.accuracy:stat==='evasion'?mon.evasion:mon.boosts?.[stat];
+    if(n)badges.push({text:`${label} ${n>0?'+':''}${n}`,tone:n>0?'good':'bad'});
+  }
+  if(mon.confusionTurnsRemaining)badges.push({text:`Confused · ${mon.confusionTurnsRemaining}`,tone:'bad'});
+  if(mon.tauntTurnsRemaining)badges.push({text:`Taunt · ${mon.tauntTurnsRemaining}`,tone:'bad'});
+  if(mon.encoreTurnsRemaining)badges.push({text:`Encore · ${mon.encoreMove||'?'} · ${mon.encoreTurnsRemaining}`,tone:'bad'});
+  if(mon.disableTurnsRemaining)badges.push({text:`Disabled · ${mon.disabledMove||'?'} · ${mon.disableTurnsRemaining}`,tone:'bad'});
+  if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
+  if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
+  for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind']])
+    if(field[k])badges.push({text:label+(turns(k)?' · '+turns(k):''),tone:'good'});
+  if(field.isSR)badges.push({text:'Stealth Rock',tone:'bad'});
+  if(field.spikes)badges.push({text:'Spikes ×'+field.spikes,tone:'bad'});
+  if(field.toxicSpikes)badges.push({text:'Toxic Spikes ×'+field.toxicSpikes,tone:'bad'});
+  if(field.isStickyWeb)badges.push({text:'Sticky Web',tone:'bad'});
+  if(field.isSeeded)badges.push({text:'Leech Seed',tone:'bad'});
+  return badges;
+}
+function Badges({items}) {
+  return items.length?<div className="badges">{items.map(b=><span key={b.text} data-tone={b.tone}>{b.text}</span>)}</div>:null;
+}
 function LiveMon({battle,side,swap,setSwap}) {
   const player=side==='player', mon=activeMon(battle,side), p=safePokemon(mon);
   const members=player?battle.team:battle.foes;
   if(!mon || !p)return <div/>;
+  const hp=p.originalCurHP, max=p.maxHP();
+  let residual={max:0,sources:[]};
+  try{residual=residualDamage(battle,side);}catch{}
+  const loss=Math.min(hp,residual.max);
   return <section className="live-mon">
-    <div className="row identity"><Sprite name={mon.species} battle/><div><h2>{mon.species}</h2><Tags items={[...p.types,'Lv. '+mon.level]}/></div></div>
-    <div className="row"><span>{mon.ability}</span><span title={mon.item}><ItemArt name={mon.item}/></span></div>
-    <small>{p.originalCurHP} / {p.maxHP()} HP</small><progress aria-label={mon.species+' HP'} max={p.maxHP()} value={p.originalCurHP}/>
-    <Conditions battle={battle} side={side}/>
+    <div className="row identity"><Sprite name={mon.species} battle/><div><h2>{mon.nickname||mon.species}</h2><Tags items={[...p.types,'Lv. '+mon.level]}/></div>
+      {mon.item&&<span className="live-item" title={mon.item}><ItemArt name={mon.item}/></span>}</div>
+    <span className="muted">{mon.ability}</span>
+    <div className="live-hp" title={loss?`End of turn: −${residual.min===residual.max?residual.max:residual.min+'–'+residual.max} HP (${residual.sources.map(s=>s.name).join(', ')})`:undefined}>
+      <span className="live-hp-bar" style={{'--hp':(hp/max*100)+'%','--loss':(loss/max*100)+'%'}} data-low={hp/max<=.25||undefined}/>
+      <small>{hp} / {max} HP{loss?<span className="residual"> · −{loss} at end of turn</span>:null}</small>
+    </div>
+    <Badges items={liveBadges(battle,side)}/>
     <div className="team-tabs combat-tabs">{members.map((m,i)=>{
       const ch=safePokemon(m);
-      return player?<button key={i} aria-label={'Preview switch to '+m.species} disabled={i===battle.active||!m.hp} aria-pressed={swap===i} onClick={()=>setSwap(swap===i?null:i)}><Sprite name={m.species}/><ItemArt name={m.item}/><progress max={ch?.maxHP()||1} value={ch?.originalCurHP||0}/></button>:
+      return player?<button key={i} aria-label={'Preview switch to '+(m.nickname||m.species)} disabled={i===battle.active||!m.hp} aria-pressed={swap===i} onClick={()=>setSwap(swap===i?null:i)}><Sprite name={m.species}/><ItemArt name={m.item}/><progress max={ch?.maxHP()||1} value={ch?.originalCurHP||0}/></button>:
         <div className="foe-member" key={i}><Sprite name={m.species}/><ItemArt name={m.item}/><progress max={ch?.maxHP()||1} value={ch?.originalCurHP||0}/></div>;
     })}</div>
   </section>;
@@ -105,7 +147,15 @@ function LuaSetup() {
 }
 export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive}) {
   const [swap,setSwap]=useState(null);
-  const battle=feed.state?.battle;
+  // While the game animates or the player is in the bag/party menu, the reader marks updates as
+  // in progress. Keep showing the last settled decision of the same fight until the turn settles.
+  const settled=useRef(null);
+  const incoming=feed.state?.battle;
+  const sameFight=(a,b)=>a&&b&&a.liveInfo?.session===b.liveInfo?.session&&a.foes.map(f=>f.id).join()===b.foes.map(f=>f.id).join();
+  if(incoming&&feed.state?.phase==='active'&&!incoming.liveInfo?.updating&&!incoming.emptyFoe&&!incoming.emptyPlayer)settled.current=incoming;
+  else if(feed.state?.phase!=='active')settled.current=null;
+  const holding=!!(incoming?.liveInfo?.updating&&sameFight(settled.current,incoming));
+  const battle=holding?settled.current:incoming;
   const area=areaFor(battle?.liveInfo?.location?.areaName || battle?.liveInfo?.observedArea||'');
   const live=feed.state?.phase==='active'&&!battle?.emptyFoe&&!battle?.emptyPlayer;
   const next=nextTrainer(run);
@@ -119,7 +169,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
     {live?<>{wild?<WildPanel battle={battle} run={run} area={area} claim={area&&run.claims[claimKey(area)]}/>
       :<div className="row live-context"><strong>{battle.trainerName||'Trainer battle'}</strong><span>{'Turn '+(battle.turn||1)}</span></div>}
       <div className={'live-scene'+(battle.weather==='Rain'?' rain':'')}>
-        <Tags items={[battle.weather,battle.terrain&&battle.terrain+' Terrain',battle.trickRoom&&'Trick Room']}/>
+        <Badges items={[battle.weather&&{text:battle.weather+(battle.effectTurns?.weather?' · '+battle.effectTurns.weather:'')},battle.terrain&&{text:battle.terrain+' Terrain'+(battle.effectTurns?.terrain?' · '+battle.effectTurns.terrain:'')},battle.trickRoom&&{text:'Trick Room'+(battle.effectTurns?.trickRoom?' · '+battle.effectTurns.trickRoom:'')}].filter(Boolean)}/>
         <div className="calc-columns"><LiveMon {...{battle,swap,setSwap}} side="player"/><LiveMon {...{battle,swap,setSwap}} side="foe"/></div>
         <div className="row speed"><strong>{Number.isFinite(ownSpeed)?ownSpeed:'—'}</strong><span>Speed</span><strong>{Number.isFinite(foeSpeed)?foeSpeed:'—'}</strong></div>
       </div>

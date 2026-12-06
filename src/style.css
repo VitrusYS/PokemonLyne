@@ -346,3 +346,22 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .safe-moves{display:grid;gap:4px}
 .safe-moves h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .safe-move{display:flex;gap:10px;align-items:baseline;padding:4px 8px;border-left:3px solid var(--sage);background:#232d27;border-radius:4px}
+
+/* Live battle cards */
+.badges{display:flex;flex-wrap:wrap;gap:4px}
+.badges span{font-size:11px;padding:2px 6px;border-radius:4px;background:#343f36;border:1px solid #57695a;color:#e0e9df}
+.badges span[data-tone=good]{border-color:#6f9a63;color:#c9eebc}
+.badges span[data-tone=bad]{border-color:#9a6a63;color:#ffd2cb}
+.live-item{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff22}
+.live-item img{width:28px;height:28px;image-rendering:pixelated}
+.live-hp{display:grid;gap:3px}
+.live-hp-bar{display:block;height:9px;border-radius:5px}
+.live-hp-bar{background:
+  linear-gradient(90deg,#7fd36b 0 calc(var(--hp) - var(--loss)),transparent 0),
+  linear-gradient(90deg,transparent 0 calc(var(--hp) - var(--loss)),#e8a65f calc(var(--hp) - var(--loss)) var(--hp),transparent 0),
+  #1b211d}
+.live-hp-bar[data-low]{background:
+  linear-gradient(90deg,#e8a65f 0 calc(var(--hp) - var(--loss)),transparent 0),
+  linear-gradient(90deg,transparent 0 calc(var(--hp) - var(--loss)),#e86f6f calc(var(--hp) - var(--loss)) var(--hp),transparent 0),
+  #1b211d}
+.residual{color:#e8a65f}
