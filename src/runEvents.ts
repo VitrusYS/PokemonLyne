@@ -47,6 +47,7 @@ export type RunEvent =
   | { kind: 'encounter'; at: number; areaKey: string; species: string; outcome: 'Caught' | 'Failed'; reason?: string }
   | { kind: 'revive'; at: number; monId: string; species: string }
   | { kind: 'ko'; at: number; monId: string; species: string; nickname?: string; move?: string; foe: string; trainerId?: string; areaKey?: string }
+  | { kind: 'level'; at: number; monId: string; species: string; nickname?: string; from: number; to: number; areaKey?: string; trainerId?: string }
   /** A rule break seen while the game was watched. Warned about, never blocked. */
   | { kind: 'rule'; at: number; rule: 'used-area' | 'dupe-catch' | 'dead-used'; species: string; monId?: string; nickname?: string; areaKey?: string; trainerId?: string; trainerName?: string };
 
@@ -357,4 +358,31 @@ export function revive(run: RunData, monId: string, now = Date.now()): RunData {
   if (!death) return run;
   const { [monId]: _, ...deaths } = run.deaths!;
   return pushEvent({ ...run, deaths }, { kind: 'revive', at: now, monId, species: death.species });
+}
+
+/**
+ * Level-ups between two looks at the same team: a Pokémon (same identity) whose level rose.
+ * Credited to the fight in progress when there is one.
+ */
+export function recordLevelUps(run: RunData, before: Mon[], ctx: { areaKey?: string } = {}, now = Date.now()): RunData {
+  const old = new Map(before.map((m) => [m.id, m.level]));
+  let next = run;
+  for (const mon of run.party) {
+    const from = old.get(mon.id);
+    if (mon.isEgg || from === undefined || !(mon.level > from)) continue;
+    const fight = run.currentFight;
+    const areaKey = fight?.areaKey ?? ctx.areaKey;
+    next = pushEvent(next, {
+      kind: 'level',
+      at: now,
+      monId: mon.id,
+      species: mon.species,
+      ...(mon.nickname ? { nickname: mon.nickname } : {}),
+      from,
+      to: mon.level,
+      ...(areaKey ? { areaKey } : {}),
+      ...(fight?.trainerId ? { trainerId: fight.trainerId } : {}),
+    });
+  }
+  return next;
 }

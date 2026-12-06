@@ -60,3 +60,8 @@ export function levelCapFor(run) {
   const section = progression.subsplits.find(s => s.id === nextTrainer(run)?.subsplitId);
   return section ? {cap: section.levelCap, name: section.name} : undefined;
 }
+/** Name of the progression split (gym section) a trainer belongs to. */
+export function splitName(trainerId) {
+  const splitId = trainers.find(t => t.id === trainerId)?.splitId;
+  return progression.splits.find(s => s.id === splitId)?.name;
+}

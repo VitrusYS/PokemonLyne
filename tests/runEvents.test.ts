@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMon, type Battle, type Mon } from '../src/engine';
-import { recordBattle, revive } from '../src/runEvents';
+import { recordBattle, recordLevelUps, revive } from '../src/runEvents';
 import { emptyRun, initialWorkspace, observe, currentAttempt } from '../src/workspace';
 
 const mon = (species: string, id: string, hp = 100, extra: Partial<Mon> = {}) =>
@@ -148,4 +148,13 @@ test('the final blow is counted even when the next foe is already in front', () 
   run = recordBattle(run, active(me, foes(0, 100), 'trainer', 1, 2), calvin, T);
   assert.equal(run.monStats?.p1.dealt, 10);
   assert.equal(run.monStats?.p1.kos, 1);
+});
+
+test('a level rise on the same Pokémon is recorded once, with the place it happened', () => {
+  const before = [mon('Treecko', 'p1'), mon('Wurmple', 'p2')];
+  const run = { ...emptyRun(), party: [{ ...before[0], level: 14 }, before[1], mon('Ralts', 'p3')] };
+  const next = recordLevelUps(run, before, { areaKey: 'route102' }, T);
+  assert.deepEqual(next.events?.map((e: any) => [e.kind, e.monId, e.from, e.to, e.areaKey]), [['level', 'p1', 12, 14, 'route102']]);
+  // Same team again: nothing new.
+  assert.equal(recordLevelUps(next, next.party, {}, T + 1).events?.length, 1);
 });
