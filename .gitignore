@@ -2,7 +2,6 @@ node_modules/
 dist/
 .env*
 *.local
-test-results/
 RunAndBunStatus/live-state.json
 RunAndBunStatus/config.lua
 RunAndBunStatus/memory-capture*.json
@@ -11,3 +10,13 @@ RunAndBunStatus/memory-capture*.json
 design/
 docs/design/
 *.design.md
+
+# Local working notes, never committed
+PROGRESS.md
+
+# Test output and reports
+test-results/
+playwright-report/
+coverage/
+.test-output/
+*.log
