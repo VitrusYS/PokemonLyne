@@ -1,9 +1,10 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
+import {familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
 import {attemptForSave,currentAttempt,observe,trackEncounters,updateRun} from './workspace';
-import {ProfileChip,ProfilesPage,RunNotices} from './profile-pages';
+import {recordBattle,revive} from './runEvents';
+import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {AreaIndex,Overview,RoutePage,Timeline,TrainerPage} from './run-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
 import {BattleLine,LivePage,Planner,observedEvents} from './battle-pages';
@@ -54,20 +55,27 @@ function Navigation({page}) {
 }
 
 function TeamPage({run,change}) {
-  const [picked,pick]=useState(''),[selected,select]=useState('');
+  const [picked,pick]=useState(''),[selected,select]=useState(''),[confirm,dialog]=useConfirm();
   const mon=[...run.party,...run.box].find(m=>m.id===selected), inParty=run.party.some(m=>m.id===selected), p=safePokemon(mon);
   function add() {
     const newMon=makeMon(picked,'rnb',{level:5});
     change(r=>({...r,[r.party.length<6?'party':'box']:[...(r.party.length<6?r.party:r.box),newMon]}));select(newMon.id);
   }
   return <><Heading title="Team & Box"><MovePicker label="Add Pokémon" value={picked||'Choose Pokémon'} items={choices.species} onPick={pick}/><button disabled={!picked} onClick={add}>Add</button></Heading>
-    <div className="pc"><section className="panel"><h2>Team</h2><div className="team-grid">{Array.from({length:6},(_,i)=>run.party[i]?<button key={i} onClick={()=>select(run.party[i].id)} aria-label={run.party[i].species} aria-pressed={selected===run.party[i].id}><Sprite name={run.party[i].species}/></button>:<span key={i}/>)}</div></section>
-    <section className="panel"><h2>Box</h2><div className="box-grid">{Array.from({length:Math.max(30,run.box.length)},(_,i)=>run.box[i]?<button key={i} onClick={()=>select(run.box[i].id)} aria-label={run.box[i].species} aria-pressed={selected===run.box[i].id}><Sprite name={run.box[i].species}/></button>:<span key={i}/>)}</div></section></div>
-    {mon&&<section className="panel stack section-gap"><header><div className="row"><Sprite name={mon.species} battle/><div><h2>{mon.species}</h2><span>{mon.ability}</span></div></div>
+    <div className="pc"><section className="panel"><h2>Team</h2><div className="team-grid">{Array.from({length:6},(_,i)=>run.party[i]?<button key={i} data-dead={run.party[i].dead||undefined} onClick={()=>select(run.party[i].id)} aria-label={run.party[i].species} aria-pressed={selected===run.party[i].id}><Sprite name={run.party[i].species}/></button>:<span key={i}/>)}</div></section>
+    <section className="panel"><h2>Box</h2><div className="box-grid">{Array.from({length:Math.max(30,run.box.length)},(_,i)=>run.box[i]?<button key={i} data-dead={run.box[i].dead||undefined} onClick={()=>select(run.box[i].id)} aria-label={run.box[i].species} aria-pressed={selected===run.box[i].id}><Sprite name={run.box[i].species}/></button>:<span key={i}/>)}</div></section></div>
+    {mon&&<section className="panel stack section-gap"><header><div className="row"><Sprite name={mon.species} battle/><div><h2>{mon.nickname||mon.species}</h2><span>{mon.nickname?mon.species+' · ':''}{mon.ability}</span></div></div>
+      {run.deaths?.[mon.id]&&<DeathNote death={run.deaths[mon.id]} onRevive={async()=>{
+        if(await confirm(`Revive ${mon.nickname||mon.species}? Under Nuzlocke rules it stays dead. The death remains in the run history.`,'Revive',true))change(r=>revive(r,mon.id));
+      }}/>}
       <button disabled={!inParty&&run.party.length>=6} onClick={()=>change(r=>inParty?{...r,party:r.party.filter(m=>m.id!==selected),box:[...r.box,mon]}:{...r,box:r.box.filter(m=>m.id!==selected),party:[...r.party,mon]})}>{inParty?'Move to box':'Move to team'}</button></header>
       <label>Level <NumberField label="Team Pokémon level" value={mon.level} min={1} max={100} change={level=>change(r=>{const k=inParty?'party':'box';return {...r,[k]:r[k].map(m=>m.id===selected?{...m,level,battleStats:undefined}:m)};})}/></label>
       <table className="stat-table"><thead><tr><th></th>{statLabels.map((k,i)=><th key={k} data-nature={natureTone(mon.nature,fields[i])} title={natureTitle(mon.nature,fields[i])}>{k}</th>)}</tr></thead><tbody><tr><th>Stat</th>{fields.map(k=><td key={k} data-nature={natureTone(mon.nature,k)}>{p?.rawStats[k]??'—'}</td>)}</tr><tr><th>IV</th>{fields.map(k=><td key={k}>{mon.ivs[k]}</td>)}</tr></tbody></table></section>}
-  </>;
+  {dialog}</>;
+}
+function DeathNote({death,onRevive}) {
+  const killer=death.killer;
+  return <div className="death-note"><strong>Dead</strong><span>{killer?`${killer.species}${killer.move?' · '+killer.move:''}${killer.trainerName?' ('+killer.trainerName+')':''}`:'Cause not recorded'} · {new Date(death.at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</span><button className="minimal" onClick={onRevive}>Revive</button></div>;
 }
 function ReferencePage({page,name}) {
   const isPokemon=page==='pokemon', spec=isPokemon?speciesFor(name):null;
@@ -131,6 +139,12 @@ function Main({store}) {
         const area=areaFor(b.liveInfo?.location?.areaName || b.liveInfo?.observedArea || '');
         if(area)next=updateRun(next,lineAttempt,r=>r.visited[claimKey(area)]?r:{...r,visited:{...r.visited,[claimKey(area)]:true}});
         if(before)next=trackEncounters(next,lineAttempt,before,b,area&&claimKey(area));
+        const trainer=matchTrainer(b.trainerName);
+        next=updateRun(next,lineAttempt,r=>recordBattle(r,b,{
+          areaKey:area&&claimKey(area),trainerId:trainer?.id,trainerName:trainer?.name||b.trainerName,
+          trainerIndex:id=>trainers.findIndex(t=>t.id===id),
+          isDupe:species=>[...r.party,...r.box,...Object.values(r.claims).filter(c=>c.outcome==='Caught')].some(m=>familyFor(m.species)===familyFor(species)),
+        }));
         if(observation.phase==='outside'){finish();continue;}
         if(observation.phase!=='active'||b.emptyPlayer||b.emptyFoe||b.liveInfo?.updating)continue;
         const key=keyFor(b);
