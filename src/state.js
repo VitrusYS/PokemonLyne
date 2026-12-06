@@ -1,23 +1,64 @@
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {ConflictError, loadWorkspace, openDatabase, saveWorkspace} from './storage';
+import {initialWorkspace} from './workspace';
 import {importLiveSnapshot} from './live';
 import {LiveObservationQueue} from './liveJournal';
 
-const runKey='pokemon-lyne-v2.run';
-export const initialRun = {cursor:0,wins:{},visited:{},claims:{},collected:{},party:[],box:[],enabledMethods:{},lines:{},recorded:{},useLive:false};
-
-export function useRun() {
-  const [run, setRun] = useState(() => {
-    try {
-      const saved=JSON.parse(localStorage.getItem(runKey));
-      return saved && typeof saved==='object' ? {...initialRun,...saved} : initialRun;
-    } catch { return initialRun; }
-  });
-  const [storageError,setStorageError]=useState('');
-  useEffect(() => {
-    try { localStorage.setItem(runKey, JSON.stringify(run)); setStorageError(''); }
-    catch { setStorageError('Could not save changes locally.'); }
-  },[run]);
-  return [run,setRun,storageError];
+// Workspace store: applies updates synchronously to a ref so rapid live observations and
+// clicks never overwrite each other, then saves the result to IndexedDB shortly after.
+export function useWorkspace() {
+  const ref=useRef(null), saved=useRef({ws:undefined,rev:0}), db=useRef(null), timer=useRef(null), blocked=useRef(false);
+  const [ws,setWs]=useState(null);
+  const [status,setStatus]=useState({error:'',notice:''});
+  const flush=useCallback(async()=>{
+    clearTimeout(timer.current);timer.current=null;
+    const next=ref.current;
+    if(!db.current||blocked.current||!next||next===saved.current.ws)return;
+    try{
+      const rev=await saveWorkspace(db.current,next,saved.current.ws,saved.current.rev);
+      saved.current={ws:next,rev};
+      setStatus(s=>s.error?{...s,error:''}:s);
+    }catch(error){
+      if(error instanceof ConflictError)blocked.current=true;
+      setStatus(s=>({...s,error:error instanceof ConflictError?error.message:'Could not save changes in this browser. Export a backup to keep your work.'}));
+    }
+  },[]);
+  useEffect(()=>{
+    let cancelled=false;
+    (async()=>{
+      try{
+        db.current=await openDatabase();
+        const loaded=await loadWorkspace(db.current,localStorage);
+        if(cancelled)return;
+        saved.current={ws:loaded.rev?loaded.ws:undefined,rev:loaded.rev};
+        ref.current=loaded.ws;setWs(loaded.ws);
+        if(loaded.migrated)setStatus(s=>({...s,notice:'Your earlier run was moved into profile “Main”.'}));
+        if(!loaded.rev)flush();
+      }catch{
+        const fallback=initialWorkspace();
+        ref.current=fallback;setWs(fallback);
+        setStatus({error:'Browser storage is unavailable. Changes in this tab will not be kept; export a backup before closing.',notice:''});
+      }
+    })();
+    const hidden=()=>{if(document.visibilityState==='hidden')flush();};
+    document.addEventListener('visibilitychange',hidden);
+    return()=>{cancelled=true;document.removeEventListener('visibilitychange',hidden);};
+  },[flush]);
+  const update=useCallback(fn=>{
+    if(!ref.current)return;
+    const next=fn(ref.current);
+    if(next===ref.current)return;
+    ref.current=next;setWs(next);
+    if(!timer.current)timer.current=setTimeout(flush,400);
+  },[flush]);
+  /** Replaces everything (backup restore) and writes it at once. */
+  const replace=useCallback(async next=>{
+    ref.current=next;setWs(next);
+    saved.current={ws:undefined,rev:saved.current.rev};
+    await flush();
+  },[flush]);
+  const dismissNotice=useCallback(()=>setStatus(s=>({...s,notice:''})),[]);
+  return {ws,update,replace,status,dismissNotice};
 }
 
 export function useBridge(enabled) {

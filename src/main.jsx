@@ -1,7 +1,9 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
-import {useBridge,useRun} from './state';
+import {useBridge,useWorkspace} from './state';
+import {currentAttempt,observe,updateRun} from './workspace';
+import {ProfileChip,ProfilesPage,RunNotices} from './profile-pages';
 import {AreaIndex,Overview,RoutePage,Timeline,TrainerPage} from './run-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
 import {BattleLine,LivePage,Planner,observedEvents} from './battle-pages';
@@ -9,7 +11,7 @@ import {Heading,pathFor,Sprite,Tags} from './shared';
 import {makeMon} from './engine';
 import './style.css';
 
-const menu=[['overview','Run overview'],['timeline','Timeline'],['live','Live'],['calculator','Calculator'],['planner','Line planner'],['routes','Routes'],['team','Team & Box'],['stats','Run Stats']];
+const menu=[['overview','Run overview'],['profiles','Profiles'],['timeline','Timeline'],['live','Live'],['calculator','Calculator'],['planner','Line planner'],['routes','Routes'],['team','Team & Box'],['stats','Run Stats']];
 const location=()=>{try{const [page,id]=window.location.hash.slice(2).split('/');return {page:page||'overview',id:decodeURIComponent(id||'')};}catch{return {page:'overview',id:''};}};
 const go=(page,id)=>{window.location.hash=pathFor(page,id);};
 const navIndex=[...menu.map(([page,name])=>({page,name,kind:'Page'})),
@@ -85,11 +87,19 @@ function planFor(trainer,party) {
     foes:rosterFor(trainer).map(rosterMon),trainerName:trainer?.name,active:0,opponent:0,weather:'',terrain:'',doubles:!!trainer?.doubles,trickRoom:false,gravity:false,playerSide:{},foeSide:{},turn:1};
 }
 function App() {
+  const store=useWorkspace();
+  if(!store.ws)return <main className="loading" aria-busy="true"/>;
+  return <Main store={store}/>;
+}
+function Main({store}) {
+  const {ws,update}=store;
   const [{page,id},setPage]=useState(location);
-  const [run,change,storageError]=useRun(),feed=useBridge(run.useLive);
+  const attempt=currentAttempt(ws), run=attempt.run, feed=useBridge(ws.settings.useLive);
+  const change=fn=>update(w=>updateRun(w,currentAttempt(w).id,fn));
+  const setLive=useLive=>update(w=>({...w,settings:{...w.settings,useLive}}));
   const [crit,setCrit]=useState(false),[actions,setActions]=useState({}),[draft,setDraft]=useState(null);
   const [lineKey,setLineKey]=useState('free'),[selected,setSelected]=useState(null),[observed,setObserved]=useState([]);
-  const liveLine=useRef([]);
+  const liveLine=useRef({attemptId:null,nodes:[]});
   const live=feed.state, battle=live?.battle, next=nextTrainer(run);
   const matchTrainer=name=>trainers.find(t=>t.name===name||t.calculatorNames.some(n=>n.trim()===name));
   const keyFor=b=>matchTrainer(b?.trainerName)?.id || (b?.liveInfo?.battleType==='wild'?'wild:'+keyOf(b?.foes[b.opponent]?.species||''):'live');
@@ -101,31 +111,39 @@ function App() {
   },[]);
   useEffect(()=>{setActions({});},[crit]);
   useEffect(()=>{
-    let line=liveLine.current;
-    const completed=[];
-    for(const observation of feed.drainObservations()){
-      const b=observation.battle;
-      const area=areaFor(b.liveInfo?.location?.areaName || b.liveInfo?.observedArea || '');
-      if(area&&!run.visited[claimKey(area)])change(r=>r.visited[claimKey(area)]?r:{...r,visited:{...r.visited,[claimKey(area)]:true}});
-      if(observation.phase==='outside'){
-        if(line.length)completed.push(line);
+    const observations=feed.drainObservations();
+    if(!observations.length)return;
+    const playerName=feed.state?.saveIdentity?.playerName;
+    let {attemptId:lineAttempt,nodes:line}=liveLine.current;
+    update(w=>{
+      let next=w;
+      const finish=()=>{
+        if(line.length&&lineAttempt)next=updateRun(next,lineAttempt,r=>({...r,recorded:{...r.recorded,[line[0].id]:line}}));
         line=[];
-        continue;
+      };
+      for(const observation of observations){
+        const b=observation.battle;
+        const routed=observe(next,b,Date.now(),playerName);
+        next=routed.ws;
+        if(!routed.recording||!routed.attemptId){finish();lineAttempt=null;continue;}
+        if(lineAttempt!==routed.attemptId){finish();lineAttempt=routed.attemptId;}
+        const area=areaFor(b.liveInfo?.location?.areaName || b.liveInfo?.observedArea || '');
+        if(area)next=updateRun(next,lineAttempt,r=>r.visited[claimKey(area)]?r:{...r,visited:{...r.visited,[claimKey(area)]:true}});
+        if(observation.phase==='outside'){finish();continue;}
+        if(observation.phase!=='active'||b.emptyPlayer||b.emptyFoe||b.liveInfo?.updating)continue;
+        const key=keyFor(b);
+        const last=line.at(-1);
+        if(last&&(last.battle.liveInfo?.session!==observation.session||last.key!==key||(last.battle.turn||1)>(b.turn||1)))finish();
+        else if(last&&(last.battle.turn||1)===(b.turn||1))continue;
+        const {box,pc,entryReport,...snapshot}=b;
+        line=[...line,{id:'obs-'+observation.session+'-'+observation.sequence,key,battle:snapshot,events:line.length?observedEvents(line.at(-1).battle,b):[]}];
       }
-      if(observation.phase!=='active'||b.emptyPlayer||b.emptyFoe||b.liveInfo?.updating)continue;
-      const key=keyFor(b);
-      const last=line.at(-1);
-      if(last&&(last.battle.liveInfo?.session!==observation.session||last.key!==key||(last.battle.turn||1)>(b.turn||1))){
-        completed.push(line);
-        line=[];
-      }else if(last&&(last.battle.turn||1)===(b.turn||1))continue;
-      const {box,pc,entryReport,...snapshot}=b;
-      line=[...line,{id:'obs-'+observation.session+'-'+observation.sequence,key,battle:snapshot,events:line.length?observedEvents(line.at(-1).battle,b):[]}];
-    }
-    if(completed.length)change(r=>({...r,recorded:{...r.recorded,...Object.fromEntries(completed.map(log=>[log[0].id,log]))}}));
-    if(liveLine.current!==line){liveLine.current=line;setObserved(line);}
+      return next;
+    });
+    if(liveLine.current.nodes!==line||liveLine.current.attemptId!==lineAttempt){liveLine.current={attemptId:lineAttempt,nodes:line};setObserved(line);}
   },[feed.state,feed.label]);
-  const displayRun=battle?.team.length ? {...run,party:battle.team,box:battle.box||run.box}:run;
+  const following=!!battle && attempt.status==='active' && (!battle.liveInfo?.saveKey || battle.liveInfo.saveKey===attempt.saveKey);
+  const displayRun=following&&battle.team.length ? {...run,party:battle.team,box:battle.box||run.box}:run;
   function openTrainer(trainer) {
     setDraft(planFor(trainer,displayRun.party));setLineKey(trainer?.id||'free');setSelected(null);setActions({});go('calculator');
   }
@@ -147,7 +165,7 @@ function App() {
   else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer}/>;
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
-  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed}} run={displayRun} openCalculator={openLive} planned={run.lines[liveKey]||[]} load={node=>load(node,liveKey)}/>;
+  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} useLive={ws.settings.useLive} run={displayRun} openCalculator={openLive} planned={run.lines[liveKey]||[]} load={node=>load(node,liveKey)}/>;
   else if(page==='calculator')body=<Calculator battle={draft} onChange={setDraft} {...{crit,setCrit,actions,setActions}}>
     <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} battle={draft} onAppend={add} load={load}/></Calculator>;
   else if(page==='planner')body=<><Heading title="Line planner"><a className="button" href={pathFor('calculator')}>Calculator</a></Heading>
@@ -156,10 +174,11 @@ function App() {
     {Object.entries(run.recorded).reverse().map(([key,nodes])=><section className="panel section-gap" key={key}><h2>{nodes[0].battle.trainerName||nodes[0].battle.foes[0]?.species||'Recorded battle'}</h2>
       <BattleLine observed={nodes} planned={(run.lines[nodes[0].key]||[]).filter(n=>nodes.some(obs=>obs.id===n.parent))} onLoad={node=>load(node,nodes[0].key)}/></section>)}</>;
   else if(page==='stats')body=<><Heading title="Run Stats"/><div className="fact-grid">{[['Trainer wins',Object.keys(run.wins).length],['Caught',Object.values(run.claims).filter(c=>c.outcome==='Caught').length],['Missed',Object.values(run.claims).filter(c=>c.outcome==='Failed').length]].map(([text,num])=><div className="panel" key={text}><strong>{num}</strong><h2>{text}</h2></div>)}</div></>;
+  else if(page==='profiles')body=<ProfilesPage ws={ws} update={update} replace={store.replace}/>;
   else if(page==='credits')body=<Credits/>;
   else if(['pokemon','item'].includes(page)&&id)body=<ReferencePage {...{page}} name={id}/>;
   else body=<Heading title="Page unavailable"><a href={pathFor('overview')}>Run overview</a></Heading>;
-  return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a></header>
-    <Navigation page={page}/><main>{storageError&&<p role="alert" className="error">{storageError}</p>}{body}</main></>;
+  return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a><ProfileChip ws={ws}/></header>
+    <Navigation page={page}/><main><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>{body}</main></>;
 }
 createRoot(document.getElementById('app')).render(<App/>);

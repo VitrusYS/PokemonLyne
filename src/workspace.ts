@@ -1,0 +1,314 @@
+// Profiles own numbered attempts. Every profile follows the same Nuzlocke rules.
+// All functions are pure: they return a new workspace and never mutate their input.
+import type { Battle, Mon } from './engine';
+
+export type RunData = {
+  cursor: number;
+  wins: Record<string, number>;
+  visited: Record<string, boolean>;
+  claims: Record<string, any>;
+  collected: Record<string, boolean>;
+  party: Mon[];
+  box: Mon[];
+  enabledMethods: Record<string, boolean>;
+  lines: Record<string, any[]>;
+  recorded: Record<string, any[]>;
+};
+export type AttemptStatus = 'active' | 'wiped' | 'ended' | 'reset';
+export type Attempt = {
+  id: string;
+  number: number;
+  status: AttemptStatus;
+  startedAt: number;
+  endedAt?: number;
+  endReason?: string;
+  /** Save identity of the game this attempt follows, when the Lua feed reports one. */
+  saveKey?: string;
+  playerName?: string;
+  run: RunData;
+};
+export type Profile = { id: string; name: string; color: string; createdAt: number; attempts: Attempt[] };
+export type Prompt =
+  | { kind: 'new-game'; saveKey: string; playerName?: string }
+  | { kind: 'reset'; attemptId: string };
+export type Workspace = {
+  schema: 2;
+  activeProfileId: string;
+  profiles: Profile[];
+  settings: { useLive: boolean };
+  prompt?: Prompt;
+  /** Games the player chose not to track; the feed keeps showing but nothing is recorded. */
+  ignoredSaveKeys?: string[];
+};
+
+export const PROFILE_COLORS = ['#8fd16a', '#5fb3e8', '#e8a65f', '#c58be8', '#e86f6f', '#e8d35f'];
+export const emptyRun = (): RunData => ({
+  cursor: 0,
+  wins: {},
+  visited: {},
+  claims: {},
+  collected: {},
+  party: [],
+  box: [],
+  enabledMethods: {},
+  lines: {},
+  recorded: {},
+});
+const uid = () =>
+  globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+function newAttempt(number: number, now: number, saveKey?: string, playerName?: string, run = emptyRun()): Attempt {
+  return {
+    id: uid(),
+    number,
+    status: 'active',
+    startedAt: now,
+    ...(saveKey ? { saveKey } : {}),
+    ...(playerName ? { playerName } : {}),
+    run,
+  };
+}
+export function newProfile(name: string, color = PROFILE_COLORS[0], now = Date.now()): Profile {
+  return { id: uid(), name: name.trim() || 'Profile', color, createdAt: now, attempts: [newAttempt(1, now)] };
+}
+export function initialWorkspace(now = Date.now(), run?: Partial<RunData>, useLive = false): Workspace {
+  const profile = newProfile('Main', PROFILE_COLORS[0], now);
+  if (run) profile.attempts[0].run = { ...emptyRun(), ...run };
+  return { schema: 2, activeProfileId: profile.id, profiles: [profile], settings: { useLive } };
+}
+
+export const activeProfile = (ws: Workspace) =>
+  ws.profiles.find((p) => p.id === ws.activeProfileId) ?? ws.profiles[0];
+export const latestAttempt = (p: Profile) => p.attempts[p.attempts.length - 1];
+export const currentAttempt = (ws: Workspace) => latestAttempt(activeProfile(ws));
+export function findAttempt(ws: Workspace, attemptId: string) {
+  for (const profile of ws.profiles) {
+    const attempt = profile.attempts.find((a) => a.id === attemptId);
+    if (attempt) return { profile, attempt };
+  }
+  return undefined;
+}
+/** The newest attempt bound to a game, in any profile. */
+export function attemptForSave(ws: Workspace, saveKey: string) {
+  let found: { profile: Profile; attempt: Attempt } | undefined;
+  for (const profile of ws.profiles)
+    for (const attempt of profile.attempts)
+      if (attempt.saveKey === saveKey && (!found || attempt.startedAt >= found.attempt.startedAt))
+        found = { profile, attempt };
+  return found;
+}
+
+function mapAttempt(ws: Workspace, attemptId: string, fn: (a: Attempt) => Attempt): Workspace {
+  return {
+    ...ws,
+    profiles: ws.profiles.map((p) =>
+      p.attempts.some((a) => a.id === attemptId)
+        ? { ...p, attempts: p.attempts.map((a) => (a.id === attemptId ? fn(a) : a)) }
+        : p,
+    ),
+  };
+}
+function mapProfile(ws: Workspace, profileId: string, fn: (p: Profile) => Profile): Workspace {
+  return { ...ws, profiles: ws.profiles.map((p) => (p.id === profileId ? fn(p) : p)) };
+}
+
+export function updateRun(ws: Workspace, attemptId: string, fn: (run: RunData) => RunData): Workspace {
+  return mapAttempt(ws, attemptId, (a) => {
+    const run = fn(a.run);
+    return run === a.run ? a : { ...a, run };
+  });
+}
+
+// ---- Profiles ----
+export function addProfile(ws: Workspace, name: string, color?: string, now = Date.now()): Workspace {
+  const profile = newProfile(name, color ?? PROFILE_COLORS[ws.profiles.length % PROFILE_COLORS.length], now);
+  return { ...ws, profiles: [...ws.profiles, profile], activeProfileId: profile.id };
+}
+export function editProfile(ws: Workspace, profileId: string, patch: { name?: string; color?: string }): Workspace {
+  return mapProfile(ws, profileId, (p) => ({
+    ...p,
+    ...(patch.name !== undefined && patch.name.trim() ? { name: patch.name.trim() } : {}),
+    ...(patch.color ? { color: patch.color } : {}),
+  }));
+}
+export function removeProfile(ws: Workspace, profileId: string): Workspace {
+  if (ws.profiles.length <= 1) throw new Error('Keep at least one profile.');
+  const profiles = ws.profiles.filter((p) => p.id !== profileId);
+  return {
+    ...ws,
+    profiles,
+    activeProfileId: ws.activeProfileId === profileId ? profiles[0].id : ws.activeProfileId,
+  };
+}
+export const selectProfile = (ws: Workspace, profileId: string): Workspace =>
+  ws.profiles.some((p) => p.id === profileId) ? { ...ws, activeProfileId: profileId } : ws;
+
+// ---- Attempt lifecycle ----
+function close(a: Attempt, status: Exclude<AttemptStatus, 'active'>, reason: string, now: number): Attempt {
+  return a.status === 'active' ? { ...a, status, endedAt: now, endReason: reason } : a;
+}
+/** Ends the profile's running attempt (if any) and starts the next number. */
+export function startAttempt(
+  ws: Workspace,
+  profileId: string,
+  now = Date.now(),
+  game?: { saveKey?: string; playerName?: string },
+  reason = 'New attempt started',
+): Workspace {
+  return mapProfile(ws, profileId, (p) => {
+    const attempts = p.attempts.map((a) => close(a, 'reset', reason, now));
+    const number = Math.max(0, ...p.attempts.map((a) => a.number)) + 1;
+    return { ...p, attempts: [...attempts, newAttempt(number, now, game?.saveKey, game?.playerName)] };
+  });
+}
+export function endAttempt(ws: Workspace, attemptId: string, reason = 'Ended manually', now = Date.now()): Workspace {
+  return mapAttempt(ws, attemptId, (a) => close(a, 'ended', reason, now));
+}
+export function markWiped(ws: Workspace, attemptId: string, now = Date.now()): Workspace {
+  return mapAttempt(ws, attemptId, (a) => close(a, 'wiped', 'Team wiped', now));
+}
+/** Reopens a finished attempt. Only the newest attempt of a profile can continue. */
+export function unfreezeAttempt(ws: Workspace, attemptId: string): Workspace {
+  const found = findAttempt(ws, attemptId);
+  if (!found) throw new Error('Attempt not found.');
+  if (latestAttempt(found.profile).id !== attemptId)
+    throw new Error('A newer attempt exists in this profile. Only the newest attempt can continue.');
+  return mapAttempt(ws, attemptId, ({ endedAt, endReason, ...a }) => ({ ...a, status: 'active' }));
+}
+
+// ---- Live observations ----
+const isEmptyRun = (run: RunData) =>
+  !run.party.length && !run.box.length && !Object.keys(run.wins).length && !Object.keys(run.claims).length &&
+  !Object.keys(run.recorded).length;
+const owned = (party: Mon[], box: Mon[]) => party.length + box.length;
+
+export type Observation = {
+  ws: Workspace;
+  /** Attempt that receives this observation, if any. */
+  attemptId?: string;
+  /** False while the attempt is frozen, the game is unassigned or a prompt waits for an answer. */
+  recording: boolean;
+};
+
+/**
+ * Routes a live battle snapshot to an attempt and applies automatic lifecycle rules:
+ * a new game starts or binds an attempt, a full party faint freezes the attempt as wiped,
+ * and a sudden drop to one owned Pokémon asks whether the player reset.
+ */
+export function observe(ws: Workspace, battle: Battle, now = Date.now(), playerName?: string): Observation {
+  const saveKey = battle.liveInfo?.saveKey;
+  if (saveKey && ws.ignoredSaveKeys?.includes(saveKey)) return { ws, recording: false };
+  let target = saveKey ? attemptForSave(ws, saveKey) : undefined;
+
+  if (!saveKey) {
+    // Older readers send no identity: follow the attempt the player is looking at.
+    const profile = activeProfile(ws), attempt = latestAttempt(profile);
+    target = { profile, attempt };
+  } else if (!target) {
+    const profile = activeProfile(ws), latest = latestAttempt(profile);
+    if (latest.status === 'active' && !latest.saveKey && isEmptyRun(latest.run)) {
+      ws = mapAttempt(ws, latest.id, (a) => ({ ...a, saveKey, ...(playerName ? { playerName } : {}) }));
+    } else if (latest.status !== 'active') {
+      ws = startAttempt(ws, profile.id, now, { saveKey, playerName });
+    } else {
+      // The active profile is still mid-run: ask which profile this new game belongs to.
+      if (ws.prompt?.kind !== 'new-game' || ws.prompt.saveKey !== saveKey)
+        ws = { ...ws, prompt: { kind: 'new-game', saveKey, ...(playerName ? { playerName } : {}) } };
+      return { ws, recording: false };
+    }
+    target = attemptForSave(ws, saveKey)!;
+  }
+
+  const { attempt } = target;
+  if (attempt.status !== 'active') return { ws, attemptId: attempt.id, recording: false };
+  if (ws.prompt?.kind === 'reset' && ws.prompt.attemptId === attempt.id)
+    return { ws, attemptId: attempt.id, recording: false };
+
+  const party = battle.team ?? [];
+  const pcComplete = battle.pc?.status === 'complete';
+  const box = pcComplete ? battle.box ?? [] : attempt.run.box;
+
+  if (party.length && party.every((m) => m.hp <= 0)) {
+    ws = markWiped(updateRun(ws, attempt.id, (r) => ({ ...r, party })), attempt.id, now);
+    return { ws, attemptId: attempt.id, recording: true };
+  }
+  const outside = battle.liveInfo?.phase === 'outside';
+  if (outside && pcComplete && owned(attempt.run.party, attempt.run.box) >= 3 && owned(party, box) <= 1) {
+    return { ws: { ...ws, prompt: { kind: 'reset', attemptId: attempt.id } }, attemptId: attempt.id, recording: false };
+  }
+  if (party.length)
+    ws = updateRun(ws, attempt.id, (r) => ({ ...r, party, ...(pcComplete ? { box } : {}) }));
+  return { ws, attemptId: attempt.id, recording: true };
+}
+
+// ---- Prompt answers ----
+/** New game belongs to the chosen profile: its running attempt ends as a reset. */
+export function assignNewGame(ws: Workspace, profileId: string, now = Date.now()): Workspace {
+  if (ws.prompt?.kind !== 'new-game') return ws;
+  const { saveKey, playerName } = ws.prompt;
+  const profile = ws.profiles.find((p) => p.id === profileId);
+  if (!profile) return ws;
+  const latest = latestAttempt(profile);
+  let next = { ...ws, prompt: undefined, activeProfileId: profileId };
+  next =
+    latest.status === 'active' && !latest.saveKey && isEmptyRun(latest.run)
+      ? mapAttempt(next, latest.id, (a) => ({ ...a, saveKey, ...(playerName ? { playerName } : {}) }))
+      : startAttempt(next, profileId, now, { saveKey, playerName }, 'New game started');
+  return next;
+}
+export function ignoreNewGame(ws: Workspace): Workspace {
+  if (ws.prompt?.kind !== 'new-game') return ws;
+  return { ...ws, prompt: undefined, ignoredSaveKeys: [...(ws.ignoredSaveKeys ?? []), ws.prompt.saveKey] };
+}
+/** Player confirmed a reset: the attempt ends and the same game continues as the next attempt. */
+export function confirmReset(ws: Workspace, now = Date.now()): Workspace {
+  if (ws.prompt?.kind !== 'reset') return ws;
+  const found = findAttempt(ws, ws.prompt.attemptId);
+  if (!found) return { ...ws, prompt: undefined };
+  const { saveKey, playerName } = found.attempt;
+  return startAttempt({ ...ws, prompt: undefined }, found.profile.id, now, { saveKey, playerName }, 'Reset');
+}
+/** Not a reset (e.g. Pokémon moved somewhere the reader cannot see): keep recording. */
+export function dismissReset(ws: Workspace, battle?: Battle): Workspace {
+  if (ws.prompt?.kind !== 'reset') return ws;
+  const attemptId = ws.prompt.attemptId;
+  let next: Workspace = { ...ws, prompt: undefined };
+  if (battle?.team?.length)
+    next = updateRun(next, attemptId, (r) => ({
+      ...r,
+      party: battle.team,
+      ...(battle.pc?.status === 'complete' ? { box: battle.box ?? [] } : {}),
+    }));
+  return next;
+}
+
+// ---- Validation and summaries ----
+export function validateWorkspace(value: any): Workspace {
+  if (!value || value.schema !== 2 || !Array.isArray(value.profiles) || !value.profiles.length)
+    throw new Error('Not a Pokémon Lyne workspace.');
+  for (const p of value.profiles) {
+    if (typeof p.id !== 'string' || typeof p.name !== 'string' || !Array.isArray(p.attempts) || !p.attempts.length)
+      throw new Error('Invalid profile.');
+    for (const a of p.attempts)
+      if (typeof a.id !== 'string' || !Number.isInteger(a.number) || !['active', 'wiped', 'ended', 'reset'].includes(a.status) || !a.run)
+        throw new Error('Invalid attempt.');
+  }
+  const ws = value as Workspace;
+  return {
+    ...ws,
+    settings: { useLive: !!ws.settings?.useLive },
+    activeProfileId: ws.profiles.some((p) => p.id === ws.activeProfileId) ? ws.activeProfileId : ws.profiles[0].id,
+    profiles: ws.profiles.map((p) => ({
+      ...p,
+      attempts: p.attempts.map((a) => ({ ...a, run: { ...emptyRun(), ...a.run } })),
+    })),
+  };
+}
+export function attemptSummary(a: Attempt) {
+  const run = a.run;
+  return {
+    wins: Object.keys(run.wins).length,
+    caught: Object.values(run.claims).filter((c: any) => c?.outcome === 'Caught').length,
+    deaths: [...run.party, ...run.box].filter((m) => (m as any).dead || m.hp <= 0).length,
+  };
+}

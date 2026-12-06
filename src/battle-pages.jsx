@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {battleSpeeds} from './engine';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
-import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,Result,safePokemon} from './calculator';
+import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,Result,safePokemon} from './calculator';
 import {Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
 
 export function observedEvents(from,to) {
@@ -93,7 +93,7 @@ function LiveMon({battle,side,swap,setSwap}) {
     })}</div>
   </section>;
 }
-export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load}) {
+export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive}) {
   const [swap,setSwap]=useState(null);
   const battle=feed.state?.battle;
   const area=areaFor(battle?.liveInfo?.location?.areaName || battle?.liveInfo?.observedArea||'');
@@ -106,7 +106,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
   const switchBattle=live && Number.isInteger(swap) && battle.team[swap]?.hp>0 ? {...battle,active:swap}:null;
   return <><Heading title={live?(wild?'Wild encounter':'Live Battle'):'Live'}><span className="connection" role="status">{feed.label}</span></Heading>
     <BattleBar crit={crit} setCrit={setCrit}>{live?<button onClick={()=>openCalculator(battle)}>Switch to calculator</button>:
-      <button onClick={()=>change(r=>({...r,useLive:!r.useLive}))}>{run.useLive?'Disconnect bridge':'Connect bridge'}</button>}</BattleBar>
+      <button onClick={()=>setLive(!useLive)}>{useLive?'Disconnect bridge':'Connect bridge'}</button>}</BattleBar>
     {live?<><div className="row live-context"><strong>{wild?foe.species:battle.trainerName||'Trainer battle'}</strong>
       <span>{wild?(dupe?'Duplicate family':area&&run.claims[claimKey(area)]?'Encounter used':area?'Eligible':'Unknown area'):'Turn '+(battle.turn||1)}</span></div>
       <div className={'live-scene'+(battle.weather==='Rain'?' rain':'')}>
@@ -119,7 +119,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
         return <div key={side}><h2>{side==='player'?'Your moves':'Opponent moves'}</h2>
           {matchMoves(battle,side,crit).filter(Boolean).map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
             <span>{row.name}<small>{row.pp??'—'} PP</small></span><Result row={row}/>
-            {side==='foe'&&!wild&&<span className="ai" title="Estimated AI move choice">{odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability?.toFixed(1)??'—'}%</span>}
+            {side==='foe'&&!wild&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
           </div>)}</div>;
       })}</div>
       {switchBattle&&<section className="panel stack"><header><h2>Switch to {switchBattle.team[swap].species}</h2><button onClick={()=>setSwap(null)}>Close</button></header>
