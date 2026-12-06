@@ -1,4 +1,5 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import {trimmed} from './trim';
 import {storageSpriteId,pokemonSpriteUrl} from './sprites';
 import {trainerSpriteUrl} from './trainerSprites';
 import {TYPE_COLORS} from './typeColors';
@@ -20,13 +21,27 @@ export function spriteCandidates(name,battle=false) {
   list.push(pokemonSpriteUrl(name));
   return [...new Set(list)];
 }
-export function Sprite({name,battle=false}) {
+/** Small: box icon, trimmed and fitted to a square. `battle`: bigger battle sprite. `size` in px. */
+export function Sprite({name,battle=false,size}) {
   const candidates=spriteCandidates(name,battle);
-  const [failed,setFailed]=useState({name,count:0});
-  const count=failed.name===name?failed.count:0;
-  const src=candidates[count];
-  return <span className={'sprite'+(battle?' portrait':'')} role="img" aria-label={name} title={name}>
-    {src ? <img loading="lazy" src={src} alt="" onError={()=>setFailed({name,count:count+1})}/> : <span aria-hidden="true">{name.slice(0,2)}</span>}
+  const [state,setState]=useState({key:'',index:0,url:null});
+  const key=name+'|'+battle;
+  const index=state.key===key?state.index:0;
+  useEffect(()=>{
+    let live=true;
+    (async()=>{
+      for(let i=index;i<candidates.length;i++){
+        const url=await trimmed(candidates[i]);
+        if(!live)return;
+        if(url){setState({key,index:i,url});return;}
+      }
+      if(live)setState({key,index:candidates.length,url:null});
+    })();
+    return()=>{live=false;};
+  },[key]);
+  const url=state.key===key?state.url:null, missing=state.key===key&&state.index>=candidates.length;
+  return <span className={'sprite'+(battle?' portrait':'')} role="img" aria-label={name} title={name} style={size?{'--sprite-size':size+'px'}:undefined}>
+    {url ? <img src={url} alt=""/> : missing && <span aria-hidden="true">{name.slice(0,2)}</span>}
   </span>;
 }
 export function TrainerArt({name}) {

@@ -61,9 +61,9 @@ kbd{font-size:11px;color:var(--muted)}
 [data-tone=future]{background:#282c2a}
 [data-tone=open]{background:var(--teal)}
 [data-tone=failed]{background:#472f2e}
-.sprite{width:31px;height:26px;position:relative;display:inline-grid;place-items:center;flex:none;vertical-align:middle;color:var(--muted);font-size:11px}
-.sprite img{position:absolute;width:38px;height:38px;object-fit:contain;image-rendering:pixelated}
-.sprite.portrait,.sprite.portrait img{width:58px;height:58px}
+.sprite{--sprite-size:28px;width:var(--sprite-size);height:var(--sprite-size);display:inline-grid;place-items:center;flex:none;vertical-align:middle;color:var(--muted);font-size:11px}
+.sprite img{width:var(--sprite-size);height:var(--sprite-size);object-fit:contain;image-rendering:pixelated}
+.sprite.portrait{--sprite-size:58px}
 .trainer-art{width:44px;height:55px;object-fit:contain;image-rendering:pixelated}
 .item-art{width:19px;height:19px;object-fit:contain;vertical-align:middle;image-rendering:pixelated}
 .sprite-list{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0}
@@ -97,8 +97,7 @@ kbd{font-size:11px;color:var(--muted)}
 .event-row{display:flex;align-items:stretch;gap:6px}
 .event-row .tile{width:174px}
 .event-row .trainer-art{width:27px;height:36px}
-.event-row .sprite{width:22px}
-.event-row .sprite img{width:31px;height:31px}
+.event-row .sprite{--sprite-size:22px}
 .event-group.optional .event-row{margin-top:20px;border-top:1px dashed #839084;padding-top:5px}
 .route-index,.fact-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px}
 .section-gap .trainer-art{height:42px}
@@ -306,10 +305,8 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .box-header button{font-size:20px;line-height:1}
 .box-slots{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:8px}
 .box-slot{height:62px;display:grid;place-items:center;padding:0;border-radius:6px;background:#3b5844;border:1px solid #4f6e57;min-height:0}
-.box-slot .sprite{width:56px;height:52px}
-.box-slot .sprite img{width:60px;height:60px}
-.team-slot .sprite{width:44px;height:40px}
-.team-slot .sprite img{width:48px;height:48px}
+.box-slot .sprite{--sprite-size:44px}
+.team-slot .sprite{--sprite-size:38px}
 .box-slot.empty{background:#36503f;border-color:#46624f}
 .box-slot[aria-pressed=true]{border-color:var(--focus);background:#4a6c53}
 .mon-details{margin-top:12px;display:grid;gap:12px}
@@ -335,7 +332,7 @@ button.danger{border-color:#b7746b;background:#5a302b}
 /* Wild encounter */
 .wild-panel{display:grid;gap:10px;margin-bottom:12px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .wild-target{display:flex;gap:14px;align-items:center;justify-content:center}
-.wild-target .sprite.portrait,.wild-target .sprite.portrait img{width:96px;height:96px}
+.wild-target .sprite.portrait{--sprite-size:96px}
 .wild-target>div{display:grid;gap:4px;min-width:200px}
 .hp-bar.wide{height:7px}
 .wild-warning{margin:0;padding:8px 12px;border:1px solid #b7746b;border-radius:8px;background:#3b2a28;color:#ffd2cb}
