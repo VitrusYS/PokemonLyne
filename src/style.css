@@ -413,3 +413,11 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .level-cap{font-size:12px;color:var(--muted);padding:0 4px}
 h2 .level-cap{font-weight:500;margin-left:8px}
 .undo-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border:1px solid var(--line);border-radius:9px;background:#2d3a2f;box-shadow:0 6px 24px #0008;max-width:calc(100vw - 32px)}
+
+/* Battle line: fixed columns so planned turns line up under the turn they branch from */
+.turn-fragment{flex:none;width:200px;display:grid;grid-template-columns:58px 1fr;align-items:center;gap:4px}
+.turn-edge-space{display:block}
+.turn-lane.planned{margin-left:calc(var(--column,0) * 207px);border-left:1px dashed #76817a;padding-left:0}
+.turn-node[data-outcome=happened]{border-color:#6f9a63 !important}
+.turn-node[data-outcome=different]{border-color:#9a6a63 !important}
+.plan-outcome{font-weight:400;color:var(--muted)}

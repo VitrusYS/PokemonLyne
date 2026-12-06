@@ -1,5 +1,6 @@
 import {WildPanel} from './wild-panel';
 import {residualDamage,switchEntry} from './battleEffects';
+import {planLanes,planOutcome} from './battleLine';
 import {useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {battleSpeeds} from './engine';
@@ -22,25 +23,25 @@ export function observedEvents(from,to) {
 }
 export function BattleLine({observed=[],planned=[],selected,onLoad}) {
   const [events,setEvents]=useState(null);
-  function nodes(line) {
+  function nodes(line,isPlan=false) {
     return line.map((node,index)=>{
       const player=activeMon(node.battle,'player'),foe=activeMon(node.battle,'foe');
+      const outcome=isPlan?planOutcome(node,observed):undefined;
       return <div className="turn-fragment" key={node.id}>
-        {(index>0||node.parent)&&<button className="turn-edge" onFocus={()=>setEvents(node.events)} onMouseEnter={()=>setEvents(node.events)} onClick={()=>setEvents(node.events)} aria-label="Inspect turn events">Turn {(node.battle.turn||2)-1}</button>}
-        <button className="turn-node" aria-pressed={selected===node.id} onClick={()=>onLoad(node)}>
-          <strong>{node.battle.turn>1?'After turn '+(node.battle.turn-1):'Battle start'}</strong>
+        {(index>0||node.parent)?<button className="turn-edge" onFocus={()=>setEvents(node.events)} onMouseEnter={()=>setEvents(node.events)} onClick={()=>setEvents(node.events)} aria-label="Inspect turn events">Turn {(node.battle.turn||2)-1}</button>:<span className="turn-edge-space"/>}
+        <button className="turn-node" aria-pressed={selected===node.id} data-outcome={outcome} onClick={()=>onLoad(node)}>
+          <strong>{node.battle.turn>1?'After turn '+(node.battle.turn-1):'Battle start'}{outcome&&<small className="plan-outcome">{outcome==='happened'?' · Happened':' · Different'}</small>}</strong>
           <span>{player&&<Sprite name={player.species}/>} {safePokemon(player)?.originalCurHP??'—'} · {foe&&<Sprite name={foe.species}/>} {safePokemon(foe)?.originalCurHP??'—'}</span>
         </button>
       </div>;
     });
   }
-  const branches=new Map();
-  for(const node of planned) branches.set(node.parent||'start',[...(branches.get(node.parent||'start')||[]),node]);
+  const lanes=planLanes(observed,planned);
   return <section className="battle-line"><header className="row"><h2>Battle line</h2></header>
     {!observed.length&&!planned.length&&<p className="muted">No turns recorded</p>}
     <div className="line-viewport">
       {observed.length>0&&<div className="turn-lane" aria-label="Recorded turns">{nodes(observed)}</div>}
-      {[...branches].map(([parent,line])=><div className="turn-lane planned" key={parent} aria-label="Planned branches">{nodes(line)}</div>)}
+      {lanes.map(lane=><div className="turn-lane planned" key={lane.parent} style={{'--column':lane.column}} aria-label="Planned turns">{nodes(lane.nodes,true)}</div>)}
     </div>{events&&<ol className="turn-events">{events.length?events.map((text,i)=><li key={i}>{text}</li>):<li>No recorded changes</li>}</ol>}
   </section>;
 }
@@ -60,9 +61,13 @@ export function planTurn(battle,actions,crit) {
   for (const player of actionOptions(clean,'player',actions.player,crit)) {
     for (const foe of actionOptions(clean,'foe',actions.foe,crit)) {
       try {
-        const turn=resolveTurn(clean,{player,foe,first:'auto',remaining:clean.effectTurns||{}});
-        if(turn.error){errors.push(turn.error);continue;}
-        plans.set(battleSignature(turn.battle),{battle:turn.battle,events:turn.events.map(e=>e.text).concat(turn.warnings)});
+        let turns=[resolveTurn(clean,{player,foe,first:'auto',remaining:clean.effectTurns||{}})];
+        // A speed tie can go either way: plan both orders as separate branches.
+        if(/speed tie/i.test(turns[0].error||''))turns=['player','foe'].map(first=>resolveTurn(clean,{player,foe,first,remaining:clean.effectTurns||{}}));
+        for(const turn of turns){
+          if(turn.error){errors.push(turn.error);continue;}
+          plans.set(battleSignature(turn.battle),{battle:turn.battle,events:turn.events.map(e=>e.text).concat(turn.warnings)});
+        }
       } catch (error) {errors.push(error.message);}
     }
   }
