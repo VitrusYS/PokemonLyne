@@ -121,6 +121,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
         updateLyne(lyne.id,l=>changed.reduce((acc,c)=>applyToTeam(acc,c.m.id,Object.fromEntries(c.fields.map(f=>[f,c.m[f]])),now()),l));
     },
     folderVersion,
+    anyMove:!!profile.planner?.anyMove,
     toggleLoaded:lyne=>toggleLoaded(lyne),
     checkReady:lyne=>readiness(lyne.start.battle.team,party,lyne.start.battle.active??0),
     pictureFor:async name=>{
@@ -233,6 +234,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
             <div className="planner-more-menu" onClick={e=>e.target.closest('button')&&e.currentTarget.parentElement.removeAttribute('open')}>
               <button onClick={()=>setImporting(v=>!v)} aria-expanded={importing}>Import…</button>
               <button onClick={downloadLibrary} disabled={!lynes.length}>Export all lynes</button>
+              <label className="toggle" title="Off: move lists only offer what the Pokémon can learn by its level (Run & Bun learnsets, incl. earlier evolutions)"><input type="checkbox" checked={!!profile.planner?.anyMove} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{anyMove:e.target.checked}))}/>Allow any move</label>
               {pictureSupport() && <button onClick={pickFolder} title="Folder for pictures on the canvas">{folder?'Picture folder: '+folder.name:'Choose picture folder…'}</button>}
             </div>
           </details>

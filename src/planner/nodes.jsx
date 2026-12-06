@@ -41,7 +41,7 @@ function Matchup({battle,children}) {
 function Expandable({data,nodeId,battle}) {
   const a=useActions();
   return <div className="lyne-expand" data-open={data.expanded||undefined}>
-    <div className="lyne-expand-inner nodrag nowheel">{data.expanded && <TurnDetail battle={battle} readOnly={data.lyne.readOnly} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}/>}</div>
+    <div className="lyne-expand-inner nodrag nowheel">{data.expanded && <TurnDetail battle={battle} anyMove={a.anyMove} readOnly={data.lyne.readOnly} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}/>}</div>
   </div>;
 }
 function DetailsButton({data,nodeId}) {
