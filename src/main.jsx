@@ -2,7 +2,8 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {effectiveness,familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
-import {attemptForSave,currentAttempt,observe,trackEncounters,updateRun} from './workspace';
+import {attemptForSave,correctionOf,currentAttempt,findAttempt,observe,trackEncounters,undoCorrection,updateRun} from './workspace';
+import {RuleNotices,UndoToast} from './rule-notices';
 import {recordBattle,revive} from './runEvents';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {StatsPage} from './stats-page';
@@ -82,7 +83,15 @@ function Main({store}) {
   const {ws,update}=store;
   const [{page,id},setPage]=useState(location);
   const attempt=currentAttempt(ws), run=attempt.run, feed=useBridge(!ws.settings.livePaused);
-  const change=fn=>update(w=>updateRun(w,currentAttempt(w).id,fn));
+  const [undo,setUndo]=useState(null);
+  /** With a label, the change is a manual correction the player can undo for a few seconds. */
+  const change=(fn,label)=>update(w=>{
+    const attemptId=currentAttempt(w).id, before=currentAttempt(w).run, next=updateRun(w,attemptId,fn);
+    const after=currentAttempt(next).run;
+    if(label&&after!==before)setUndo({label,attemptId,correction:correctionOf(before,after)});
+    return next;
+  });
+  const revert=()=>{if(undo)update(w=>findAttempt(w,undo.attemptId)?updateRun(w,undo.attemptId,r=>undoCorrection(r,undo.correction)):w);setUndo(null);};
   const setLive=on=>update(w=>({...w,settings:{...w.settings,livePaused:!on}}));
   const [crit,setCrit]=useState(false),[actions,setActions]=useState({}),[draft,setDraft]=useState(null);
   const [lineKey,setLineKey]=useState('free'),[selected,setSelected]=useState(null),[observed,setObserved]=useState([]);
@@ -117,13 +126,14 @@ function Main({store}) {
         if(lineAttempt!==routed.attemptId){finish();lineAttempt=routed.attemptId;}
         const area=areaFor(b.liveInfo?.location?.areaName || b.liveInfo?.observedArea || '');
         if(area)next=updateRun(next,lineAttempt,r=>r.visited[claimKey(area)]?r:{...r,visited:{...r.visited,[claimKey(area)]:true}});
-        if(before)next=trackEncounters(next,lineAttempt,before,b,area&&claimKey(area));
+        const owned=run=>[...run.party,...run.box,...Object.values(run.claims).filter(c=>c.outcome==='Caught')];
+        if(before)next=trackEncounters(next,lineAttempt,before,b,area&&claimKey(area),Date.now(),species=>owned(before).some(m=>familyFor(m.species)===familyFor(species)));
         const trainer=matchTrainer(b.trainerName);
         next=updateRun(next,lineAttempt,r=>recordBattle(r,b,{
           areaKey:area&&claimKey(area),trainerId:trainer?.id,trainerName:trainer?.name||b.trainerName,
           trainerIndex:id=>trainers.findIndex(t=>t.id===id),
           effectiveness,
-          isDupe:species=>[...r.party,...r.box,...Object.values(r.claims).filter(c=>c.outcome==='Caught')].some(m=>familyFor(m.species)===familyFor(species)),
+          isDupe:species=>owned(r).some(m=>familyFor(m.species)===familyFor(species)),
         }));
         if(observation.phase==='outside'){finish();continue;}
         if(observation.phase!=='active'||b.emptyPlayer||b.emptyFoe||b.liveInfo?.updating)continue;
@@ -175,6 +185,8 @@ function Main({store}) {
   else if(['pokemon','item'].includes(page)&&id)body=<ReferencePage {...{page}} name={id}/>;
   else body=<Heading title="Page unavailable"><a href={pathFor('overview')}>Run overview</a></Heading>;
   return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a><ProfileChip ws={ws} live={feed.label!=='Connected'||!battle?'off':following?'tracking':'elsewhere'}/></header>
-    <Navigation page={page}/><main><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>{body}</main></>;
+    <Navigation page={page}/><main><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>
+      <RuleNotices run={displayRun} change={change} active={attempt.status==='active'}/>{body}</main>
+    <UndoToast undo={undo} onUndo={revert} onClose={()=>setUndo(null)}/></>;
 }
 createRoot(document.getElementById('app')).render(<App/>);

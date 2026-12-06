@@ -46,7 +46,9 @@ export type RunEvent =
   | ({ kind: 'death' } & Death)
   | { kind: 'encounter'; at: number; areaKey: string; species: string; outcome: 'Caught' | 'Failed'; reason?: string }
   | { kind: 'revive'; at: number; monId: string; species: string }
-  | { kind: 'ko'; at: number; monId: string; species: string; nickname?: string; move?: string; foe: string; trainerId?: string; areaKey?: string };
+  | { kind: 'ko'; at: number; monId: string; species: string; nickname?: string; move?: string; foe: string; trainerId?: string; areaKey?: string }
+  /** A rule break seen while the game was watched. Warned about, never blocked. */
+  | { kind: 'rule'; at: number; rule: 'used-area' | 'dupe-catch' | 'dead-used'; species: string; monId?: string; nickname?: string; areaKey?: string; trainerId?: string; trainerName?: string };
 
 /** The fight in progress, kept with the run so a reload mid-battle does not lose it. */
 export type CurrentFight = {
@@ -68,6 +70,8 @@ export type CurrentFight = {
   participants?: string[];
   summary?: FightSummary;
   kosBy?: Record<string, number>;
+  /** Rule breaks already reported in this fight. */
+  ruleFlags?: string[];
 };
 type TurnSnapshot = {
   ownId: string;
@@ -242,8 +246,24 @@ export function recordBattle(run: RunData, battle: Battle, ctx: BattleContext = 
         next = recordDeath(next, mon, attacker, now, battle.turn);
         fight = { ...fight, summary: { ...(fight.summary ?? { turns: 0, dealt: 0, taken: 0, deaths: 0, kos: 0 }), deaths: (fight.summary?.deaths ?? 0) + 1 } };
       }
-    // A foe dropping to 0 HP is a KO for our active Pokémon and the move it last used.
+    // A Pokémon that died earlier is in front again (revived in battle or never boxed): rule break.
     const own = battle.team?.[battle.active];
+    const death = own && own.hp > 0 ? next.deaths?.[own.id] : undefined;
+    if (own && death && !(fight.ruleFlags ?? []).includes('dead:' + own.id)) {
+      fight = { ...fight, ruleFlags: [...(fight.ruleFlags ?? []), 'dead:' + own.id] };
+      next = pushEvent(next, {
+        kind: 'rule',
+        rule: 'dead-used',
+        at: now,
+        monId: own.id,
+        species: own.species,
+        ...(own.nickname ? { nickname: own.nickname } : {}),
+        ...(fight.trainerId ? { trainerId: fight.trainerId } : {}),
+        ...(fight.trainerName ? { trainerName: fight.trainerName } : {}),
+        ...(fight.areaKey ? { areaKey: fight.areaKey } : {}),
+      });
+    }
+    // A foe dropping to 0 HP is a KO for our active Pokémon and the move it last used.
     for (const foe of battle.foes ?? [])
       if (own && foe.hp <= 0 && (fight.foeHp?.[foe.id] ?? 1) > 0) {
         next = bumpMon(next, own, (s) => ({ kos: s.kos + 1 }));

@@ -55,3 +55,8 @@ export function slotsByRate(method) {
   }
   return [...slots.entries()].sort((a,b)=>b[1]-a[1]);
 }
+/** Level cap for the next fight: the cap of the split section the next trainer belongs to. */
+export function levelCapFor(run) {
+  const section = progression.subsplits.find(s => s.id === nextTrainer(run)?.subsplitId);
+  return section ? {cap: section.levelCap, name: section.name} : undefined;
+}

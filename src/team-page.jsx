@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {choices, fields, gen, ivTone, keyOf, natureTitle, natureTone, statLabels} from './catalog';
+import {choices, fields, gen, ivTone, keyOf, levelCapFor, natureTitle, natureTone, statLabels} from './catalog';
 import {MovePicker, NumberField, safePokemon} from './calculator';
 import {makeMon} from './engine';
 import {useConfirm} from './profile-pages';
@@ -26,7 +26,7 @@ function boxLayout(box) {
   return boxes;
 }
 
-function TeamSlot({mon, selected, onSelect}) {
+function TeamSlot({mon, selected, onSelect, cap}) {
   if (!mon) return <div className="team-slot empty" aria-hidden="true"/>;
   return (
     <button className="team-slot" data-dead={mon.dead || undefined} aria-pressed={selected} onClick={onSelect}
@@ -34,7 +34,7 @@ function TeamSlot({mon, selected, onSelect}) {
       <Sprite name={mon.species}/>
       <span className="slot-text">
         <strong>{mon.nickname || mon.species}</strong>
-        <small>Lv. {mon.level}</small>
+        <small data-over={cap && !mon.dead && mon.level > cap.cap || undefined}>Lv. {mon.level}</small>
         <span className="hp-bar" style={{'--hp': Math.max(0, Math.min(100, mon.hp)) + '%'}} data-low={mon.hp <= 25 || undefined} aria-label={`${Math.round(mon.hp)}% HP`}/>
       </span>
       {mon.item && <span className="slot-item" title={mon.item}><ItemArt name={mon.item}/></span>}
@@ -111,6 +111,7 @@ export function TeamPage({run, change}) {
   const [boxIndex, setBox] = useState(1);
   const [confirm, dialog] = useConfirm();
   const boxes = boxLayout(run.box);
+  const cap = levelCapFor(run);
   const slots = boxes[boxIndex - 1];
   const boxName = run.pcBoxes?.find(b => b.index === boxIndex)?.name || `Box ${boxIndex}`;
   // The team can arrive after the page opens: fall back to the first team member.
@@ -128,9 +129,9 @@ export function TeamPage({run, change}) {
     </Heading>
     <div className="pc-view">
       <section className="panel team-column" aria-label="Team">
-        <h2>Team <span className="muted">{run.party.length}/6</span></h2>
+        <h2>Team <span className="muted">{run.party.length}/6</span>{cap && <span className="level-cap" title={cap.name}>Cap {cap.cap}</span>}</h2>
         {Array.from({length: 6}, (_, i) => run.party[i]).map((m, i) =>
-          <TeamSlot key={m?.id ?? 'empty' + i} mon={m} selected={m?.id === mon?.id} onSelect={() => select(m.id)}/>)}
+          <TeamSlot key={m?.id ?? 'empty' + i} mon={m} cap={cap} selected={m?.id === mon?.id} onSelect={() => select(m.id)}/>)}
       </section>
       <section className="panel box-panel" aria-label="PC box">
         <header className="box-header">

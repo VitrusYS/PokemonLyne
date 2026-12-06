@@ -33,6 +33,8 @@ export type RunData = {
   starter?: string;
   /** PC box names as the game shows them. */
   pcBoxes?: { index: number; name: string; wallpaper: number }[];
+  /** Rule warnings the player dismissed, by warning id. */
+  dismissedWarnings?: Record<string, number>;
 };
 export type AttemptStatus = 'active' | 'wiped' | 'ended' | 'reset';
 export type Attempt = {
@@ -294,6 +296,8 @@ export function trackEncounters(
   battle: Battle,
   areaKey?: string,
   now = Date.now(),
+  /** True when the species' family was already owned before this catch. */
+  isDupe?: (species: string) => boolean,
 ): Workspace {
   return updateRun(ws, attemptId, (run) => {
     let next = run;
@@ -311,7 +315,13 @@ export function trackEncounters(
     // Catch evidence can arrive after the battle-exit update (e.g. sent to the PC): it replaces an
     // automatic "Failed" for this same Pokémon, never a result the player entered.
     const replaceable = existing?.automatic && existing.outcome === 'Failed' && existing.species === wild.species;
-    if (existing && !replaceable) return rest;
+    const who = { species: caught.species, monId: caught.id, ...(caught.nickname ? { nickname: caught.nickname } : {}), areaKey: wild.areaKey };
+    if (existing && !replaceable) {
+      // The same catch the player already entered by hand is not a second encounter.
+      if (existing.outcome === 'Caught' && existing.species === caught.species) return rest;
+      return { ...rest, events: [...(rest.events ?? []), { kind: 'rule', rule: 'used-area', at: now, ...who }] };
+    }
+    const dupe = isDupe?.(caught.species);
     return {
       ...rest,
       claims: {
@@ -327,6 +337,7 @@ export function trackEncounters(
       events: [
         ...(rest.events ?? []).filter((e) => !(replaceable && e.kind === 'encounter' && e.areaKey === wild.areaKey && e.outcome === 'Failed')),
         { kind: 'encounter', at: now, areaKey: wild.areaKey, species: caught.species, outcome: 'Caught' },
+        ...(dupe ? [{ kind: 'rule' as const, rule: 'dupe-catch' as const, at: now, ...who }] : []),
       ],
     };
   });
@@ -402,4 +413,52 @@ export function attemptSummary(a: Attempt) {
     caught: Object.values(run.claims).filter((c: any) => c?.outcome === 'Caught').length,
     deaths: Object.keys(run.deaths ?? {}).length,
   };
+}
+
+// ---- Undo for manual corrections ----
+/** What a manual correction changed, so it can be reverted without touching anything recorded since. */
+export type Correction = (
+  | { key: string; kind: 'value'; before: unknown }
+  | { key: string; kind: 'record'; before: Record<string, unknown> }
+  | { key: string; kind: 'append'; added: unknown[] }
+)[];
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+export function correctionOf(before: RunData, after: RunData): Correction {
+  const changes: Correction = [];
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    const a = (before as any)[key], b = (after as any)[key];
+    if (a === b) continue;
+    if (Array.isArray(b) && (a === undefined || Array.isArray(a)) && (a ?? []).every((x: unknown, i: number) => x === b[i]))
+      changes.push({ key, kind: 'append', added: b.slice((a ?? []).length) });
+    else if (isRecord(b) && (a === undefined || isRecord(a))) {
+      const old: Record<string, unknown> = {};
+      for (const k of new Set([...Object.keys(a ?? {}), ...Object.keys(b)])) if (a?.[k] !== b[k]) old[k] = a?.[k];
+      changes.push({ key, kind: 'record', before: old });
+    } else changes.push({ key, kind: 'value', before: a });
+  }
+  return changes;
+}
+
+/** Reverts a correction on the current run, keeping everything else that happened since. */
+export function undoCorrection(run: RunData, correction: Correction): RunData {
+  const next: any = { ...run };
+  for (const change of correction) {
+    if (change.kind === 'value') {
+      if (change.before === undefined) delete next[change.key];
+      else next[change.key] = change.before;
+    } else if (change.kind === 'append') {
+      const added = new Set(change.added);
+      next[change.key] = (next[change.key] ?? []).filter((x: unknown) => !added.has(x));
+    } else {
+      const record = { ...(next[change.key] ?? {}) };
+      for (const [k, v] of Object.entries(change.before)) {
+        if (v === undefined) delete record[k];
+        else record[k] = v;
+      }
+      next[change.key] = record;
+    }
+  }
+  return next;
 }
