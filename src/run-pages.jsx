@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
+import {ivTone,natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
 import {computeStats} from './stats';
 import {useConfirm} from './profile-pages';
 import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
@@ -58,7 +58,7 @@ export function Overview({run}) {
     <a href={pathFor('team')} className="panel team-overview"><header><h2>Team &amp; Box</h2><span className="muted">{run.party.length}/6</span></header>
       <div className="party-cards">{run.party.length?run.party.map((mon,i)=><div className="party-card" key={i} data-fainted={mon.dead||undefined}>
         <Sprite name={mon.species}/><div><strong>{mon.species}</strong><small>Lv. {mon.level} · {mon.ability}</small>
-          <div className="iv-mini">{fields.map((s,i)=><span key={s} data-nature={natureTone(mon.nature,s)} title={natureTitle(mon.nature,s)}>{statLabels[i]} <b>{mon.ivs?.[s]??31}</b></span>)}</div></div>
+          <div className="iv-mini">{fields.map((s,i)=><span key={s} data-nature={natureTone(mon.nature,s)} title={natureTitle(mon.nature,s)}>{statLabels[i]} <b data-iv={ivTone(mon.ivs?.[s]??31)}>{mon.ivs?.[s]??31}</b></span>)}</div></div>
       </div>):<span className="muted">Add your team</span>}</div>
     </a></div>
     <aside className="stack"><section className="panel"><header><a href={pathFor('routes')}><h2>Available Encounters</h2></a></header>

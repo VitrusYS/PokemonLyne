@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {choices, fields, gen, keyOf, natureTitle, natureTone, statLabels} from './catalog';
+import {choices, fields, gen, ivTone, keyOf, natureTitle, natureTone, statLabels} from './catalog';
 import {MovePicker, NumberField, safePokemon} from './calculator';
 import {makeMon} from './engine';
 import {useConfirm} from './profile-pages';
@@ -7,7 +7,6 @@ import {revive} from './runEvents';
 import {Heading, ItemArt, Sprite, colorStyle} from './shared';
 
 const BOXES = 14, SLOTS = 30;
-const ivTone = v => v >= 30 ? 'top' : v >= 20 ? 'good' : v >= 10 ? 'mid' : 'low';
 const isManual = mon => !String(mon.id).startsWith('live-');
 const date = time => new Date(time).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 

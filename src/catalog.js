@@ -33,6 +33,8 @@ export function effectiveness(move, defTypes) {
   if (!attack || !defTypes?.length) return undefined;
   return defTypes.reduce((n, t) => n * (attack.effectiveness[t] ?? 1), 1);
 }
+/** Quality band of an IV (0–31) for colouring. */
+export const ivTone = v => v >= 30 ? 'top' : v >= 20 ? 'good' : v >= 10 ? 'mid' : 'low';
 export const areaFor = name => areas.find(area => keyOf(area.name) === keyOf(name));
 export const rosterFor = trainer => trainer?.calculatorNames.map(trainerRoster).find(Boolean) || trainerRoster(trainer?.name || '') || [];
 export const speciesFor = name => gen.species.get(keyOf(name)) || gen.species.get(keyOf(name.replace(/-A$/, '-Alola').replace(/-G$/, '-Galar').replace(/-H$/, '-Hisui')));
