@@ -21,6 +21,8 @@ export type RunData = {
   /** Dead Pokémon by id. Nuzlocke rules: fainted means dead until the player revives it. */
   deaths?: Record<string, Death>;
   currentFight?: CurrentFight;
+  /** How often each of the player's moves was used, counted per turn. */
+  moveUses?: Record<string, number>;
 };
 export type AttemptStatus = 'active' | 'wiped' | 'ended' | 'reset';
 export type Attempt = {
