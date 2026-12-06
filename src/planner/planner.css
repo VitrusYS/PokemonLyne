@@ -84,18 +84,18 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .planner-canvas .react-flow__node:not(.dragging){transition:transform .28s ease}
 
 /* Your Pokémon drawer */
-.team-drawer{position:absolute;z-index:8;top:0;left:0;right:0;pointer-events:none;--drawer-h:150px}
-.team-drawer-body{pointer-events:auto;max-height:var(--drawer-h);overflow:auto;background:#262c28f2;border-bottom:1px solid var(--line);padding:8px 12px;box-shadow:0 10px 24px #0a110b80;transition:transform .28s ease,opacity .28s;transform:translateY(0)}
-.team-drawer:not([data-open]) .team-drawer-body{transform:translateY(-105%);opacity:0}
+.team-drawer{position:absolute;z-index:8;top:0;left:0;right:0;pointer-events:none;display:flex;flex-direction:column;align-items:center}
+.team-drawer-slide{display:grid;grid-template-rows:0fr;width:100%;transition:grid-template-rows .28s ease}
+.team-drawer[data-open] .team-drawer-slide{grid-template-rows:1fr}
+.team-drawer-slide>div{overflow:hidden;min-height:0}
+.team-drawer-body{pointer-events:auto;max-height:45vh;overflow:auto;background:#262c28f2;border-bottom:1px solid var(--line);padding:8px 12px;box-shadow:0 10px 24px #0a110b80}
 .team-drawer header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .team-drawer header .muted{flex:1;font-size:12px}
 .team-drawer-rows{display:grid;gap:6px}
 .team-row,.box-row{display:flex;flex-wrap:wrap;gap:6px}
 .box-row{padding-top:6px;border-top:1px dashed var(--line)}
-.box-row .mon-chip{opacity:.85}
 .team-drawer .hint{margin:0;font-size:11px}
-.team-drawer-handle{pointer-events:auto;position:absolute;left:50%;translate:-50% 0;top:calc(var(--drawer-h) - 1px);border-radius:0 0 9px 9px;border-top:0;background:#262c28;min-height:24px;padding:2px 14px;font-size:12px;transition:top .28s ease}
-.team-drawer:not([data-open]) .team-drawer-handle{top:0}
+.team-drawer-handle{pointer-events:auto;border-radius:0 0 9px 9px;border-top:0;background:#262c28;min-height:24px;padding:2px 14px;font-size:12px}
 
 .mon-chip{position:relative;display:flex;align-items:stretch}
 .mon-chip-main{display:grid;grid-template-columns:40px auto auto;align-items:center;gap:6px;padding:3px 8px 3px 4px;border:2px solid var(--verdict,var(--line));background:color-mix(in srgb,var(--verdict,transparent) 12%,var(--surface));border-radius:9px;text-align:left;min-width:150px}
@@ -156,3 +156,7 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .turn-detail-moves .odds{min-width:34px;text-align:right;color:var(--sage)}
 .planner-toolbar{flex-wrap:nowrap;gap:4px;max-width:calc(100% - 460px);overflow-x:auto}
 .planner-toolbar button,.planner-toolbar .toggle{min-height:28px;padding:2px 9px;font-size:12.5px;white-space:nowrap}
+.mon-chip.compact .mon-chip-main{position:relative;display:grid;place-items:center;min-width:0;width:48px;height:48px;padding:2px}
+.mon-chip.compact .mon-chip-item{position:absolute;right:1px;bottom:1px}
+.mon-chip.compact .mon-chip-item .item-art{width:16px;height:16px}
+.box-row{gap:4px}
