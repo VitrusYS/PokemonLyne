@@ -38,8 +38,36 @@ test('stats combine attempts: resets, wipes, killers, death places, run enders, 
   assert.deepEqual(all.killers, [{ label: 'Poochyena', count: 2 }]);
   assert.deepEqual(all.deathAreas.map((c) => c.label), ['Route 102', 'Route 104']);
   assert.deepEqual(all.runEnders, [{ label: 'Leader Roxanne', count: 1 }]);
-  assert.deepEqual(all.koLeaders, [{ label: 'Leafy (Treecko)', count: 1 }]);
+  assert.deepEqual(all.koLeaders, [{ label: 'Leafy (Treecko) · #1', count: 1 }]);
   assert.deepEqual(all.moves[0], { label: 'Absorb', count: 5 });
   assert.equal(computeStats(attemptsFor(ws, 'attempt'), names).deaths, 1);
   assert.equal(computeStats([{ ...currentAttempt(ws), run: emptyRun() }]).deaths, 0);
+});
+
+test('per-Pokémon, move, fight and species rankings come from the tallies', () => {
+  let ws = initialWorkspace(1);
+  const stat = (species: string, extra: object) => ({ species, turns: 0, fights: 0, kos: 0, dealt: 0, taken: 0, healed: 0, biggestDealt: 0, biggestTaken: 0, ohkos: 0, clutchKos: 0, closeCalls: 0, switchIns: 0, statusDealt: 0, statusTaken: 0, boosts: 0, itemsUsed: 0, superEffective: 0, sweeps: 0, ...extra });
+  ws = updateRun(ws, currentAttempt(ws).id, (r) => ({
+    ...r,
+    starter: 'Treecko',
+    monStats: { a: stat('Treecko', { turns: 9, dealt: 120, biggestDealt: 50, kos: 3 }), b: stat('Wingull', { turns: 4, dealt: 30, biggestDealt: 70 }) },
+    moveStats: { Absorb: { uses: 6, damage: 90, biggest: 30 }, 'Wing Attack': { uses: 3, damage: 30, biggest: 70 } },
+    itemUses: { 'Oran Berry': 2 },
+    events: [
+      { kind: 'fight', at: 2, startedAt: 1, trainerId: 'calvin', result: 'won', turns: 4, taken: 40, deaths: 0, dealt: 100, kos: 3 },
+      { kind: 'fight', at: 4, startedAt: 3, trainerId: 'rick', result: 'won', turns: 9, taken: 90, deaths: 1, dealt: 50, kos: 1 },
+    ],
+  }));
+  const st = computeStats(attemptsFor(ws, 'attempt'), { trainer: (id) => ({ calvin: 'Calvin', rick: 'Rick' } as any)[id] });
+  const find = (id: string) => st.groups.flatMap((g) => g.rankings).find((r) => r.id === id)!.items;
+  assert.equal(st.flawless, 1);
+  assert.deepEqual(find('mon-turns')[0], { label: 'Treecko', count: 9 });
+  assert.deepEqual(find('mon-biggestDealt')[0], { label: 'Wingull', count: 70 });
+  assert.deepEqual(find('move-damage')[0], { label: 'Absorb', count: 90 });
+  assert.deepEqual(find('move-biggest')[0], { label: 'Wing Attack', count: 70 });
+  assert.deepEqual(find('items'), [{ label: 'Oran Berry', count: 2 }]);
+  assert.deepEqual(find('longest')[0], { label: 'Rick', count: 9 });
+  assert.deepEqual(find('fastest')[0], { label: 'Calvin', count: 4 });
+  assert.deepEqual(find('toughest')[0], { label: 'Rick', count: 90 });
+  assert.deepEqual(find('species-turns')[0], { label: 'Treecko', count: 9 });
 });

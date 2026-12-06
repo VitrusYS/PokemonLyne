@@ -2,30 +2,52 @@ import {useMemo, useState} from 'react';
 import {areas, claimKey, trainers} from './catalog';
 import {attemptsFor, computeStats} from './stats';
 import {activeProfile, currentAttempt} from './workspace';
-import {Heading} from './shared';
+import {Heading, Sprite} from './shared';
 
 const areaNames = new Map(areas.map(a => [claimKey(a), a.name.match(/^Route \d+/)?.[0] || a.name]));
 export const statNames = {
   area: key => areaNames.get(key),
   trainer: id => trainers.find(t => t.id === id)?.name,
 };
+const date = time => new Date(time).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 
-function Ranking({title, items, empty = 'Nothing yet'}) {
-  const max = Math.max(1, ...items.map(i => i.count));
+function RankingCard({ranking}) {
+  const max = Math.max(1, ...ranking.items.map(i => i.count));
   return (
     <section className="panel stack ranking">
-      <h2>{title}</h2>
-      {items.length ? (
-        <ol>
-          {items.map(item => (
-            <li key={item.label}>
-              <span>{item.label}</span>
-              <span className="bar" style={{'--share': item.count / max}} aria-hidden="true"/>
-              <b>{item.count}</b>
-            </li>
-          ))}
-        </ol>
-      ) : <span className="muted">{empty}</span>}
+      <h3>{ranking.title}{ranking.estimated && <span className="muted" title="Estimated from the game data"> ≈</span>}</h3>
+      <ol>
+        {ranking.items.map(item => (
+          <li key={item.label}>
+            <span title={item.label}>{item.label}</span>
+            <span className="bar" style={{'--share': item.count / max}} aria-hidden="true"/>
+            <b title={ranking.unit}>{item.count.toLocaleString()}</b>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Graveyard({entries}) {
+  if (!entries.length) return null;
+  return (
+    <section className="section-gap">
+      <h2 className="group-title">Graveyard</h2>
+      <div className="graveyard">
+        {entries.slice(0, 30).map(d => (
+          <div className="grave" key={d.monId + d.at}>
+            <Sprite name={d.species}/>
+            <div>
+              <strong>{d.nickname || d.species}</strong>
+              <small>{d.nickname ? d.species + ' · ' : ''}Lv. {d.level}{d.attempt ? ` · attempt ${d.attempt}` : ''}</small>
+              <small>{d.killer ? `${d.killer.species}${d.killer.move ? ' · ' + d.killer.move : ''}` : 'Cause not recorded'}
+                {d.trainerId ? ` · ${statNames.trainer(d.trainerId) ?? d.killer?.trainerName ?? ''}` : ''}{d.areaKey ? ` · ${statNames.area(d.areaKey) ?? ''}` : ''}</small>
+              <small className="muted">{date(d.at)}</small>
+            </div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -41,11 +63,14 @@ export function StatsPage({ws}) {
     scope !== 'attempt' && ['Wipes', stats.wipes],
     scope !== 'attempt' && ['Most wins in one attempt', stats.furthest],
     ['Trainer wins', stats.wins],
+    ['Flawless wins', stats.flawless],
     ['Deaths', stats.deaths],
     ['KOs', stats.kos],
     ['Caught', stats.caught],
     ['Failed encounters', stats.failed],
+    stats.bagUses > 0 && ['Healed from the bag ≈', stats.bagUses],
   ].filter(Boolean);
+  const empty = stats.groups.flatMap(g => g.rankings).filter(r => !r.items.length);
   return <>
     <Heading title="Run Stats">
       <div className="segmented" role="group" aria-label="Stats for">
@@ -53,15 +78,23 @@ export function StatsPage({ws}) {
       </div>
     </Heading>
     <div className="fact-grid stats-facts">
-      {facts.map(([label, value]) => <div className="panel" key={label}><strong>{value}</strong><h2>{label}</h2></div>)}
+      {facts.map(([label, value]) => <div className="panel" key={label}><strong>{value.toLocaleString()}</strong><h2>{label}</h2></div>)}
     </div>
-    <div className="ranking-grid section-gap">
-      <Ranking title="Deadliest opponents" items={stats.killers}/>
-      <Ranking title="Where Pokémon died" items={stats.deathAreas}/>
-      <Ranking title="Deadliest trainers" items={stats.deathTrainers}/>
-      {scope !== 'attempt' && <Ranking title="Runs ended by" items={stats.runEnders} empty="No wipes"/>}
-      <Ranking title="Most KOs" items={stats.koLeaders}/>
-      <Ranking title="Most used moves" items={stats.moves}/>
-    </div>
+    {stats.groups.map(group => {
+      const filled = group.rankings.filter(r => r.items.length);
+      return filled.length ? (
+        <section className="section-gap" key={group.id}>
+          <h2 className="group-title">{group.title}</h2>
+          <div className="ranking-grid">{filled.map(r => <RankingCard key={r.id} ranking={r}/>)}</div>
+        </section>
+      ) : null;
+    })}
+    <Graveyard entries={stats.graveyard}/>
+    {empty.length > 0 && (
+      <details className="section-gap muted-details">
+        <summary>{empty.length} more categories fill in as you play</summary>
+        <p className="muted">{empty.map(r => r.title).join(' · ')}</p>
+      </details>
+    )}
   </>;
 }
