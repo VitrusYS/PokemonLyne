@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+*.local
+test-results/
+RunAndBunStatus/live-state.json
+RunAndBunStatus/config.lua
+RunAndBunStatus/memory-capture*.json

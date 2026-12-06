@@ -1,0 +1,138 @@
+import { type Battle, type Mon, battleSpeeds, clone, pokemon } from './engine';
+import { fieldUnknown, grounded, residualDamage } from './battleEffects';
+
+type Side = 'player' | 'foe';
+export type EndTurnEvent = { phase: 'recovery' | 'timer' | 'note'; text: string };
+
+/** Deterministic residual projection. Unobserved counters are ranges, never invented facts. */
+export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
+  const battle = clone(start),
+    events: EndTurnEvent[] = [],
+    warnings: string[] = [];
+  const mon = (s: Side): Mon =>
+    s === 'player' ? battle.team[battle.active] : battle.foes[battle.opponent];
+  const hp = (s: Side) => pokemon(mon(s), battle.mode).originalCurHP as number;
+  const max = (s: Side) => pokemon(mon(s), battle.mode).maxHP() as number;
+  const label = (s: Side) => mon(s).nickname || mon(s).species;
+  const held = (s: Side, item: string) =>
+    mon(s).item === item && !mon(s).itemSuppressed && mon(s).ability !== 'Klutz';
+  const change = (s: Side, amount: number, source: string) => {
+    const before = hp(s);
+    if (!before) return 0;
+    const after = Math.max(0, Math.min(max(s), before + amount));
+    if (after !== before) {
+      mon(s).hp = (after * 100) / max(s);
+      events.push({
+        phase: 'recovery',
+        text: `${label(s)} · ${source}: ${after > before ? '+' : '−'}${Math.abs(after - before)} HP. ${before} → ${after} / ${max(s)} HP${after === 0 ? ' · fainted' : ''}.`,
+      });
+    }
+    return Math.abs(after - before);
+  };
+  const heal = (s: Side, fraction: number, source: string) =>
+    change(s, Math.max(1, Math.floor(max(s) * fraction)), source);
+  if (battle.mode !== 'rnb')
+    return {
+      battle,
+      events,
+      warnings: ['Automatic residual resolution is currently Run & Bun only.'],
+    };
+  const [ps, fs] = battleSpeeds(battle);
+  const order: Side[] = ps >= fs ? ['player', 'foe'] : ['foe', 'player'];
+  if (ps === fs)
+    warnings.push(
+      'Equal-speed residual order assumes your Pokémon first; order-sensitive residual KOs need both branches.',
+    );
+  const forecasts = Object.fromEntries(order.map((s) => [s, residualDamage(battle, s)])) as Record<
+    Side,
+    ReturnType<typeof residualDamage>
+  >;
+  for (const s of order) warnings.push(...forecasts[s].warnings);
+  // Weather expires before its final damage check in the matched Run & Bun ROM.
+  const weatherExpires = battle.effectTurns?.weather === 1;
+  for (const s of order) {
+    if (!weatherExpires)
+      for (const source of forecasts[s].sources.filter((x) =>
+        ['Hail', 'Sandstorm'].includes(x.name),
+      ))
+        change(s, -source[range], source.name);
+  }
+  const suppressed = order.some(
+    (s) => hp(s) > 0 && ['Cloud Nine', 'Air Lock'].includes(mon(s).ability),
+  );
+  for (const s of order) {
+    if (!hp(s)) continue;
+    const m = mon(s),
+      types = pokemon(m, battle.mode).types;
+    if (!suppressed && !weatherExpires) {
+      if (m.ability === 'Rain Dish' && ['Rain', 'Heavy Rain'].includes(battle.weather))
+        heal(s, 1 / 16, 'Rain Dish');
+      if (m.ability === 'Ice Body' && battle.weather === 'Hail') heal(s, 1 / 16, 'Ice Body');
+      if (m.ability === 'Dry Skin' && ['Rain', 'Heavy Rain'].includes(battle.weather))
+        heal(s, 1 / 8, 'Dry Skin');
+      if (
+        ['Sun', 'Harsh Sunshine'].includes(battle.weather) &&
+        ['Dry Skin', 'Solar Power'].includes(m.ability) &&
+        m.ability !== 'Magic Guard'
+      )
+        change(s, -Math.max(1, Math.floor(max(s) / 8)), m.ability);
+    }
+    if (battle.terrain === 'Grassy' && grounded(battle, m)) heal(s, 1 / 16, 'Grassy Terrain');
+    if (held(s, 'Leftovers')) heal(s, 1 / 16, 'Leftovers at end of turn');
+    if (held(s, 'Black Sludge') && types.includes('Poison')) heal(s, 1 / 16, 'Black Sludge');
+  }
+  for (const s of order) {
+    const other: Side = s === 'player' ? 'foe' : 'player';
+    for (const source of forecasts[s].sources.filter((x) => x.name === 'Leech Seed')) {
+      const lost = change(s, -source[range], source.name);
+      if (lost && hp(other))
+        change(
+          other,
+          mon(s).ability === 'Liquid Ooze' ? -lost : lost,
+          mon(s).ability === 'Liquid Ooze' ? 'Liquid Ooze' : 'Leech Seed recovery',
+        );
+    }
+  }
+  for (const s of order) {
+    const m = mon(s);
+    if (m.ability === 'Poison Heal' && ['psn', 'tox'].includes(m.status))
+      heal(s, 1 / 8, 'Poison Heal');
+    for (const source of forecasts[s].sources.filter(
+      (x) => !['Hail', 'Sandstorm', 'Leech Seed'].includes(x.name),
+    )) {
+      if (source.min !== source.max)
+        warnings.push(
+          `${label(s)} · ${source.name}: ${range} residual assumption (${source.min}–${source.max} HP).`,
+        );
+      change(s, -source[range], source.name);
+    }
+    if (hp(s) > 0 && m.status === 'tox' && m.toxicCounter !== undefined)
+      m.toxicCounter = Math.min(15, m.toxicCounter + 1);
+    for (const key of [
+      'trappingTurnsRemaining',
+      'encoreTurnsRemaining',
+      'disableTurnsRemaining',
+      'tauntTurnsRemaining',
+    ] as const) {
+      if (m[key] && hp(s) > 0) {
+        m[key]!--;
+        if (!m[key]) {
+          if (key === 'trappingTurnsRemaining') delete m.trappingMove;
+          if (key === 'encoreTurnsRemaining') delete m.encoreMove;
+          if (key === 'disableTurnsRemaining') delete m.disabledMove;
+          events.push({
+            phase: 'timer',
+            text: `${label(s)} · ${key.replace('TurnsRemaining', '')} expired.`,
+          });
+        }
+      }
+    }
+    // Sleep and confusion count attempted actions, not end-of-turn ticks.
+    const side = s === 'player' ? 'playerSide' : 'foeSide';
+    if (fieldUnknown(battle, side + '.isSeeded'))
+      warnings.push(`${label(s)} · Leech Seed unknown.`);
+  }
+  if (battle.liveInfo?.unknown.length)
+    warnings.push('Unknown live fields can change this projected result.');
+  return { battle, events, warnings: [...new Set(warnings)] };
+}

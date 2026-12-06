@@ -1,0 +1,11 @@
+# Run & Bun calculator source
+
+Copied runtime source from [SylmarDev/syl-rnb-calc](https://github.com/SylmarDev/syl-rnb-calc), commit `f0fa1ce93cdb15ad4fb8563b69e6a5001ee660c1`. Original MIT copyright/license retained in LICENSE. This is a normal tracked directory, not a Git submodule. Only calculator runtime TypeScript and its data/mechanics modules are included; upstream website, tooling and test suite are excluded.
+
+Local compatibility fixes: ai.ts uses direct module imports; index.ts guards the legacy exports shim and exports TypeScript types correctly; desc.ts sums tuple damage bounds before recoil comparisons. The AI algorithm is otherwise unchanged except for the local adaptations listed below. Update deliberately against an upstream commit and run the full regression/build checks. See ../../THIRD_PARTY_NOTICES.md.
+
+Local adaptation (2026-10-01): toxic residual estimates round max HP /16 before multiplying and cap the multiplier at15, matching the fingerprinted Run & Bun ROM. Original upstream credits/license retained.
+
+Local AI adaptation (2026-10-01): optional `knownFailure:<move>` inputs apply the existing bad-move score to verified duplicate effects before move-specific incentives. The adapter supplies known live/calculator conditions; legal move selection remains intact. Toxic Spikes application field is mapped to the upstream `tspikes` field. Other upstream model gaps remain documented.
+
+Two AI-only upstream changes were imported from commit [`0b800cf85c141ba4c132f7766258caccea29d307`](https://github.com/SylmarDev/syl-rnb-calc/commit/0b800cf85c141ba4c132f7766258caccea29d307): Zap Cannon joins the paralysis scoring group, and its group's invalid-paralysis penalty changes from −40 to −20. The rest of the runtime remains at the original pin with the local adaptations listed above. This is model compatibility, not proof of exact ROM AI parity.

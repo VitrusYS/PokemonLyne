@@ -1,0 +1,1285 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Run & Bun State v1",
+  "description": "Producer snapshot. IDs for species/moves/items/abilities are ROM-internal. See docs/API.md.",
+  "$defs": {
+    "pokemon": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "species": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "speciesName": {
+          "type": "string"
+        },
+        "personality": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "otId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "hp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "maxHP": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "heldItem": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "itemName": {
+          "type": "string"
+        },
+        "abilityId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "abilityName": {
+          "type": "string"
+        },
+        "abilitySlot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "natureName": {
+          "type": "string"
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "statusName": {
+          "enum": ["", "slp", "tox", "psn", "brn", "frz", "par"]
+        },
+        "friendship": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "source": {
+          "type": "string"
+        },
+        "moves": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "moveNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "pp": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "ivs": {
+          "type": "object",
+          "properties": {
+            "hp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "atk": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "def": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "spe": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "spa": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "spd": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            }
+          },
+          "required": ["hp", "atk", "def", "spe", "spa", "spd"]
+        },
+        "evs": {
+          "type": "object",
+          "properties": {
+            "hp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "atk": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "def": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "spe": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "spa": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "spd": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            }
+          },
+          "required": ["hp", "atk", "def", "spe", "spa", "spd"]
+        },
+        "attack": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "defense": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "speed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "spAttack": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "spDefense": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "sleepTurnsElapsed": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 7
+        },
+        "sleepTurnsRemaining": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7
+        },
+        "confusionTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "encoreTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 3
+        },
+        "encoreMoveName": {
+          "type": ["string", "null"]
+        },
+        "toxicCounter": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 15
+        },
+        "disableTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 4
+        },
+        "tauntTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 4
+        },
+        "disabledMoveName": {
+          "type": ["string", "null"]
+        },
+        "firstTurn": {
+          "type": ["boolean", "null"]
+        },
+        "previousMoveName": {
+          "type": ["string", "null"]
+        },
+        "protectPreviousTwo": {
+          "type": ["boolean", "null"]
+        },
+        "choiceMoveName": {
+          "type": ["string", "null"]
+        },
+        "trappingTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 8
+        },
+        "trappingMoveName": {
+          "type": ["string", "null"]
+        },
+        "itemSuppressed": {
+          "type": ["boolean", "null"]
+        },
+        "catchRate": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 255
+        },
+        "isUltraBeast": {
+          "type": ["boolean", "null"]
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "experience": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "isEgg": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "slot",
+        "species",
+        "speciesName",
+        "personality",
+        "otId",
+        "level",
+        "hp",
+        "maxHP",
+        "heldItem",
+        "itemName",
+        "abilityId",
+        "abilityName",
+        "abilitySlot",
+        "natureName",
+        "status",
+        "statusName",
+        "friendship",
+        "source",
+        "moves",
+        "moveNames",
+        "pp",
+        "ivs",
+        "evs",
+        "attack",
+        "defense",
+        "speed",
+        "spAttack",
+        "spDefense"
+      ]
+    },
+    "battler": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/pokemon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "side": {
+              "enum": ["player", "enemy"]
+            },
+            "battlerId": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "position": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "types": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 0,
+              "maxItems": 3
+            },
+            "boosts": {
+              "type": "object",
+              "properties": {
+                "atk": {
+                  "type": "integer",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "def": {
+                  "type": "integer",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "spe": {
+                  "type": "integer",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "spa": {
+                  "type": "integer",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "spd": {
+                  "type": "integer",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "accuracy": {
+                  "type": "integer",
+                  "minimum": -6,
+                  "maximum": 6
+                },
+                "evasion": {
+                  "type": "integer",
+                  "minimum": -6,
+                  "maximum": 6
+                }
+              },
+              "required": ["atk", "def", "spe", "spa", "spd", "accuracy", "evasion"]
+            },
+            "volatileStatus": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            }
+          },
+          "required": ["side", "battlerId", "position", "types", "boosts", "volatileStatus"]
+        }
+      ]
+    },
+    "liveSideEffects": {
+      "type": "object",
+      "required": [
+        "isReflect",
+        "isLightScreen",
+        "isAuroraVeil",
+        "isTailwind",
+        "isSR",
+        "spikes",
+        "turns"
+      ],
+      "properties": {
+        "isReflect": {
+          "type": ["boolean", "null"]
+        },
+        "isLightScreen": {
+          "type": ["boolean", "null"]
+        },
+        "isAuroraVeil": {
+          "type": ["boolean", "null"]
+        },
+        "isTailwind": {
+          "type": ["boolean", "null"]
+        },
+        "isSR": {
+          "type": ["boolean", "null"]
+        },
+        "spikes": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 3
+        },
+        "turns": {
+          "type": "object",
+          "required": ["isReflect", "isLightScreen", "isAuroraVeil", "isTailwind"],
+          "properties": {
+            "isReflect": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "maximum": 8
+            },
+            "isLightScreen": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "maximum": 8
+            },
+            "isAuroraVeil": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "maximum": 8
+            },
+            "isTailwind": {
+              "type": ["integer", "null"],
+              "minimum": 1,
+              "maximum": 8
+            }
+          }
+        },
+        "toxicSpikes": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 2
+        },
+        "isStickyWeb": {
+          "type": ["boolean", "null"]
+        },
+        "isSeeded": {
+          "type": ["boolean", "null"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "turns": {
+                "properties": {
+                  "isReflect": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "isReflect": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "turns": {
+                "properties": {
+                  "isLightScreen": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "isLightScreen": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "turns": {
+                "properties": {
+                  "isAuroraVeil": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "isAuroraVeil": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "turns": {
+                "properties": {
+                  "isTailwind": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "isTailwind": {
+                "const": true
+              }
+            }
+          }
+        }
+      ]
+    },
+    "saveIdentity": {
+      "type": "object",
+      "required": ["version", "key", "profile", "trainerId", "gender", "nameBytes", "playerName"],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^rnb:v1:[a-z0-9-]{1,64}:[0-9a-f]{8}:[01]:[0-9a-f]{16}$"
+        },
+        "profile": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,64}$"
+        },
+        "trainerId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "gender": {
+          "enum": [0, 1]
+        },
+        "nameBytes": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{16}$"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        }
+      }
+    },
+    "boxedPokemon": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "species": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "speciesName": {
+          "type": "string"
+        },
+        "personality": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "otId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "heldItem": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "itemName": {
+          "type": "string"
+        },
+        "abilityId": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "abilityName": {
+          "type": "string"
+        },
+        "abilitySlot": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "natureName": {
+          "type": "string"
+        },
+        "friendship": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "source": {
+          "type": "string"
+        },
+        "moves": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "moveNames": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "pp": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "ivs": {
+          "type": "object",
+          "properties": {
+            "hp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "atk": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "def": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "spe": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "spa": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            },
+            "spd": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            }
+          },
+          "required": ["hp", "atk", "def", "spe", "spa", "spd"]
+        },
+        "evs": {
+          "type": "object",
+          "properties": {
+            "hp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "atk": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "def": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "spe": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "spa": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "spd": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            }
+          },
+          "required": ["hp", "atk", "def", "spe", "spa", "spd"]
+        },
+        "sleepTurnsElapsed": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 7
+        },
+        "sleepTurnsRemaining": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 7
+        },
+        "confusionTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 5
+        },
+        "encoreTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 3
+        },
+        "encoreMoveName": {
+          "type": ["string", "null"]
+        },
+        "toxicCounter": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 15
+        },
+        "disableTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 4
+        },
+        "tauntTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 4
+        },
+        "disabledMoveName": {
+          "type": ["string", "null"]
+        },
+        "firstTurn": {
+          "type": ["boolean", "null"]
+        },
+        "previousMoveName": {
+          "type": ["string", "null"]
+        },
+        "protectPreviousTwo": {
+          "type": ["boolean", "null"]
+        },
+        "choiceMoveName": {
+          "type": ["string", "null"]
+        },
+        "trappingTurnsRemaining": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 8
+        },
+        "trappingMoveName": {
+          "type": ["string", "null"]
+        },
+        "itemSuppressed": {
+          "type": ["boolean", "null"]
+        },
+        "catchRate": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 255
+        },
+        "isUltraBeast": {
+          "type": ["boolean", "null"]
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "experience": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "isEgg": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "slot",
+        "species",
+        "speciesName",
+        "personality",
+        "otId",
+        "level",
+        "heldItem",
+        "itemName",
+        "abilityId",
+        "abilityName",
+        "abilitySlot",
+        "natureName",
+        "friendship",
+        "source",
+        "moves",
+        "moveNames",
+        "pp",
+        "ivs",
+        "evs",
+        "experience",
+        "isEgg",
+        "nickname"
+      ],
+      "not": {
+        "anyOf": [
+          {
+            "required": ["hp"]
+          },
+          {
+            "required": ["maxHP"]
+          },
+          {
+            "required": ["status"]
+          },
+          {
+            "required": ["statusName"]
+          },
+          {
+            "required": ["attack"]
+          },
+          {
+            "required": ["defense"]
+          },
+          {
+            "required": ["speed"]
+          },
+          {
+            "required": ["spAttack"]
+          },
+          {
+            "required": ["spDefense"]
+          }
+        ]
+      }
+    },
+    "storage": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["status", "reason"],
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["status", "currentBox", "boxes"],
+          "properties": {
+            "status": {
+              "const": "complete"
+            },
+            "currentBox": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 14
+            },
+            "boxes": {
+              "type": "array",
+              "minItems": 14,
+              "maxItems": 14,
+              "items": {
+                "type": "object",
+                "required": ["index", "name", "wallpaper", "pokemon"],
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 14
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 32
+                  },
+                  "wallpaper": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 255
+                  },
+                  "pokemon": {
+                    "type": "array",
+                    "maxItems": 30,
+                    "items": {
+                      "$ref": "#/$defs/boxedPokemon"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "capturedAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "profile": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "party"
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "party": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pokemon"
+          },
+          "minItems": 0,
+          "maxItems": 6
+        },
+        "battle": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": ["wild", "trainer", "unknown"]
+            },
+            "typeFlags": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            "inBattle": {
+              "type": "boolean"
+            },
+            "phase": {
+              "enum": ["outside", "transition", "active"]
+            },
+            "battlerCount": {
+              "enum": [0, 2, 4]
+            },
+            "enemyParty": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/pokemon"
+              },
+              "minItems": 0,
+              "maxItems": 6
+            },
+            "battlers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/battler"
+              },
+              "minItems": 0,
+              "maxItems": 4
+            },
+            "error": {
+              "type": "string"
+            },
+            "turnCounter": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 255
+            },
+            "readiness": {
+              "type": "string",
+              "enum": ["action", "moves", "bag", "party", "processing", "unknown"]
+            },
+            "endedBattle": {
+              "properties": {
+                "playerParty": {
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/pokemon"
+                  }
+                },
+                "enemyParty": {
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/pokemon"
+                  }
+                },
+                "type": {
+                  "enum": ["wild", "trainer", "unknown"]
+                }
+              },
+              "required": ["type", "playerParty", "enemyParty"],
+              "type": "object"
+            }
+          },
+          "required": ["inBattle", "phase", "battlerCount", "enemyParty", "battlers"]
+        },
+        "capabilities": {
+          "type": "object",
+          "properties": {
+            "location": {
+              "type": "boolean"
+            },
+            "battleType": {
+              "type": "boolean"
+            },
+            "party": {
+              "const": true
+            },
+            "enemyParty": {
+              "const": true
+            },
+            "activeBattlers": {
+              "const": true
+            },
+            "pc": {
+              "type": "boolean"
+            },
+            "field": {
+              "type": "boolean",
+              "description": "Known field data is present; unverified individual effects remain null or omitted."
+            },
+            "volatileStatus": {
+              "const": "raw"
+            }
+          },
+          "required": ["party", "enemyParty", "activeBattlers", "pc", "field", "volatileStatus"]
+        },
+        "field": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": ["weather", "weatherTurnsRemaining"],
+              "properties": {
+                "weather": {
+                  "enum": [null, "", "Rain", "Sun", "Sand", "Hail"]
+                },
+                "weatherTurnsRemaining": {
+                  "type": ["integer", "null"],
+                  "minimum": 1,
+                  "maximum": 8
+                },
+                "sides": {
+                  "type": "object",
+                  "required": ["player", "enemy"],
+                  "properties": {
+                    "player": {
+                      "$ref": "#/$defs/liveSideEffects"
+                    },
+                    "enemy": {
+                      "$ref": "#/$defs/liveSideEffects"
+                    }
+                  }
+                },
+                "terrain": {
+                  "enum": [null, "", "Electric", "Psychic", "Misty", "Grassy"]
+                },
+                "terrainTurnsRemaining": {
+                  "type": ["integer", "null"],
+                  "minimum": 1,
+                  "maximum": 8
+                },
+                "trickRoom": {
+                  "type": ["boolean", "null"]
+                },
+                "trickRoomTurnsRemaining": {
+                  "type": ["integer", "null"],
+                  "minimum": 1,
+                  "maximum": 5
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "saveIdentity": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/saveIdentity"
+            }
+          ]
+        },
+        "location": {
+          "type": ["object", "null"],
+          "required": ["mapGroup", "mapNumber", "areaId", "areaName"],
+          "properties": {
+            "mapGroup": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "mapNumber": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "areaId": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "areaName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "\\S",
+              "not": { "pattern": "[\\u0000-\\u001f\\u007f]" }
+            }
+          },
+          "additionalProperties": false
+        },
+        "storage": {
+          "$ref": "#/$defs/storage"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "sessionId",
+        "sequence",
+        "capturedAt",
+        "profile",
+        "kind",
+        "frame",
+        "party",
+        "battle",
+        "capabilities",
+        "field"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "capturedAt": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "profile": {
+          "type": "string"
+        },
+        "kind": {
+          "const": "error"
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": ["code", "message"]
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "sessionId",
+        "sequence",
+        "capturedAt",
+        "profile",
+        "kind",
+        "error"
+      ]
+    }
+  ],
+  "properties": {
+    "observations": {
+      "maxItems": 32,
+      "description": "Ordered recent battle decisions and endings, without PC boxes or nested observation buffers.",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#"
+          },
+          {
+            "not": {
+              "required": ["observations"]
+            }
+          }
+        ]
+      },
+      "type": "array"
+    }
+  }
+}

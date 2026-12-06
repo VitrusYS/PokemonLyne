@@ -1,0 +1,16 @@
+{
+  "name": "run-and-bun-state",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Read-only mGBA Run & Bun JSON exporter and local SSE bridge",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node bridge/server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:lua": "python tests/test_reader.py"
+  },
+  "license": "MIT"
+}

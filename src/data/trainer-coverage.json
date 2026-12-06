@@ -1,0 +1,2544 @@
+{
+  "version": 2,
+  "game": "Run & Bun 1.07",
+  "sources": [
+    {
+      "splitId": "wattson",
+      "url": "https://docs.google.com/spreadsheets/d/1Ezdd8k-pDlVocd0NHUkGwZXcegfG-KTOraM_uZUsr6s/edit?gid=728959301",
+      "sha256": "ee1875327c3fec7dc1f59edd719b6fc6450563b1a43b8bd491ad6098fe2ab471"
+    },
+    {
+      "splitId": "flannery",
+      "url": "https://docs.google.com/spreadsheets/d/1Ezdd8k-pDlVocd0NHUkGwZXcegfG-KTOraM_uZUsr6s/edit?gid=1140782082",
+      "sha256": "9ecc4071f8c2fd36e60cf3165918050095aae05ecaf95a8997e8812dc01d65e1"
+    },
+    {
+      "splitId": "winona",
+      "url": "https://docs.google.com/spreadsheets/d/1Ezdd8k-pDlVocd0NHUkGwZXcegfG-KTOraM_uZUsr6s/edit?gid=1850847175",
+      "sha256": "f489cac321fd8990791f8a02b3900efb526652d81ccc8f6da87f9ec41796aa54"
+    },
+    {
+      "splitId": "tate-liza",
+      "url": "https://docs.google.com/spreadsheets/d/1Ezdd8k-pDlVocd0NHUkGwZXcegfG-KTOraM_uZUsr6s/edit?gid=10316561",
+      "sha256": "84dc17a3648919ef0ca772ea0e3c0e2b78dcd96a42d2d14b5ffd2959e2c44ca2"
+    },
+    {
+      "splitId": "juan",
+      "url": "https://docs.google.com/spreadsheets/d/1Ezdd8k-pDlVocd0NHUkGwZXcegfG-KTOraM_uZUsr6s/edit?gid=597988788",
+      "sha256": "2dc1622d6ecfc5dea8ffdd43c6a4a7ba4bb09f7896c46e94cf613cc5996121df"
+    }
+  ],
+  "textSources": [
+    {
+      "name": "Trainer Battles.txt",
+      "url": "https://drive.google.com/file/d/1oIMHKTqMrwhB6T1FKP0rLHwi2CCQtVgq/view",
+      "sha256": "2f4b5ca346038ecdc23a93e7bb27223f68d3f488ec59ed0b6406f2cd50119437"
+    },
+    {
+      "name": "Learnset, Evolution Methods and Abilities.txt",
+      "url": "https://drive.google.com/file/d/14MVOx0qXV0uAhP2w38saxKYsetvmwZRq/view",
+      "sha256": "7ed537a743806ac5e7eb7cc85f468831534476b755467a0da91ee262a07d7d39"
+    }
+  ],
+  "defaultMoveRule": "https://github.com/pret/pokeemerald/blob/731ad5bfd6e6f265508d0efcca0ba42f9dcf5881/src/pokemon.c#L2906-L2925",
+  "rosters": {
+    "wattson:mauville:trainerwally": {
+      "name": "Trainer Wally",
+      "row": 171,
+      "party": [
+        {
+          "species": "Kirlia",
+          "level": 43,
+          "nature": "Modest",
+          "ability": "Synchronize",
+          "item": "",
+          "moves": ["Imprison", "Future Sight", "Dazzling Gleam", "Hypnosis"],
+          "index": 1626
+        },
+        {
+          "species": "Zigzagoon-Galar",
+          "level": 7,
+          "nature": "Bashful",
+          "ability": "Gluttony",
+          "item": "",
+          "moves": ["Tackle", "Sand Attack", "Rock Smash"],
+          "index": 1627
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "flannery:jaggedpass:teammagmagruntjaggedpass": {
+      "name": "Team Magma Grunt Jagged Pass",
+      "row": 615,
+      "party": [
+        {
+          "species": "Mightyena",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Crunch", "Play Rough", "Super Fang", "Sucker Punch"],
+          "index": 1628
+        },
+        {
+          "species": "Crobat",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Inner Focus",
+          "item": "",
+          "moves": ["Dual Wingbeat", "Cross Poison", "Leech Life", "Sludge Bomb"],
+          "index": 1629
+        },
+        {
+          "species": "Camerupt",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Magma Armor",
+          "item": "",
+          "moves": ["Yawn", "Rock Slide", "Earthquake", "Flamethrower"],
+          "index": 1630
+        },
+        {
+          "species": "Claydol",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Levitate",
+          "item": "",
+          "moves": ["Power Split", "Earth Power", "Psychic", "Power Gem"],
+          "index": 1631
+        },
+        {
+          "species": "Shiftry",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Chlorophyll",
+          "item": "",
+          "moves": ["Dark Pulse", "Foul Play", "Energy Ball", "Sucker Punch"],
+          "index": 1632
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route105:swimmerimani": {
+      "name": "Swimmer♀ Imani",
+      "row": 36,
+      "party": [
+        {
+          "species": "Lumineon",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Air Slash", "U-turn", "Hydro Pump", "Hurricane"],
+          "index": 1633
+        },
+        {
+          "species": "Bruxish",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Dazzling",
+          "item": "",
+          "moves": ["Psycho Cut", "Crunch", "Ice Fang", "Liquidation"],
+          "index": 1634
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route105:swimmerdominik": {
+      "name": "Swimmer♂ Dominik",
+      "row": 47,
+      "party": [
+        {
+          "species": "Barraskewda",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Focus Energy", "Waterfall", "Double-Edge", "Crunch"],
+          "index": 1635
+        },
+        {
+          "species": "Wailord",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Water Veil",
+          "item": "",
+          "moves": ["Surf", "Water Spout", "Dive", "Bounce"],
+          "index": 1636
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route105:ruinmaniacfoster": {
+      "name": "Ruin Maniac Foster",
+      "row": 58,
+      "party": [
+        {
+          "species": "Corviknight",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Pressure",
+          "item": "",
+          "moves": ["Revenge", "Defog", "Iron Head", "Brave Bird"],
+          "index": 1637
+        },
+        {
+          "species": "Ambipom",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Technician",
+          "item": "",
+          "moves": ["Knock Off", "Low Kick", "Double Hit", "Fake Out"],
+          "index": 1638
+        },
+        {
+          "species": "Exeggutor-Alola",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Harvest",
+          "item": "",
+          "moves": ["Dragon Pulse", "Wood Hammer", "Dragon Hammer", "Leaf Storm"],
+          "index": 1639
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route105:swimmerbeverly": {
+      "name": "Swimmer♀ Beverly",
+      "row": 69,
+      "party": [
+        {
+          "species": "Dratini",
+          "level": 70,
+          "nature": "Bashful",
+          "ability": "Shed Skin",
+          "item": "",
+          "moves": ["Dragon Tail", "Heal Bell", "Waterfall", "Outrage"],
+          "index": 1640
+        },
+        {
+          "species": "Dratini",
+          "level": 70,
+          "nature": "Bashful",
+          "ability": "Shed Skin",
+          "item": "",
+          "moves": ["Dragon Tail", "Heal Bell", "Waterfall", "Outrage"],
+          "index": 1641
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route105:swimmerluis": {
+      "name": "Swimmer♂ Luis",
+      "row": 80,
+      "party": [
+        {
+          "species": "Barraskewda",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Focus Energy", "Waterfall", "Double-Edge", "Crunch"],
+          "index": 1642
+        },
+        {
+          "species": "Clawitzer",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Mega Launcher",
+          "item": "",
+          "moves": ["Dragon Pulse", "Aura Sphere", "Dark Pulse", "Flip Turn"],
+          "index": 1643
+        },
+        {
+          "species": "Crawdaunt",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Hyper Cutter",
+          "item": "",
+          "moves": ["Fling", "Aqua Jet", "Crunch", "Superpower"],
+          "index": 1644
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route106:swimmerdouglas": {
+      "name": "Swimmer♂ Douglas",
+      "row": 103,
+      "party": [
+        {
+          "species": "Walrein",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Thick Fat",
+          "item": "",
+          "moves": ["Icy Wind", "Waterfall", "Super Fang", "Frost Breath"],
+          "index": 1645
+        },
+        {
+          "species": "Drednaw",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Strong Jaw",
+          "item": "",
+          "moves": ["Rock Slide", "Jaw Lock", "Liquidation", "Body Press"],
+          "index": 1646
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route106:swimmerkyla": {
+      "name": "Swimmer♀ Kyla",
+      "row": 114,
+      "party": [
+        {
+          "species": "Starmie",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Natural Cure",
+          "item": "",
+          "moves": ["Extrasensory", "Power Gem", "Surf", "Ice Beam"],
+          "index": 1647
+        },
+        {
+          "species": "Cloyster",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Shell Armor",
+          "item": "",
+          "moves": ["Brine", "Surf", "Rock Blast", "Explosion"],
+          "index": 1648
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route107:swimmerdenise": {
+      "name": "Swimmer♀ Denise",
+      "row": 126,
+      "party": [
+        {
+          "species": "Octillery",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Suction Cups",
+          "item": "",
+          "moves": ["Signal Beam", "Ice Beam", "Bullet Seed", "Gunk Shot"],
+          "index": 1649
+        },
+        {
+          "species": "Sharpedo",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Rough Skin",
+          "item": "",
+          "moves": ["Crunch", "Dark Pulse", "Waterfall", "Flip Turn"],
+          "index": 1650
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route107:swimmertony": {
+      "name": "Swimmer♂ Tony",
+      "row": 137,
+      "party": [
+        {
+          "species": "Kingdra",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Aurora Beam", "Octazooka", "Waterfall", "Dragon Pulse"],
+          "index": 1651
+        },
+        {
+          "species": "Wailord",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Water Veil",
+          "item": "",
+          "moves": ["Surf", "Water Spout", "Dive", "Bounce"],
+          "index": 1652
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route107:sisandbrolisaandray:double": {
+      "name": "Sis And Bro Lisa And Ray",
+      "row": 148,
+      "party": [
+        {
+          "species": "Kingler",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Sheer Force",
+          "item": "",
+          "moves": ["Razor Shell", "X-Scissor", "Ice Hammer", "Hammer Arm"],
+          "index": 1653
+        },
+        {
+          "species": "Azumarill",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Thick Fat",
+          "item": "",
+          "moves": ["Aqua Jet", "Double-Edge", "Superpower", "Hydro Pump"],
+          "index": 1654
+        },
+        {
+          "species": "Floatzel",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Crunch", "Double-Edge", "Ice Punch", "Hydro Pump"],
+          "index": 1655
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route107:swimmerdarrin": {
+      "name": "Swimmer♂ Darrin",
+      "row": 159,
+      "party": [
+        {
+          "species": "Golduck",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Soak", "Psychic", "Cross Chop", "Ice Beam"],
+          "index": 1656
+        },
+        {
+          "species": "Lanturn",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Volt Absorb",
+          "item": "",
+          "moves": ["Discharge", "Surf", "Ice Beam", "Heal Bell"],
+          "index": 1657
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route107:swimmerbeth": {
+      "name": "Swimmer♀ Beth",
+      "row": 170,
+      "party": [
+        {
+          "species": "Araquanid",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Water Bubble",
+          "item": "",
+          "moves": ["Soak", "Dive", "Lunge", "Scald"],
+          "index": 1658
+        },
+        {
+          "species": "Gyarados",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Take Down", "Ice Beam", "Hydro Pump", "Waterfall"],
+          "index": 1659
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route107:triathletecamron": {
+      "name": "Triathlete Camron",
+      "row": 181,
+      "party": [
+        {
+          "species": "Qwilfish",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Aqua Tail", "Aqua Jet", "Payback", "Explosion"],
+          "index": 1660
+        },
+        {
+          "species": "Dragalge",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Poison Point",
+          "item": "",
+          "moves": ["Sludge Bomb", "Dragon Tail", "Surf", "Dragon Pulse"],
+          "index": 1661
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route108:swimmermissy": {
+      "name": "Swimmer♀ Missy",
+      "row": 193,
+      "party": [
+        {
+          "species": "Jellicent",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Cursed Body",
+          "item": "",
+          "moves": ["Hex", "Brine", "Pain Split", "Destiny Bond"],
+          "index": 1662
+        },
+        {
+          "species": "Tentacruel",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Clear Body",
+          "item": "",
+          "moves": ["Surf", "Knock Off", "Rapid Spin", "Sludge Bomb"],
+          "index": 1663
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route108:swimmermatthew": {
+      "name": "Swimmer♂ Matthew",
+      "row": 204,
+      "party": [
+        {
+          "species": "Masquerain",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Bug Buzz", "Scald", "Hurricane", "Hydro Pump"],
+          "index": 1664
+        },
+        {
+          "species": "Milotic",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Marvel Scale",
+          "item": "",
+          "moves": ["Aqua Tail", "Hypnosis", "Refresh", "Surf"],
+          "index": 1665
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route108:swimmertara": {
+      "name": "Swimmer♀ Tara",
+      "row": 215,
+      "party": [
+        {
+          "species": "Dhelmise",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Steelworker",
+          "item": "",
+          "moves": ["Rapid Spin", "Anchor Shot", "Shadow Claw", "Grassy Glide"],
+          "index": 1666
+        },
+        {
+          "species": "Ludicolo",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Nature Power", "Seed Bomb", "Knock Off", "Surf"],
+          "index": 1667
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route108:swimmerjerome": {
+      "name": "Swimmer♂ Jerome",
+      "row": 226,
+      "party": [
+        {
+          "species": "Seismitoad",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Hyper Voice", "Earth Power", "Poison Jab", "Liquidation"],
+          "index": 1668
+        },
+        {
+          "species": "Kingdra",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Aurora Beam", "Octazooka", "Waterfall", "Dragon Pulse"],
+          "index": 1669
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:abandonedship:beautythalia": {
+      "name": "Beauty Thalia",
+      "row": 249,
+      "party": [
+        {
+          "species": "Wailord",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Water Veil",
+          "item": "",
+          "moves": ["Surf", "Water Spout", "Dive", "Bounce"],
+          "index": 1670
+        },
+        {
+          "species": "Kingdra",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Aurora Beam", "Octazooka", "Waterfall", "Dragon Pulse"],
+          "index": 1671
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:abandonedship:youngsterdemetrius": {
+      "name": "Youngster Demetrius",
+      "row": 260,
+      "party": [
+        {
+          "species": "Obstagoon",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Reckless",
+          "item": "",
+          "moves": ["Scary Face", "Submission", "Detect", "Knock Off"],
+          "index": 1672
+        },
+        {
+          "species": "Boltund",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Strong Jaw",
+          "item": "",
+          "moves": ["Wild Charge", "Crunch", "Play Rough", "Thunder Fang"],
+          "index": 1673
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:abandonedship:sailorduncan": {
+      "name": "Sailor Duncan",
+      "row": 271,
+      "party": [
+        {
+          "species": "Empoleon",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Flash Cannon", "Drill Peck", "Defog", "Scald"],
+          "index": 1674
+        },
+        {
+          "species": "Conkeldurr",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Guts",
+          "item": "",
+          "moves": ["Rock Slide", "Brick Break", "Scary Face", "Hammer Arm"],
+          "index": 1675
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:abandonedship:tubercharlie": {
+      "name": "Tuber Charlie",
+      "row": 282,
+      "party": [
+        {
+          "species": "Azumarill",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Thick Fat",
+          "item": "",
+          "moves": ["Aqua Jet", "Double-Edge", "Superpower", "Hydro Pump"],
+          "index": 1676
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:abandonedship:youngcouplekiraanddan:double": {
+      "name": "Young Couple Kira And Dan",
+      "row": 293,
+      "party": [
+        {
+          "species": "Escavalier",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Overcoat",
+          "item": "",
+          "moves": ["Scary Face", "Struggle Bug", "X-Scissor", "Night Slash"],
+          "index": 1677
+        },
+        {
+          "species": "Accelgor",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Hydration",
+          "item": "",
+          "moves": ["Toxic", "Giga Drain", "U-turn", "Water Shuriken"],
+          "index": 1678
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route109:birdkeeperelijah": {
+      "name": "Bird Keeper Elijah",
+      "row": 316,
+      "party": [
+        {
+          "species": "Hawlucha",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Limber",
+          "item": "",
+          "moves": ["Dual Wingbeat", "Fly", "High Jump Kick", "Me First"],
+          "index": 1679
+        },
+        {
+          "species": "Gyarados",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Take Down", "Ice Beam", "Hydro Pump", "Waterfall"],
+          "index": 1680
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route109:fishermancarter": {
+      "name": "Fisherman Carter",
+      "row": 327,
+      "party": [
+        {
+          "species": "Drednaw",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Strong Jaw",
+          "item": "",
+          "moves": ["Rock Slide", "Jaw Lock", "Liquidation", "Body Press"],
+          "index": 1681
+        },
+        {
+          "species": "Blastoise",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Icy Wind", "Razor Shell", "Skull Bash", "Ice Beam"],
+          "index": 1682
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route109:youngcouplemelandpaul:double": {
+      "name": "Young Couple Mel And Paul",
+      "row": 338,
+      "party": [
+        {
+          "species": "Nidoking",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Poison Point",
+          "item": "",
+          "moves": ["Poison Jab", "Drill Run", "Super Fang", "Thrash"],
+          "index": 1683
+        },
+        {
+          "species": "Nidoqueen",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Poison Point",
+          "item": "",
+          "moves": ["Sludge Bomb", "Earth Power", "Super Fang", "Body Slam"],
+          "index": 1684
+        },
+        {
+          "species": "Dragonair",
+          "level": 70,
+          "nature": "Bashful",
+          "ability": "Shed Skin",
+          "item": "",
+          "moves": ["Dragon Tail", "Heal Bell", "Waterfall", "Outrage"],
+          "index": 1685
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route109:swimmeralice": {
+      "name": "Swimmer♀ Alice",
+      "row": 349,
+      "party": [
+        {
+          "species": "Blastoise",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Icy Wind", "Razor Shell", "Skull Bash", "Ice Beam"],
+          "index": 1686
+        },
+        {
+          "species": "Sharpedo",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Rough Skin",
+          "item": "",
+          "moves": ["Crunch", "Dark Pulse", "Waterfall", "Flip Turn"],
+          "index": 1687
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route109:swimmerdavid": {
+      "name": "Swimmer♂ David",
+      "row": 360,
+      "party": [
+        {
+          "species": "Armaldo",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Battle Armor",
+          "item": "",
+          "moves": ["X-Scissor", "Crush Claw", "Rock Slide", "Rapid Spin"],
+          "index": 1688
+        },
+        {
+          "species": "Cradily",
+          "level": 50,
+          "nature": "Bashful",
+          "ability": "Suction Cups",
+          "item": "",
+          "moves": ["Rock Slide", "Giga Drain", "Ingrain", "Mirror Coat"],
+          "index": 1689
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route109:tubergwen": {
+      "name": "Tuber Gwen",
+      "row": 371,
+      "party": [
+        {
+          "species": "Squirtle",
+          "level": 5,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Tackle", "Tail Whip"],
+          "index": 1690
+        },
+        {
+          "species": "Totodile",
+          "level": 5,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Scratch", "Leer", "Water Gun"],
+          "index": 1691
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "winona:route109:tuberaustina": {
+      "name": "Tuber Austina",
+      "row": 382,
+      "party": [
+        {
+          "species": "Oshawott",
+          "level": 5,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Tackle", "Water Gun"],
+          "index": 1692
+        },
+        {
+          "species": "Sobble",
+          "level": 5,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Water Gun", "Pound"],
+          "index": 1693
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "tate-liza:route124:swimmerchad": {
+      "name": "Swimmer♂ Chad",
+      "row": 756,
+      "party": [
+        {
+          "species": "Armaldo",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Battle Armor",
+          "item": "",
+          "moves": ["Rapid Spin", "Leech Life", "Rock Blast", "Stone Edge"],
+          "index": 1694
+        },
+        {
+          "species": "Bruxish",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Dazzling",
+          "item": "",
+          "moves": ["Crunch", "Ice Fang", "Liquidation", "Psychic Fangs"],
+          "index": 1695
+        },
+        {
+          "species": "Dragalge",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Poison Point",
+          "item": "",
+          "moves": ["Dragon Pulse", "Hydro Pump", "Sludge Wave", "Draco Meteor"],
+          "index": 1696
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "tate-liza:route124:triathleteisabella": {
+      "name": "Triathlete Isabella",
+      "row": 767,
+      "party": [
+        {
+          "species": "Overqwil",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Throat Chop", "Explosion", "Liquidation", "Gunk Shot"],
+          "index": 1697
+        },
+        {
+          "species": "Slowbro",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Oblivious",
+          "item": "",
+          "moves": ["Psychic", "Future Sight", "Heal Pulse", "Slack Off"],
+          "index": 1698
+        },
+        {
+          "species": "Barraskewda",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Laser Focus", "Liquidation", "Close Combat", "Flip Turn"],
+          "index": 1699
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "tate-liza:route124:swimmerroland": {
+      "name": "Swimmer♂ Roland",
+      "row": 778,
+      "party": [
+        {
+          "species": "Slowking",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Oblivious",
+          "item": "",
+          "moves": ["Psychic", "Future Sight", "Heal Pulse", "Slack Off"],
+          "index": 1700
+        },
+        {
+          "species": "Basculegion",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Final Gambit", "Superpower", "Liquidation", "Poltergeist"],
+          "index": 1701
+        },
+        {
+          "species": "Tentacruel",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Clear Body",
+          "item": "",
+          "moves": ["Rapid Spin", "Sludge Bomb", "Hydro Pump", "Gunk Shot"],
+          "index": 1702
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "tate-liza:route124:swimmernolen": {
+      "name": "Swimmer♂ Nolen",
+      "row": 789,
+      "party": [
+        {
+          "species": "Cloyster",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Shell Armor",
+          "item": "",
+          "moves": ["Explosion", "Ice Beam", "Liquidation", "Hydro Pump"],
+          "index": 1703
+        },
+        {
+          "species": "Starmie",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Natural Cure",
+          "item": "",
+          "moves": ["Ice Beam", "Recover", "Psychic", "Hydro Pump"],
+          "index": 1704
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "tate-liza:route124:sailorernest": {
+      "name": "Sailor Ernest",
+      "row": 800,
+      "party": [
+        {
+          "species": "Bruxish",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Dazzling",
+          "item": "",
+          "moves": ["Crunch", "Ice Fang", "Liquidation", "Psychic Fangs"],
+          "index": 1705
+        },
+        {
+          "species": "Milotic",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Marvel Scale",
+          "item": "",
+          "moves": ["Hydro Pump", "Dragon Pulse", "Recover", "Scald"],
+          "index": 1706
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "tate-liza:route124:swimmersharon": {
+      "name": "Swimmer♀ Sharon",
+      "row": 811,
+      "party": [
+        {
+          "species": "Avalugg",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Own Tempo",
+          "item": "",
+          "moves": ["Avalanche", "Double-Edge", "Heavy Slam", "Icicle Crash"],
+          "index": 1707
+        },
+        {
+          "species": "Walrein",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Thick Fat",
+          "item": "",
+          "moves": ["Super Fang", "Frost Breath", "Surf", "Freeze-Dry"],
+          "index": 1708
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "tate-liza:route124:swimmertanya": {
+      "name": "Swimmer♀ Tanya",
+      "row": 822,
+      "party": [
+        {
+          "species": "Slowbro",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Oblivious",
+          "item": "",
+          "moves": ["Psychic", "Future Sight", "Heal Pulse", "Slack Off"],
+          "index": 1709
+        },
+        {
+          "species": "Slowking",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Oblivious",
+          "item": "",
+          "moves": ["Psychic", "Future Sight", "Heal Pulse", "Slack Off"],
+          "index": 1710
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "tate-liza:route124:swimmerstan": {
+      "name": "Swimmer♂ Stan",
+      "row": 833,
+      "party": [
+        {
+          "species": "Kingdra",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Waterfall", "Dragon Pulse", "Hurricane", "Hydro Pump"],
+          "index": 1711
+        },
+        {
+          "species": "Hydreigon",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Levitate",
+          "item": "",
+          "moves": ["Aura Sphere", "Dark Pulse", "U-turn", "Outrage"],
+          "index": 1712
+        },
+        {
+          "species": "Goodra",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Gooey",
+          "item": "",
+          "moves": ["Aqua Tail", "Dragon Pulse", "Power Whip", "Outrage"],
+          "index": 1713
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route126:swimmersienna": {
+      "name": "Swimmer♀ Sienna",
+      "row": 125,
+      "party": [
+        {
+          "species": "Sharpedo",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Rough Skin",
+          "item": "",
+          "moves": ["Dark Pulse", "Waterfall", "Flip Turn", "Liquidation"],
+          "index": 1714
+        },
+        {
+          "species": "Gyarados",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Bounce", "Thrash", "Aqua Tail", "Scale Shot"],
+          "index": 1715
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route126:swimmerleonardo": {
+      "name": "Swimmer♂ Leonardo",
+      "row": 136,
+      "party": [
+        {
+          "species": "Kingdra",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Waterfall", "Dragon Pulse", "Hurricane", "Hydro Pump"],
+          "index": 1716
+        },
+        {
+          "species": "Starmie",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Natural Cure",
+          "item": "",
+          "moves": ["Ice Beam", "Recover", "Psychic", "Hydro Pump"],
+          "index": 1717
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route126:triathleteisobel": {
+      "name": "Triathlete Isobel",
+      "row": 147,
+      "party": [
+        {
+          "species": "Cradily",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Suction Cups",
+          "item": "",
+          "moves": ["Mirror Coat", "Power Gem", "Energy Ball", "Power Whip"],
+          "index": 1718
+        },
+        {
+          "species": "Aerodactyl",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Rock Head",
+          "item": "",
+          "moves": ["Tailwind", "Double-Edge", "Dual Wingbeat", "Stone Edge"],
+          "index": 1719
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route126:swimmerbrenda": {
+      "name": "Swimmer♀ Brenda",
+      "row": 158,
+      "party": [
+        {
+          "species": "Golduck",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Cross Chop", "Ice Beam", "Hydro Pump", "Flip Turn"],
+          "index": 1720
+        },
+        {
+          "species": "Milotic",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Marvel Scale",
+          "item": "",
+          "moves": ["Hydro Pump", "Dragon Pulse", "Recover", "Scald"],
+          "index": 1721
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route126:swimmernikki": {
+      "name": "Swimmer♀ Nikki",
+      "row": 169,
+      "party": [
+        {
+          "species": "Gorebyss",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Psychic", "Hydro Pump", "Ice Beam", "Psych Up"],
+          "index": 1722
+        },
+        {
+          "species": "Huntail",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Crunch", "Hydro Pump", "Ice Beam", "Liquidation"],
+          "index": 1723
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route126:swimmerbarry": {
+      "name": "Swimmer♂ Barry",
+      "row": 180,
+      "party": [
+        {
+          "species": "Gastrodon",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Sticky Hold",
+          "item": "",
+          "moves": ["Scald", "Earthquake", "Toxic", "Recover"],
+          "index": 1724
+        },
+        {
+          "species": "Masquerain",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Bug Buzz", "Scald", "Hurricane", "Hydro Pump"],
+          "index": 1725
+        },
+        {
+          "species": "Floatzel",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Double-Edge", "Ice Punch", "Hydro Pump", "Flip Turn"],
+          "index": 1726
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route127:fishermanjonah": {
+      "name": "Fisherman Jonah",
+      "row": 236,
+      "party": [
+        {
+          "species": "Ludicolo",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Surf", "Teeter Dance", "Energy Ball", "Hydro Pump"],
+          "index": 1727
+        },
+        {
+          "species": "Barraskewda",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Laser Focus", "Liquidation", "Close Combat", "Flip Turn"],
+          "index": 1728
+        },
+        {
+          "species": "Lumineon",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Air Slash", "U-turn", "Hydro Pump", "Hurricane"],
+          "index": 1729
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route127:fishermanhenry": {
+      "name": "Fisherman Henry",
+      "row": 247,
+      "party": [
+        {
+          "species": "Dhelmise",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Steelworker",
+          "item": "",
+          "moves": ["Giga Drain", "Heavy Slam", "Phantom Force", "Power Whip"],
+          "index": 1730
+        },
+        {
+          "species": "Stunfisk",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Static",
+          "item": "",
+          "moves": ["Thunderbolt", "Bounce", "Sucker Punch", "Earthquake"],
+          "index": 1731
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route128:cooltraineralexa": {
+      "name": "Cool Trainer Alexa",
+      "row": 270,
+      "party": [
+        {
+          "species": "Florges",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Flower Veil",
+          "item": "",
+          "moves": ["Helping Hand", "Synthesis", "Solar Beam", "Moonblast"],
+          "index": 1732
+        },
+        {
+          "species": "Ferrothorn",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Anticipation",
+          "item": "",
+          "moves": ["Iron Head", "Explosion", "Heavy Slam", "Power Whip"],
+          "index": 1733
+        },
+        {
+          "species": "Araquanid",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Water Bubble",
+          "item": "",
+          "moves": ["Scald", "Hydro Pump", "Liquidation", "Leech Life"],
+          "index": 1734
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route128:cooltrainerruben": {
+      "name": "Cool Trainer Ruben",
+      "row": 281,
+      "party": [
+        {
+          "species": "Durant",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swarm",
+          "item": "",
+          "moves": ["X-Scissor", "Entrainment", "Smart Strike", "First Impression"],
+          "index": 1735
+        },
+        {
+          "species": "Sceptile",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Overgrow",
+          "item": "",
+          "moves": ["Endure", "Energy Ball", "Solar Beam", "Solar Blade"],
+          "index": 1736
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route128:triathletekatelyn": {
+      "name": "Triathlete Katelyn",
+      "row": 292,
+      "party": [
+        {
+          "species": "Relicanth",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Double-Edge", "Whirlpool", "Aqua Tail", "Head Smash"],
+          "index": 1737
+        },
+        {
+          "species": "Tentacruel",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Clear Body",
+          "item": "",
+          "moves": ["Rapid Spin", "Sludge Bomb", "Hydro Pump", "Gunk Shot"],
+          "index": 1738
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route128:fishermanwayne": {
+      "name": "Fisherman Wayne",
+      "row": 303,
+      "party": [
+        {
+          "species": "Qwilfish",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Payback", "Explosion", "Liquidation", "Gunk Shot"],
+          "index": 1739
+        },
+        {
+          "species": "Swampert",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Muddy Water", "Liquidation", "Earthquake", "Hydro Pump"],
+          "index": 1740
+        },
+        {
+          "species": "Crawdaunt",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Hyper Cutter",
+          "item": "",
+          "moves": ["Aqua Jet", "Crunch", "Superpower", "Crabhammer"],
+          "index": 1741
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route128:triathleteisaiah": {
+      "name": "Triathlete Isaiah",
+      "row": 314,
+      "party": [
+        {
+          "species": "Clawitzer",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Mega Launcher",
+          "item": "",
+          "moves": ["Aura Sphere", "Dark Pulse", "Flip Turn", "Muddy Water"],
+          "index": 1742
+        },
+        {
+          "species": "Eelektross",
+          "level": 75,
+          "nature": "Bashful",
+          "ability": "Levitate",
+          "item": "",
+          "moves": ["Super Fang", "Wild Charge", "Knock Off", "Thunderbolt"],
+          "index": 1743
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route130:swimmersantiago": {
+      "name": "Swimmer♂ Santiago",
+      "row": 471,
+      "party": [
+        {
+          "species": "Zoroark-Hisui",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Illusion",
+          "item": "",
+          "moves": ["Bestow", "Grudge", "Hyper Voice", "Phantom Force"],
+          "index": 1744
+        },
+        {
+          "species": "Starmie",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Natural Cure",
+          "item": "",
+          "moves": ["Ice Beam", "Recover", "Psychic", "Hydro Pump"],
+          "index": 1745
+        },
+        {
+          "species": "Dragonite",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Inner Focus",
+          "item": "",
+          "moves": ["Dragon Claw", "Extreme Speed", "Draco Meteor", "Dual Wingbeat"],
+          "index": 1746
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:swimmerrichard": {
+      "name": "Swimmer♂ Richard",
+      "row": 528,
+      "party": [
+        {
+          "species": "Octillery",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Suction Cups",
+          "item": "",
+          "moves": ["Ice Beam", "Bullet Seed", "Gunk Shot", "Water Spout"],
+          "index": 1747
+        },
+        {
+          "species": "Stunfisk",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Static",
+          "item": "",
+          "moves": ["Thunderbolt", "Bounce", "Sucker Punch", "Earthquake"],
+          "index": 1748
+        },
+        {
+          "species": "Reuniclus",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Overcoat",
+          "item": "",
+          "moves": ["Shadow Ball", "Future Sight", "Psychic", "Recover"],
+          "index": 1749
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:swimmerkara": {
+      "name": "Swimmer♀ Kara",
+      "row": 539,
+      "party": [
+        {
+          "species": "Gengar",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Cursed Body",
+          "item": "",
+          "moves": ["Will-O-Wisp", "Pain Split", "Shadow Ball", "Sludge Bomb"],
+          "index": 1750
+        },
+        {
+          "species": "Froslass",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Cursed Body",
+          "item": "",
+          "moves": ["Will-O-Wisp", "Hex", "Ice Beam", "Shadow Ball"],
+          "index": 1751
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:swimmersusie": {
+      "name": "Swimmer♀ Susie",
+      "row": 550,
+      "party": [
+        {
+          "species": "Gengar",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Cursed Body",
+          "item": "",
+          "moves": ["Will-O-Wisp", "Pain Split", "Shadow Ball", "Sludge Bomb"],
+          "index": 1752
+        },
+        {
+          "species": "Banette",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Insomnia",
+          "item": "",
+          "moves": ["Will-O-Wisp", "Sucker Punch", "Shadow Claw", "Phantom Force"],
+          "index": 1753
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:fishermanronald": {
+      "name": "Fisherman Ronald",
+      "row": 561,
+      "party": [
+        {
+          "species": "Froslass",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Cursed Body",
+          "item": "",
+          "moves": ["Will-O-Wisp", "Hex", "Ice Beam", "Shadow Ball"],
+          "index": 1754
+        },
+        {
+          "species": "Reuniclus",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Overcoat",
+          "item": "",
+          "moves": ["Shadow Ball", "Future Sight", "Psychic", "Recover"],
+          "index": 1755
+        },
+        {
+          "species": "Barraskewda",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Laser Focus", "Liquidation", "Close Combat", "Flip Turn"],
+          "index": 1756
+        },
+        {
+          "species": "Golisopod",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Emergency Exit",
+          "item": "",
+          "moves": ["Leech Life", "Sucker Punch", "First Impression", "Liquidation"],
+          "index": 1757
+        },
+        {
+          "species": "Gyarados",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Bounce", "Thrash", "Aqua Tail", "Scale Shot"],
+          "index": 1758
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:expertpaxton": {
+      "name": "Expert Paxton",
+      "row": 572,
+      "party": [
+        {
+          "species": "Staraptor",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Close Combat", "Brave Bird", "Double-Edge", "Mirror Move"],
+          "index": 1759
+        },
+        {
+          "species": "Breloom",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Effect Spore",
+          "item": "",
+          "moves": ["Seed Bomb", "Facade", "Synthesis", "Sky Uppercut"],
+          "index": 1760
+        },
+        {
+          "species": "Hawlucha",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Limber",
+          "item": "",
+          "moves": ["High Jump Kick", "Me First", "Acrobatics", "Close Combat"],
+          "index": 1761
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:cooltrainerdarcy": {
+      "name": "Cool Trainer Darcy",
+      "row": 583,
+      "party": [
+        {
+          "species": "Turtonator",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Shell Armor",
+          "item": "",
+          "moves": ["Fire Spin", "Explosion", "Overheat", "Draco Meteor"],
+          "index": 1762
+        },
+        {
+          "species": "Gyarados",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Bounce", "Thrash", "Aqua Tail", "Scale Shot"],
+          "index": 1763
+        },
+        {
+          "species": "Eelektross",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Levitate",
+          "item": "",
+          "moves": ["Super Fang", "Wild Charge", "Knock Off", "Thunderbolt"],
+          "index": 1764
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:expertmakayla": {
+      "name": "Expert Makayla",
+      "row": 594,
+      "party": [
+        {
+          "species": "Kecleon",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Protean",
+          "item": "",
+          "moves": ["Recover", "Drain Punch", "Sucker Punch", "Double-Edge"],
+          "index": 1765
+        },
+        {
+          "species": "Conkeldurr",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Guts",
+          "item": "",
+          "moves": ["Hammer Arm", "Stone Edge", "Mach Punch", "Superpower"],
+          "index": 1766
+        },
+        {
+          "species": "Jellicent",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Cursed Body",
+          "item": "",
+          "moves": ["Shadow Ball", "Scald", "Water Spout", "Recover"],
+          "index": 1767
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:cooltrainerjonathan": {
+      "name": "Cool Trainer Jonathan",
+      "row": 605,
+      "party": [
+        {
+          "species": "Overqwil",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Throat Chop", "Explosion", "Liquidation", "Gunk Shot"],
+          "index": 1768
+        },
+        {
+          "species": "Kingdra",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Waterfall", "Dragon Pulse", "Hurricane", "Hydro Pump"],
+          "index": 1769
+        },
+        {
+          "species": "Dragalge",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Poison Point",
+          "item": "",
+          "moves": ["Dragon Pulse", "Hydro Pump", "Sludge Wave", "Draco Meteor"],
+          "index": 1770
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:blackbeltkiyo": {
+      "name": "Black Belt Kiyo",
+      "row": 616,
+      "party": [
+        {
+          "species": "Bewear",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Fluffy",
+          "item": "",
+          "moves": ["Body Slam", "Hammer Arm", "Double-Edge", "Superpower"],
+          "index": 1771
+        },
+        {
+          "species": "Mienshao",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Inner Focus",
+          "item": "",
+          "moves": ["Dual Chop", "Focus Blast", "Acrobatics", "High Jump Kick"],
+          "index": 1772
+        },
+        {
+          "species": "Sirfetch'd",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Inner Focus",
+          "item": "",
+          "moves": ["Close Combat", "First Impression", "Brave Bird", "Meteor Assault"],
+          "index": 1773
+        },
+        {
+          "species": "Hitmonchan",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Inner Focus",
+          "item": "",
+          "moves": ["Bullet Punch", "Throat Chop", "Drain Punch", "Close Combat"],
+          "index": 1774
+        },
+        {
+          "species": "Hitmonlee",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Limber",
+          "item": "",
+          "moves": ["Jump Kick", "Close Combat", "Bounce", "High Jump Kick"],
+          "index": 1775
+        },
+        {
+          "species": "Hitmontop",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Quick Guard", "Detect", "Triple Axel", "Close Combat"],
+          "index": 1776
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route132:swimmerdana": {
+      "name": "Swimmer♀ Dana",
+      "row": 627,
+      "party": [
+        {
+          "species": "Togekiss",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Super Luck",
+          "item": "",
+          "moves": ["Safeguard", "After You", "Air Slash", "Dazzling Gleam"],
+          "index": 1777
+        },
+        {
+          "species": "Milotic",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Marvel Scale",
+          "item": "",
+          "moves": ["Hydro Pump", "Dragon Pulse", "Recover", "Scald"],
+          "index": 1778
+        },
+        {
+          "species": "Tsareena",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Sweet Veil",
+          "item": "",
+          "moves": ["Aromatherapy", "Leaf Storm", "Power Whip", "High Jump Kick"],
+          "index": 1779
+        },
+        {
+          "species": "Azumarill",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Thick Fat",
+          "item": "",
+          "moves": ["Double-Edge", "Superpower", "Hydro Pump", "Play Rough"],
+          "index": 1780
+        },
+        {
+          "species": "Manectric",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Static",
+          "item": "",
+          "moves": ["Roar", "Crunch", "Flamethrower", "Thunderbolt"],
+          "index": 1781
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route133:swimmerfranklin": {
+      "name": "Swimmer♂ Franklin",
+      "row": 639,
+      "party": [
+        {
+          "species": "Walrein",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Thick Fat",
+          "item": "",
+          "moves": ["Super Fang", "Frost Breath", "Surf", "Freeze-Dry"],
+          "index": 1782
+        },
+        {
+          "species": "Dragapult",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Clear Body",
+          "item": "",
+          "moves": ["Will-O-Wisp", "Sucker Punch", "Shadow Ball", "Phantom Force"],
+          "index": 1783
+        },
+        {
+          "species": "Electivire",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Vital Spirit",
+          "item": "",
+          "moves": ["Thunderbolt", "Cross Chop", "Wild Charge", "Thunder"],
+          "index": 1784
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route133:swimmerdebra": {
+      "name": "Swimmer♀ Debra",
+      "row": 650,
+      "party": [
+        {
+          "species": "Avalugg-Hisui",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Strong Jaw",
+          "item": "",
+          "moves": ["Avalanche", "Stone Edge", "Heavy Slam", "Icicle Crash"],
+          "index": 1785
+        },
+        {
+          "species": "Hydreigon",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Levitate",
+          "item": "",
+          "moves": ["Dark Pulse", "U-turn", "Outrage", "Draco Meteor"],
+          "index": 1786
+        },
+        {
+          "species": "Magmortar",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Flame Body",
+          "item": "",
+          "moves": ["Flamethrower", "Slack Off", "Will-O-Wisp", "Fire Blast"],
+          "index": 1787
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route133:cooltrainerwarren": {
+      "name": "Cool Trainer Warren",
+      "row": 661,
+      "party": [
+        {
+          "species": "Golem-Alola",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Magnet Pull",
+          "item": "",
+          "moves": ["Wild Charge", "Explosion", "Double-Edge", "Stone Edge"],
+          "index": 1788
+        },
+        {
+          "species": "Ludicolo",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Surf", "Teeter Dance", "Energy Ball", "Hydro Pump"],
+          "index": 1789
+        },
+        {
+          "species": "Rhyperior",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Solid Rock",
+          "item": "",
+          "moves": ["Giga Impact", "Earthquake", "Head Smash", "Rock Wrecker"],
+          "index": 1790
+        },
+        {
+          "species": "Noivern",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Frisk",
+          "item": "",
+          "moves": ["Roost", "Hurricane", "Boomburst", "Draco Meteor"],
+          "index": 1791
+        },
+        {
+          "species": "Weavile",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Inner Focus",
+          "item": "",
+          "moves": ["Icicle Crash", "Knock Off", "Ice Shard", "Triple Axel"],
+          "index": 1792
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route133:birdkeeperbeck": {
+      "name": "Bird Keeper Beck",
+      "row": 672,
+      "party": [
+        {
+          "species": "Electrode-Hisui",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Aftermath",
+          "item": "",
+          "moves": ["Energy Ball", "Thunderbolt", "Volt Switch", "Explosion"],
+          "index": 1793
+        },
+        {
+          "species": "Ursaluna",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Guts",
+          "item": "",
+          "moves": ["Yawn", "Double-Edge", "Earthquake", "Fling"],
+          "index": 1794
+        },
+        {
+          "species": "Sharpedo",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Rough Skin",
+          "item": "",
+          "moves": ["Dark Pulse", "Waterfall", "Flip Turn", "Liquidation"],
+          "index": 1795
+        },
+        {
+          "species": "Pidgeot",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Keen Eye",
+          "item": "",
+          "moves": ["Brave Bird", "Mirror Move", "Double-Edge", "Hurricane"],
+          "index": 1796
+        },
+        {
+          "species": "Altaria",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Natural Cure",
+          "item": "",
+          "moves": ["Dragon Pulse", "Perish Song", "Moonblast", "Brave Bird"],
+          "index": 1797
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:sailorhudson": {
+      "name": "Sailor Hudson",
+      "row": 695,
+      "party": [
+        {
+          "species": "Wailord",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Water Veil",
+          "item": "",
+          "moves": ["Bounce", "Hydro Pump", "Heavy Slam", "Scald"],
+          "index": 1798
+        },
+        {
+          "species": "Clawitzer",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Mega Launcher",
+          "item": "",
+          "moves": ["Aura Sphere", "Dark Pulse", "Flip Turn", "Muddy Water"],
+          "index": 1799
+        },
+        {
+          "species": "Crawdaunt",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Hyper Cutter",
+          "item": "",
+          "moves": ["Aqua Jet", "Crunch", "Superpower", "Crabhammer"],
+          "index": 1800
+        },
+        {
+          "species": "Lanturn",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Volt Absorb",
+          "item": "",
+          "moves": ["Ice Beam", "Heal Bell", "Thunderbolt", "Hydro Pump"],
+          "index": 1801
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:battlegirlreyna": {
+      "name": "Battle Girl Reyna",
+      "row": 706,
+      "party": [
+        {
+          "species": "Medicham",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Pure Power",
+          "item": "",
+          "moves": ["High Jump Kick", "Zen Headbutt", "Recover", "Close Combat"],
+          "index": 1802
+        },
+        {
+          "species": "Sawk",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Mold Breaker",
+          "item": "",
+          "moves": ["Retaliate", "Knock Off", "Coaching", "Close Combat"],
+          "index": 1803
+        },
+        {
+          "species": "Tauros",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Lash Out", "Thrash", "Earthquake", "Head Charge"],
+          "index": 1804
+        },
+        {
+          "species": "Miltank",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Thick Fat",
+          "item": "",
+          "moves": ["Play Rough", "Return", "High Horsepower", "Milk Drink"],
+          "index": 1805
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:blackbelthitoshi": {
+      "name": "Black Belt Hitoshi",
+      "row": 717,
+      "party": [
+        {
+          "species": "Toxicroak",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Poison Touch",
+          "item": "",
+          "moves": ["Venoshock", "Cross Chop", "Gunk Shot", "Belch"],
+          "index": 1806
+        },
+        {
+          "species": "Pangoro",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Iron Fist",
+          "item": "",
+          "moves": ["Beat Up", "Parting Shot", "Sky Uppercut", "Knock Off"],
+          "index": 1807
+        },
+        {
+          "species": "Krookodile",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Foul Play", "Knock Off", "Stone Edge", "Earthquake"],
+          "index": 1808
+        },
+        {
+          "species": "Gliscor",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Hyper Cutter",
+          "item": "",
+          "moves": ["Knock Off", "Earthquake", "Acrobatics", "U-turn"],
+          "index": 1809
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:swimmerjaiden": {
+      "name": "Swimmer♂ Jaiden",
+      "row": 728,
+      "party": [
+        {
+          "species": "Jynx",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Oblivious",
+          "item": "",
+          "moves": ["Ice Beam", "Psychic", "Lovely Kiss", "Blizzard"],
+          "index": 1810
+        },
+        {
+          "species": "Floatzel",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Swift Swim",
+          "item": "",
+          "moves": ["Double-Edge", "Ice Punch", "Hydro Pump", "Flip Turn"],
+          "index": 1811
+        },
+        {
+          "species": "Hatterene",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Synchronize",
+          "item": "",
+          "moves": ["Heal Pulse", "Healing Wish", "Psychic", "Future Sight"],
+          "index": 1812
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:swimmerlaurel": {
+      "name": "Swimmer♀ Laurel",
+      "row": 739,
+      "party": [
+        {
+          "species": "Masquerain",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Bug Buzz", "Scald", "Hurricane", "Hydro Pump"],
+          "index": 1813
+        },
+        {
+          "species": "Gastrodon",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Sticky Hold",
+          "item": "",
+          "moves": ["Scald", "Earthquake", "Toxic", "Recover"],
+          "index": 1814
+        },
+        {
+          "species": "Tentacruel",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Clear Body",
+          "item": "",
+          "moves": ["Rapid Spin", "Sludge Bomb", "Hydro Pump", "Gunk Shot"],
+          "index": 1815
+        },
+        {
+          "species": "Probopass",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Magnet Pull",
+          "item": "",
+          "moves": ["Gravity", "Zap Cannon", "Power Gem", "Flash Cannon"],
+          "index": 1816
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:cooltrainermarley": {
+      "name": "Cool Trainer Marley",
+      "row": 750,
+      "party": [
+        {
+          "species": "Manectric",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Static",
+          "item": "",
+          "moves": ["Roar", "Crunch", "Flamethrower", "Thunderbolt"],
+          "index": 1817
+        },
+        {
+          "species": "Arcanine",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Flare Blitz", "Close Combat", "Outrage", "Overheat"],
+          "index": 1818
+        },
+        {
+          "species": "Granbull",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Scary Face", "Superpower", "Play Rough", "Jaw Lock"],
+          "index": 1819
+        },
+        {
+          "species": "Lucario",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Steadfast",
+          "item": "",
+          "moves": ["Extreme Speed", "Final Gambit", "Meteor Mash", "Close Combat"],
+          "index": 1820
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:dragontameraaron": {
+      "name": "Dragon Tamer Aaron",
+      "row": 761,
+      "party": [
+        {
+          "species": "Salamence",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Intimidate",
+          "item": "",
+          "moves": ["Dragon Pulse", "Fire Blast", "Dual Wingbeat", "Outrage"],
+          "index": 1821
+        },
+        {
+          "species": "Dragonite",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Inner Focus",
+          "item": "",
+          "moves": ["Dragon Claw", "Extreme Speed", "Draco Meteor", "Dual Wingbeat"],
+          "index": 1822
+        },
+        {
+          "species": "Zoroark",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Dark Aura",
+          "item": "",
+          "moves": ["Knock Off", "Memento", "Taunt", "Night Daze"],
+          "index": 1823
+        },
+        {
+          "species": "Aerodactyl",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Rock Head",
+          "item": "",
+          "moves": ["Tailwind", "Double-Edge", "Dual Wingbeat", "Stone Edge"],
+          "index": 1824
+        },
+        {
+          "species": "Dhelmise",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Steelworker",
+          "item": "",
+          "moves": ["Giga Drain", "Heavy Slam", "Phantom Force", "Power Whip"],
+          "index": 1825
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:birdkeeperalex": {
+      "name": "Bird Keeper Alex",
+      "row": 772,
+      "party": [
+        {
+          "species": "Xatu",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Synchronize",
+          "item": "",
+          "moves": ["U-turn", "Defog", "Roost", "Future Sight"],
+          "index": 1826
+        },
+        {
+          "species": "Glalie",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Inner Focus",
+          "item": "",
+          "moves": ["Weather Ball", "Avalanche", "Blizzard", "Double-Edge"],
+          "index": 1827
+        },
+        {
+          "species": "Boltund",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Strong Jaw",
+          "item": "",
+          "moves": ["Wild Charge", "Crunch", "Play Rough", "Thunder Fang"],
+          "index": 1828
+        },
+        {
+          "species": "Jellicent",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Cursed Body",
+          "item": "",
+          "moves": ["Shadow Ball", "Scald", "Water Spout", "Recover"],
+          "index": 1829
+        },
+        {
+          "species": "Greninja",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Torrent",
+          "item": "",
+          "moves": ["Surf", "Night Slash", "Hydro Pump", "Dark Pulse"],
+          "index": 1830
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    },
+    "juan:route134:sailorkelvin": {
+      "name": "Sailor Kelvin",
+      "row": 783,
+      "party": [
+        {
+          "species": "Yanmega",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Tinted Lens",
+          "item": "",
+          "moves": ["Giga Drain", "Air Slash", "Bug Buzz", "Hurricane"],
+          "index": 1831
+        },
+        {
+          "species": "Slowking",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Oblivious",
+          "item": "",
+          "moves": ["Psychic", "Future Sight", "Heal Pulse", "Slack Off"],
+          "index": 1832
+        },
+        {
+          "species": "Weezing-Galar",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Levitate",
+          "item": "",
+          "moves": ["Sludge Bomb", "Pain Split", "Strange Steam", "Explosion"],
+          "index": 1833
+        },
+        {
+          "species": "Muk-Alola",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Poison Touch",
+          "item": "",
+          "moves": ["Earthquake", "Gunk Shot", "Knock Off", "Explosion"],
+          "index": 1834
+        },
+        {
+          "species": "Carracosta",
+          "level": 80,
+          "nature": "Bashful",
+          "ability": "Solid Rock",
+          "item": "",
+          "moves": ["Knock Off", "Hydro Pump", "Liquidation", "Stone Edge"],
+          "index": 1835
+        }
+      ],
+      "movesDocumented": false,
+      "moveSource": "level-up"
+    }
+  }
+}

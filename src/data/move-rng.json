@@ -1,0 +1,2301 @@
+{
+  "absorb": {
+    "accuracy": 100
+  },
+  "accelerock": {
+    "accuracy": 100
+  },
+  "acid": {
+    "accuracy": 100
+  },
+  "acidarmor": {
+    "accuracy": 0
+  },
+  "acidspray": {
+    "accuracy": 100
+  },
+  "acrobatics": {
+    "accuracy": 100
+  },
+  "acupressure": {
+    "accuracy": 0
+  },
+  "aerialace": {
+    "accuracy": 0
+  },
+  "aeroblast": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "afteryou": {
+    "accuracy": 0
+  },
+  "agility": {
+    "accuracy": 0
+  },
+  "aircutter": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "airslash": {
+    "accuracy": 100
+  },
+  "allyswitch": {
+    "accuracy": 0
+  },
+  "amnesia": {
+    "accuracy": 0
+  },
+  "anchorshot": {
+    "accuracy": 100
+  },
+  "ancientpower": {
+    "accuracy": 100
+  },
+  "appleacid": {
+    "accuracy": 100
+  },
+  "aquajet": {
+    "accuracy": 100
+  },
+  "aquaring": {
+    "accuracy": 0
+  },
+  "aquatail": {
+    "accuracy": 95
+  },
+  "armthrust": {
+    "accuracy": 100
+  },
+  "aromatherapy": {
+    "accuracy": 0
+  },
+  "aromaticmist": {
+    "accuracy": 0
+  },
+  "assist": {
+    "accuracy": 100
+  },
+  "assurance": {
+    "accuracy": 100
+  },
+  "astonish": {
+    "accuracy": 100
+  },
+  "astralbarrage": {
+    "accuracy": 100
+  },
+  "attackorder": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "attract": {
+    "accuracy": 100
+  },
+  "aurasphere": {
+    "accuracy": 0
+  },
+  "aurawheel": {
+    "accuracy": 100
+  },
+  "aurorabeam": {
+    "accuracy": 100
+  },
+  "auroraveil": {
+    "accuracy": 0
+  },
+  "autotomize": {
+    "accuracy": 0
+  },
+  "avalanche": {
+    "accuracy": 100
+  },
+  "babydolleyes": {
+    "accuracy": 100
+  },
+  "baddybad": {
+    "accuracy": 95
+  },
+  "banefulbunker": {
+    "accuracy": 0
+  },
+  "barrage": {
+    "accuracy": 100
+  },
+  "barrier": {
+    "accuracy": 0
+  },
+  "batonpass": {
+    "accuracy": 0
+  },
+  "beakblast": {
+    "accuracy": 100
+  },
+  "beatup": {
+    "accuracy": 100
+  },
+  "behemothbash": {
+    "accuracy": 100
+  },
+  "behemothblade": {
+    "accuracy": 100
+  },
+  "belch": {
+    "accuracy": 100
+  },
+  "bellydrum": {
+    "accuracy": 0
+  },
+  "bestow": {
+    "accuracy": 0
+  },
+  "bide": {
+    "accuracy": 0
+  },
+  "bind": {
+    "accuracy": 100
+  },
+  "bite": {
+    "accuracy": 100
+  },
+  "blastburn": {
+    "accuracy": 100
+  },
+  "blazekick": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "blizzard": {
+    "accuracy": 80
+  },
+  "block": {
+    "accuracy": 0
+  },
+  "blueflare": {
+    "accuracy": 90
+  },
+  "bodypress": {
+    "accuracy": 100
+  },
+  "bodyslam": {
+    "accuracy": 100
+  },
+  "boltbeak": {
+    "accuracy": 100
+  },
+  "boltstrike": {
+    "accuracy": 90
+  },
+  "boneclub": {
+    "accuracy": 100
+  },
+  "bonemerang": {
+    "accuracy": 100
+  },
+  "bonerush": {
+    "accuracy": 90
+  },
+  "boomburst": {
+    "accuracy": 100
+  },
+  "bounce": {
+    "accuracy": 95
+  },
+  "bouncybubble": {
+    "accuracy": 100
+  },
+  "branchpoke": {
+    "accuracy": 100
+  },
+  "bravebird": {
+    "accuracy": 100
+  },
+  "breakingswipe": {
+    "accuracy": 100
+  },
+  "brickbreak": {
+    "accuracy": 100
+  },
+  "brine": {
+    "accuracy": 100
+  },
+  "brutalswing": {
+    "accuracy": 100
+  },
+  "bubble": {
+    "accuracy": 100
+  },
+  "bubblebeam": {
+    "accuracy": 100
+  },
+  "bugbite": {
+    "accuracy": 100
+  },
+  "bugbuzz": {
+    "accuracy": 100
+  },
+  "bulkup": {
+    "accuracy": 0
+  },
+  "bulldoze": {
+    "accuracy": 100
+  },
+  "bulletpunch": {
+    "accuracy": 100
+  },
+  "bulletseed": {
+    "accuracy": 100
+  },
+  "burningjealousy": {
+    "accuracy": 100
+  },
+  "burnup": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "buzzybuzz": {
+    "accuracy": 100
+  },
+  "calmmind": {
+    "accuracy": 0
+  },
+  "camouflage": {
+    "accuracy": 100
+  },
+  "captivate": {
+    "accuracy": 100
+  },
+  "celebrate": {
+    "accuracy": 0
+  },
+  "charge": {
+    "accuracy": 100
+  },
+  "chargebeam": {
+    "accuracy": 100
+  },
+  "charm": {
+    "accuracy": 100
+  },
+  "chatter": {
+    "accuracy": 100
+  },
+  "chipaway": {
+    "accuracy": 100,
+    "ignoreEvasion": true
+  },
+  "circlethrow": {
+    "accuracy": 95
+  },
+  "clamp": {
+    "accuracy": 100
+  },
+  "clangingscales": {
+    "accuracy": 100
+  },
+  "clangoroussoul": {
+    "accuracy": 100
+  },
+  "clearsmog": {
+    "accuracy": 0
+  },
+  "closecombat": {
+    "accuracy": 100
+  },
+  "coaching": {
+    "accuracy": 0
+  },
+  "coil": {
+    "accuracy": 0
+  },
+  "cometpunch": {
+    "accuracy": 90
+  },
+  "confide": {
+    "accuracy": 0
+  },
+  "confuseray": {
+    "accuracy": 100
+  },
+  "confusion": {
+    "accuracy": 100
+  },
+  "constrict": {
+    "accuracy": 100
+  },
+  "conversion": {
+    "accuracy": 0
+  },
+  "conversion2": {
+    "accuracy": 0
+  },
+  "copycat": {
+    "accuracy": 0
+  },
+  "coreenforcer": {
+    "accuracy": 100
+  },
+  "corrosivegas": {
+    "accuracy": 100
+  },
+  "cosmicpower": {
+    "accuracy": 0
+  },
+  "cottonguard": {
+    "accuracy": 0
+  },
+  "cottonspore": {
+    "accuracy": 100
+  },
+  "counter": {
+    "accuracy": 100
+  },
+  "courtchange": {
+    "accuracy": 100
+  },
+  "covet": {
+    "accuracy": 100
+  },
+  "crabhammer": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "craftyshield": {
+    "accuracy": 0
+  },
+  "crosschop": {
+    "accuracy": 90,
+    "highCrit": true
+  },
+  "crosspoison": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "crunch": {
+    "accuracy": 100
+  },
+  "crushclaw": {
+    "accuracy": 95
+  },
+  "crushgrip": {
+    "accuracy": 100
+  },
+  "curse": {
+    "accuracy": 0
+  },
+  "cut": {
+    "accuracy": 100
+  },
+  "darkestlariat": {
+    "accuracy": 100,
+    "ignoreEvasion": true
+  },
+  "darkpulse": {
+    "accuracy": 100
+  },
+  "darkvoid": {
+    "accuracy": 80
+  },
+  "dazzlinggleam": {
+    "accuracy": 100
+  },
+  "decorate": {
+    "accuracy": 0
+  },
+  "defendorder": {
+    "accuracy": 0
+  },
+  "defensecurl": {
+    "accuracy": 0
+  },
+  "defog": {
+    "accuracy": 0
+  },
+  "destinybond": {
+    "accuracy": 0
+  },
+  "detect": {
+    "accuracy": 0
+  },
+  "diamondstorm": {
+    "accuracy": 100
+  },
+  "dig": {
+    "accuracy": 100
+  },
+  "disable": {
+    "accuracy": 100
+  },
+  "disarmingvoice": {
+    "accuracy": 0
+  },
+  "discharge": {
+    "accuracy": 100
+  },
+  "dive": {
+    "accuracy": 100
+  },
+  "dizzypunch": {
+    "accuracy": 100
+  },
+  "doomdesire": {
+    "accuracy": 100
+  },
+  "doubleedge": {
+    "accuracy": 100
+  },
+  "doublehit": {
+    "accuracy": 100
+  },
+  "doubleironbash": {
+    "accuracy": 100
+  },
+  "doublekick": {
+    "accuracy": 100
+  },
+  "doubleslap": {
+    "accuracy": 100
+  },
+  "doubleteam": {
+    "accuracy": 0
+  },
+  "dracometeor": {
+    "accuracy": 100
+  },
+  "dragonascent": {
+    "accuracy": 100
+  },
+  "dragonbreath": {
+    "accuracy": 100
+  },
+  "dragonclaw": {
+    "accuracy": 100
+  },
+  "dragondance": {
+    "accuracy": 0
+  },
+  "dragondarts": {
+    "accuracy": 100
+  },
+  "dragonenergy": {
+    "accuracy": 100
+  },
+  "dragonhammer": {
+    "accuracy": 100
+  },
+  "dragonpulse": {
+    "accuracy": 100
+  },
+  "dragonrage": {
+    "accuracy": 100
+  },
+  "dragonrush": {
+    "accuracy": 85
+  },
+  "dragontail": {
+    "accuracy": 95
+  },
+  "drainingkiss": {
+    "accuracy": 100
+  },
+  "drainpunch": {
+    "accuracy": 100
+  },
+  "dreameater": {
+    "accuracy": 100
+  },
+  "drillpeck": {
+    "accuracy": 100
+  },
+  "drillrun": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "drumbeating": {
+    "accuracy": 100
+  },
+  "dualchop": {
+    "accuracy": 100
+  },
+  "dualwingbeat": {
+    "accuracy": 100
+  },
+  "dynamaxcannon": {
+    "accuracy": 100
+  },
+  "dynamicpunch": {
+    "accuracy": 50
+  },
+  "earthpower": {
+    "accuracy": 100
+  },
+  "earthquake": {
+    "accuracy": 100
+  },
+  "echoedvoice": {
+    "accuracy": 100
+  },
+  "eerieimpulse": {
+    "accuracy": 100
+  },
+  "eeriespell": {
+    "accuracy": 100
+  },
+  "eggbomb": {
+    "accuracy": 75
+  },
+  "electricterrain": {
+    "accuracy": 0
+  },
+  "electrify": {
+    "accuracy": 0
+  },
+  "electroball": {
+    "accuracy": 100
+  },
+  "electroweb": {
+    "accuracy": 100
+  },
+  "embargo": {
+    "accuracy": 100
+  },
+  "ember": {
+    "accuracy": 100
+  },
+  "encore": {
+    "accuracy": 100
+  },
+  "endeavor": {
+    "accuracy": 100
+  },
+  "endure": {
+    "accuracy": 0
+  },
+  "energyball": {
+    "accuracy": 100
+  },
+  "entrainment": {
+    "accuracy": 100
+  },
+  "eruption": {
+    "accuracy": 100
+  },
+  "eternabeam": {
+    "accuracy": 90
+  },
+  "expandingforce": {
+    "accuracy": 100
+  },
+  "explosion": {
+    "accuracy": 100
+  },
+  "extrasensory": {
+    "accuracy": 100
+  },
+  "extremespeed": {
+    "accuracy": 100
+  },
+  "facade": {
+    "accuracy": 100
+  },
+  "fairylock": {
+    "accuracy": 0
+  },
+  "fairywind": {
+    "accuracy": 100
+  },
+  "fakeout": {
+    "accuracy": 100
+  },
+  "faketears": {
+    "accuracy": 100
+  },
+  "falsesurrender": {
+    "accuracy": 0
+  },
+  "falseswipe": {
+    "accuracy": 100
+  },
+  "featherdance": {
+    "accuracy": 100
+  },
+  "feint": {
+    "accuracy": 100
+  },
+  "feintattack": {
+    "accuracy": 0
+  },
+  "fellstinger": {
+    "accuracy": 100
+  },
+  "fierydance": {
+    "accuracy": 100
+  },
+  "fierywrath": {
+    "accuracy": 100
+  },
+  "finalgambit": {
+    "accuracy": 100
+  },
+  "fireblast": {
+    "accuracy": 85
+  },
+  "firefang": {
+    "accuracy": 100
+  },
+  "firelash": {
+    "accuracy": 100
+  },
+  "firepledge": {
+    "accuracy": 100
+  },
+  "firepunch": {
+    "accuracy": 100
+  },
+  "firespin": {
+    "accuracy": 100
+  },
+  "firstimpression": {
+    "accuracy": 100
+  },
+  "fishiousrend": {
+    "accuracy": 100
+  },
+  "fissure": {
+    "accuracy": 30
+  },
+  "flail": {
+    "accuracy": 100
+  },
+  "flameburst": {
+    "accuracy": 100
+  },
+  "flamecharge": {
+    "accuracy": 100
+  },
+  "flamethrower": {
+    "accuracy": 100
+  },
+  "flamewheel": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "flareblitz": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "flash": {
+    "accuracy": 70
+  },
+  "flashcannon": {
+    "accuracy": 100
+  },
+  "flatter": {
+    "accuracy": 100
+  },
+  "fleurcannon": {
+    "accuracy": 100
+  },
+  "fling": {
+    "accuracy": 100
+  },
+  "flipturn": {
+    "accuracy": 100
+  },
+  "floatyfall": {
+    "accuracy": 95
+  },
+  "floralhealing": {
+    "accuracy": 0
+  },
+  "flowershield": {
+    "accuracy": 0
+  },
+  "fly": {
+    "accuracy": 100
+  },
+  "flyingpress": {
+    "accuracy": 100
+  },
+  "focusblast": {
+    "accuracy": 80
+  },
+  "focusenergy": {
+    "accuracy": 0
+  },
+  "focuspunch": {
+    "accuracy": 100
+  },
+  "followme": {
+    "accuracy": 100
+  },
+  "forcepalm": {
+    "accuracy": 100
+  },
+  "foresight": {
+    "accuracy": 0
+  },
+  "forestscurse": {
+    "accuracy": 100
+  },
+  "foulplay": {
+    "accuracy": 100
+  },
+  "freezedry": {
+    "accuracy": 100
+  },
+  "freezeshock": {
+    "accuracy": 100
+  },
+  "freezingglare": {
+    "accuracy": 100
+  },
+  "freezyfrost": {
+    "accuracy": 90
+  },
+  "frenzyplant": {
+    "accuracy": 100
+  },
+  "frostbreath": {
+    "accuracy": 100,
+    "alwaysCrit": true
+  },
+  "frustration": {
+    "accuracy": 100
+  },
+  "furyattack": {
+    "accuracy": 100
+  },
+  "furycutter": {
+    "accuracy": 95
+  },
+  "furyswipes": {
+    "accuracy": 90
+  },
+  "fusionbolt": {
+    "accuracy": 100
+  },
+  "fusionflare": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "futuresight": {
+    "accuracy": 100
+  },
+  "gastroacid": {
+    "accuracy": 100
+  },
+  "geargrind": {
+    "accuracy": 100
+  },
+  "gearup": {
+    "accuracy": 0
+  },
+  "geomancy": {
+    "accuracy": 0
+  },
+  "gigadrain": {
+    "accuracy": 100
+  },
+  "gigaimpact": {
+    "accuracy": 100
+  },
+  "glaciallance": {
+    "accuracy": 100
+  },
+  "glaciate": {
+    "accuracy": 100
+  },
+  "glare": {
+    "accuracy": 100
+  },
+  "glitzyglow": {
+    "accuracy": 95
+  },
+  "grassknot": {
+    "accuracy": 100
+  },
+  "grasspledge": {
+    "accuracy": 100
+  },
+  "grasswhistle": {
+    "accuracy": 70
+  },
+  "grassyglide": {
+    "accuracy": 100
+  },
+  "grassyterrain": {
+    "accuracy": 0
+  },
+  "gravapple": {
+    "accuracy": 100
+  },
+  "gravity": {
+    "accuracy": 0
+  },
+  "growl": {
+    "accuracy": 100
+  },
+  "growth": {
+    "accuracy": 0
+  },
+  "grudge": {
+    "accuracy": 100
+  },
+  "guardsplit": {
+    "accuracy": 0
+  },
+  "guardswap": {
+    "accuracy": 0
+  },
+  "guillotine": {
+    "accuracy": 30
+  },
+  "gunkshot": {
+    "accuracy": 85
+  },
+  "gust": {
+    "accuracy": 100
+  },
+  "gyroball": {
+    "accuracy": 100
+  },
+  "hail": {
+    "accuracy": 0
+  },
+  "hammerarm": {
+    "accuracy": 100
+  },
+  "happyhour": {
+    "accuracy": 0
+  },
+  "harden": {
+    "accuracy": 0
+  },
+  "haze": {
+    "accuracy": 0
+  },
+  "headbutt": {
+    "accuracy": 100
+  },
+  "headcharge": {
+    "accuracy": 100
+  },
+  "headsmash": {
+    "accuracy": 85
+  },
+  "healbell": {
+    "accuracy": 0
+  },
+  "healblock": {
+    "accuracy": 100
+  },
+  "healingwish": {
+    "accuracy": 0
+  },
+  "healorder": {
+    "accuracy": 0
+  },
+  "healpulse": {
+    "accuracy": 0
+  },
+  "heartstamp": {
+    "accuracy": 100
+  },
+  "heartswap": {
+    "accuracy": 0
+  },
+  "heatcrash": {
+    "accuracy": 100
+  },
+  "heatwave": {
+    "accuracy": 100
+  },
+  "heavyslam": {
+    "accuracy": 100
+  },
+  "helpinghand": {
+    "accuracy": 100
+  },
+  "hex": {
+    "accuracy": 100
+  },
+  "hiddenpower": {
+    "accuracy": 100
+  },
+  "highhorsepower": {
+    "accuracy": 100
+  },
+  "highjumpkick": {
+    "accuracy": 90
+  },
+  "holdback": {
+    "accuracy": 100
+  },
+  "holdhands": {
+    "accuracy": 0
+  },
+  "honeclaws": {
+    "accuracy": 0
+  },
+  "hornattack": {
+    "accuracy": 100
+  },
+  "horndrill": {
+    "accuracy": 30
+  },
+  "hornleech": {
+    "accuracy": 100
+  },
+  "howl": {
+    "accuracy": 0
+  },
+  "hurricane": {
+    "accuracy": 80
+  },
+  "hydrocannon": {
+    "accuracy": 100
+  },
+  "hydropump": {
+    "accuracy": 85
+  },
+  "hyperbeam": {
+    "accuracy": 100
+  },
+  "hyperfang": {
+    "accuracy": 100
+  },
+  "hyperspacefury": {
+    "accuracy": 0
+  },
+  "hyperspacehole": {
+    "accuracy": 0
+  },
+  "hypervoice": {
+    "accuracy": 100
+  },
+  "hypnosis": {
+    "accuracy": 70
+  },
+  "iceball": {
+    "accuracy": 90
+  },
+  "icebeam": {
+    "accuracy": 100
+  },
+  "iceburn": {
+    "accuracy": 100
+  },
+  "icefang": {
+    "accuracy": 100
+  },
+  "icehammer": {
+    "accuracy": 100
+  },
+  "icepunch": {
+    "accuracy": 100
+  },
+  "iceshard": {
+    "accuracy": 100
+  },
+  "iciclecrash": {
+    "accuracy": 100
+  },
+  "iciclespear": {
+    "accuracy": 100
+  },
+  "icywind": {
+    "accuracy": 100
+  },
+  "imprison": {
+    "accuracy": 100
+  },
+  "incinerate": {
+    "accuracy": 100
+  },
+  "inferno": {
+    "accuracy": 50
+  },
+  "infestation": {
+    "accuracy": 100
+  },
+  "ingrain": {
+    "accuracy": 100
+  },
+  "instruct": {
+    "accuracy": 0
+  },
+  "iondeluge": {
+    "accuracy": 0
+  },
+  "irondefense": {
+    "accuracy": 0
+  },
+  "ironhead": {
+    "accuracy": 100
+  },
+  "irontail": {
+    "accuracy": 85
+  },
+  "jawlock": {
+    "accuracy": 100
+  },
+  "judgment": {
+    "accuracy": 100
+  },
+  "jumpkick": {
+    "accuracy": 95
+  },
+  "junglehealing": {
+    "accuracy": 0
+  },
+  "karatechop": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "kinesis": {
+    "accuracy": 100
+  },
+  "kingsshield": {
+    "accuracy": 0
+  },
+  "knockoff": {
+    "accuracy": 100
+  },
+  "landswrath": {
+    "accuracy": 100
+  },
+  "laserfocus": {
+    "accuracy": 0
+  },
+  "lashout": {
+    "accuracy": 100
+  },
+  "lastresort": {
+    "accuracy": 100
+  },
+  "lavaplume": {
+    "accuracy": 100
+  },
+  "leafage": {
+    "accuracy": 100
+  },
+  "leafblade": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "leafstorm": {
+    "accuracy": 100
+  },
+  "leaftornado": {
+    "accuracy": 100
+  },
+  "leechlife": {
+    "accuracy": 100
+  },
+  "leechseed": {
+    "accuracy": 100
+  },
+  "leer": {
+    "accuracy": 100
+  },
+  "lick": {
+    "accuracy": 100
+  },
+  "lifedew": {
+    "accuracy": 0
+  },
+  "lightofruin": {
+    "accuracy": 100
+  },
+  "lightscreen": {
+    "accuracy": 0
+  },
+  "liquidation": {
+    "accuracy": 100
+  },
+  "lockon": {
+    "accuracy": 0
+  },
+  "lovelykiss": {
+    "accuracy": 80
+  },
+  "lowkick": {
+    "accuracy": 100
+  },
+  "lowsweep": {
+    "accuracy": 100
+  },
+  "luckychant": {
+    "accuracy": 0
+  },
+  "lunardance": {
+    "accuracy": 0
+  },
+  "lunge": {
+    "accuracy": 100
+  },
+  "lusterpurge": {
+    "accuracy": 100
+  },
+  "machpunch": {
+    "accuracy": 100
+  },
+  "magicalleaf": {
+    "accuracy": 0
+  },
+  "magiccoat": {
+    "accuracy": 100
+  },
+  "magicpowder": {
+    "accuracy": 100
+  },
+  "magicroom": {
+    "accuracy": 0
+  },
+  "magmastorm": {
+    "accuracy": 90
+  },
+  "magnetbomb": {
+    "accuracy": 0
+  },
+  "magneticflux": {
+    "accuracy": 0
+  },
+  "magnetrise": {
+    "accuracy": 0
+  },
+  "magnitude": {
+    "accuracy": 100
+  },
+  "matblock": {
+    "accuracy": 0
+  },
+  "meanlook": {
+    "accuracy": 0
+  },
+  "meditate": {
+    "accuracy": 0
+  },
+  "mefirst": {
+    "accuracy": 0
+  },
+  "megadrain": {
+    "accuracy": 100
+  },
+  "megahorn": {
+    "accuracy": 90
+  },
+  "megakick": {
+    "accuracy": 85
+  },
+  "megapunch": {
+    "accuracy": 100
+  },
+  "memento": {
+    "accuracy": 100
+  },
+  "metalburst": {
+    "accuracy": 100
+  },
+  "metalclaw": {
+    "accuracy": 100
+  },
+  "metalsound": {
+    "accuracy": 100
+  },
+  "meteorassault": {
+    "accuracy": 100
+  },
+  "meteorbeam": {
+    "accuracy": 100
+  },
+  "meteormash": {
+    "accuracy": 100
+  },
+  "metronome": {
+    "accuracy": 0
+  },
+  "milkdrink": {
+    "accuracy": 0
+  },
+  "mimic": {
+    "accuracy": 0
+  },
+  "mindblown": {
+    "accuracy": 100
+  },
+  "mindreader": {
+    "accuracy": 0
+  },
+  "minimize": {
+    "accuracy": 0
+  },
+  "miracleeye": {
+    "accuracy": 0
+  },
+  "mirrorcoat": {
+    "accuracy": 100
+  },
+  "mirrormove": {
+    "accuracy": 0
+  },
+  "mirrorshot": {
+    "accuracy": 100
+  },
+  "mist": {
+    "accuracy": 0
+  },
+  "mistball": {
+    "accuracy": 100
+  },
+  "mistyexplosion": {
+    "accuracy": 100
+  },
+  "mistyterrain": {
+    "accuracy": 0
+  },
+  "moonblast": {
+    "accuracy": 100
+  },
+  "moongeistbeam": {
+    "accuracy": 100
+  },
+  "moonlight": {
+    "accuracy": 0
+  },
+  "morningsun": {
+    "accuracy": 0
+  },
+  "mudbomb": {
+    "accuracy": 100
+  },
+  "muddywater": {
+    "accuracy": 95
+  },
+  "mudshot": {
+    "accuracy": 100
+  },
+  "mudslap": {
+    "accuracy": 100
+  },
+  "mudsport": {
+    "accuracy": 100
+  },
+  "multiattack": {
+    "accuracy": 100
+  },
+  "mysticalfire": {
+    "accuracy": 100
+  },
+  "nastyplot": {
+    "accuracy": 0
+  },
+  "naturalgift": {
+    "accuracy": 100
+  },
+  "naturepower": {
+    "accuracy": 0
+  },
+  "naturesmadness": {
+    "accuracy": 100
+  },
+  "needlearm": {
+    "accuracy": 100
+  },
+  "nightdaze": {
+    "accuracy": 100
+  },
+  "nightmare": {
+    "accuracy": 100
+  },
+  "nightshade": {
+    "accuracy": 100
+  },
+  "nightslash": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "nobleroar": {
+    "accuracy": 100
+  },
+  "noretreat": {
+    "accuracy": 0
+  },
+  "nuzzle": {
+    "accuracy": 100
+  },
+  "oblivionwing": {
+    "accuracy": 100
+  },
+  "obstruct": {
+    "accuracy": 100
+  },
+  "octazooka": {
+    "accuracy": 100
+  },
+  "octolock": {
+    "accuracy": 100
+  },
+  "odorsleuth": {
+    "accuracy": 0
+  },
+  "ominouswind": {
+    "accuracy": 100
+  },
+  "originpulse": {
+    "accuracy": 100
+  },
+  "outrage": {
+    "accuracy": 100
+  },
+  "overdrive": {
+    "accuracy": 100
+  },
+  "overheat": {
+    "accuracy": 100
+  },
+  "painsplit": {
+    "accuracy": 0
+  },
+  "paraboliccharge": {
+    "accuracy": 100
+  },
+  "partingshot": {
+    "accuracy": 100
+  },
+  "payback": {
+    "accuracy": 100
+  },
+  "payday": {
+    "accuracy": 100
+  },
+  "peck": {
+    "accuracy": 100
+  },
+  "perishsong": {
+    "accuracy": 0
+  },
+  "petalblizzard": {
+    "accuracy": 100
+  },
+  "petaldance": {
+    "accuracy": 100
+  },
+  "phantomforce": {
+    "accuracy": 100
+  },
+  "photongeyser": {
+    "accuracy": 100
+  },
+  "pikapapow": {
+    "accuracy": 0
+  },
+  "pinmissile": {
+    "accuracy": 100
+  },
+  "plasmafists": {
+    "accuracy": 100
+  },
+  "playnice": {
+    "accuracy": 0
+  },
+  "playrough": {
+    "accuracy": 100
+  },
+  "pluck": {
+    "accuracy": 100
+  },
+  "poisonfang": {
+    "accuracy": 100
+  },
+  "poisongas": {
+    "accuracy": 90
+  },
+  "poisonjab": {
+    "accuracy": 100
+  },
+  "poisonpowder": {
+    "accuracy": 90
+  },
+  "poisonsting": {
+    "accuracy": 100
+  },
+  "poisontail": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "pollenpuff": {
+    "accuracy": 100
+  },
+  "poltergeist": {
+    "accuracy": 90
+  },
+  "pound": {
+    "accuracy": 100
+  },
+  "powder": {
+    "accuracy": 100
+  },
+  "powdersnow": {
+    "accuracy": 100
+  },
+  "powergem": {
+    "accuracy": 100
+  },
+  "powersplit": {
+    "accuracy": 0
+  },
+  "powerswap": {
+    "accuracy": 0
+  },
+  "powertrick": {
+    "accuracy": 0
+  },
+  "powertrip": {
+    "accuracy": 100
+  },
+  "poweruppunch": {
+    "accuracy": 100
+  },
+  "powerwhip": {
+    "accuracy": 90
+  },
+  "precipiceblades": {
+    "accuracy": 100
+  },
+  "present": {
+    "accuracy": 90
+  },
+  "prismaticlaser": {
+    "accuracy": 100
+  },
+  "protect": {
+    "accuracy": 0
+  },
+  "psybeam": {
+    "accuracy": 100
+  },
+  "psychic": {
+    "accuracy": 100
+  },
+  "psychicfangs": {
+    "accuracy": 100
+  },
+  "psychicterrain": {
+    "accuracy": 0
+  },
+  "psychoboost": {
+    "accuracy": 100
+  },
+  "psychocut": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "psychoshift": {
+    "accuracy": 100
+  },
+  "psychup": {
+    "accuracy": 0
+  },
+  "psyshock": {
+    "accuracy": 100
+  },
+  "psystrike": {
+    "accuracy": 100
+  },
+  "psywave": {
+    "accuracy": 100
+  },
+  "punishment": {
+    "accuracy": 100
+  },
+  "purify": {
+    "accuracy": 0
+  },
+  "pursuit": {
+    "accuracy": 100
+  },
+  "pyroball": {
+    "accuracy": 90,
+    "thawsUser": true
+  },
+  "quash": {
+    "accuracy": 100
+  },
+  "quickattack": {
+    "accuracy": 100
+  },
+  "quickguard": {
+    "accuracy": 0
+  },
+  "quiverdance": {
+    "accuracy": 0
+  },
+  "rage": {
+    "accuracy": 100
+  },
+  "ragepowder": {
+    "accuracy": 0
+  },
+  "raindance": {
+    "accuracy": 0
+  },
+  "rapidspin": {
+    "accuracy": 100
+  },
+  "razorleaf": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "razorshell": {
+    "accuracy": 100
+  },
+  "razorwind": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "recover": {
+    "accuracy": 0
+  },
+  "recycle": {
+    "accuracy": 100
+  },
+  "reflect": {
+    "accuracy": 0
+  },
+  "reflecttype": {
+    "accuracy": 0
+  },
+  "refresh": {
+    "accuracy": 100
+  },
+  "relicsong": {
+    "accuracy": 100
+  },
+  "rest": {
+    "accuracy": 0
+  },
+  "retaliate": {
+    "accuracy": 100
+  },
+  "return": {
+    "accuracy": 100
+  },
+  "revelationdance": {
+    "accuracy": 100
+  },
+  "revenge": {
+    "accuracy": 100
+  },
+  "reversal": {
+    "accuracy": 100
+  },
+  "risingvoltage": {
+    "accuracy": 100
+  },
+  "roar": {
+    "accuracy": 0
+  },
+  "roaroftime": {
+    "accuracy": 100
+  },
+  "rockblast": {
+    "accuracy": 100
+  },
+  "rockclimb": {
+    "accuracy": 95
+  },
+  "rockpolish": {
+    "accuracy": 0
+  },
+  "rockslide": {
+    "accuracy": 100
+  },
+  "rocksmash": {
+    "accuracy": 100
+  },
+  "rockthrow": {
+    "accuracy": 100
+  },
+  "rocktomb": {
+    "accuracy": 100
+  },
+  "rockwrecker": {
+    "accuracy": 100
+  },
+  "roleplay": {
+    "accuracy": 0
+  },
+  "rollingkick": {
+    "accuracy": 100
+  },
+  "rollout": {
+    "accuracy": 90
+  },
+  "roost": {
+    "accuracy": 0
+  },
+  "rototiller": {
+    "accuracy": 0
+  },
+  "round": {
+    "accuracy": 100
+  },
+  "sacredfire": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "sacredsword": {
+    "accuracy": 100,
+    "ignoreEvasion": true
+  },
+  "safeguard": {
+    "accuracy": 0
+  },
+  "sandattack": {
+    "accuracy": 100
+  },
+  "sandstorm": {
+    "accuracy": 0
+  },
+  "sandtomb": {
+    "accuracy": 100
+  },
+  "sappyseed": {
+    "accuracy": 90
+  },
+  "scald": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "scaleshot": {
+    "accuracy": 100
+  },
+  "scaryface": {
+    "accuracy": 100
+  },
+  "scorchingsands": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "scratch": {
+    "accuracy": 100
+  },
+  "screech": {
+    "accuracy": 100
+  },
+  "searingshot": {
+    "accuracy": 100
+  },
+  "secretpower": {
+    "accuracy": 100
+  },
+  "secretsword": {
+    "accuracy": 100
+  },
+  "seedbomb": {
+    "accuracy": 100
+  },
+  "seedflare": {
+    "accuracy": 90
+  },
+  "seismictoss": {
+    "accuracy": 100
+  },
+  "selfdestruct": {
+    "accuracy": 100
+  },
+  "shadowball": {
+    "accuracy": 100
+  },
+  "shadowbone": {
+    "accuracy": 100
+  },
+  "shadowclaw": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "shadowforce": {
+    "accuracy": 100
+  },
+  "shadowpunch": {
+    "accuracy": 0
+  },
+  "shadowsneak": {
+    "accuracy": 100
+  },
+  "sharpen": {
+    "accuracy": 0
+  },
+  "sheercold": {
+    "accuracy": 30
+  },
+  "shellsidearm": {
+    "accuracy": 100
+  },
+  "shellsmash": {
+    "accuracy": 0
+  },
+  "shelltrap": {
+    "accuracy": 100
+  },
+  "shiftgear": {
+    "accuracy": 0
+  },
+  "shockwave": {
+    "accuracy": 0
+  },
+  "shoreup": {
+    "accuracy": 0
+  },
+  "signalbeam": {
+    "accuracy": 100
+  },
+  "silverwind": {
+    "accuracy": 100
+  },
+  "simplebeam": {
+    "accuracy": 100
+  },
+  "sing": {
+    "accuracy": 70
+  },
+  "sizzlyslide": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "sketch": {
+    "accuracy": 0
+  },
+  "skillswap": {
+    "accuracy": 0
+  },
+  "skittersmack": {
+    "accuracy": 100
+  },
+  "skullbash": {
+    "accuracy": 100
+  },
+  "skyattack": {
+    "accuracy": 100
+  },
+  "skydrop": {
+    "accuracy": 100
+  },
+  "skyuppercut": {
+    "accuracy": 100
+  },
+  "slackoff": {
+    "accuracy": 100
+  },
+  "slam": {
+    "accuracy": 90
+  },
+  "slash": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "sleeppowder": {
+    "accuracy": 80
+  },
+  "sleeptalk": {
+    "accuracy": 0
+  },
+  "sludge": {
+    "accuracy": 100
+  },
+  "sludgebomb": {
+    "accuracy": 100
+  },
+  "sludgewave": {
+    "accuracy": 100
+  },
+  "smackdown": {
+    "accuracy": 100
+  },
+  "smartstrike": {
+    "accuracy": 0
+  },
+  "smellingsalts": {
+    "accuracy": 100
+  },
+  "smog": {
+    "accuracy": 90
+  },
+  "smokescreen": {
+    "accuracy": 100
+  },
+  "snaptrap": {
+    "accuracy": 100
+  },
+  "snarl": {
+    "accuracy": 100
+  },
+  "snatch": {
+    "accuracy": 100
+  },
+  "snipeshot": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "snore": {
+    "accuracy": 100
+  },
+  "soak": {
+    "accuracy": 100
+  },
+  "softboiled": {
+    "accuracy": 100
+  },
+  "solarbeam": {
+    "accuracy": 100
+  },
+  "solarblade": {
+    "accuracy": 100
+  },
+  "sonicboom": {
+    "accuracy": 100
+  },
+  "spacialrend": {
+    "accuracy": 100,
+    "highCrit": true
+  },
+  "spark": {
+    "accuracy": 100
+  },
+  "sparklingaria": {
+    "accuracy": 100
+  },
+  "sparklyswirl": {
+    "accuracy": 85
+  },
+  "spectralthief": {
+    "accuracy": 100
+  },
+  "speedswap": {
+    "accuracy": 0
+  },
+  "spiderweb": {
+    "accuracy": 0
+  },
+  "spikecannon": {
+    "accuracy": 100
+  },
+  "spikes": {
+    "accuracy": 0
+  },
+  "spikyshield": {
+    "accuracy": 0
+  },
+  "spiritbreak": {
+    "accuracy": 100
+  },
+  "spiritshackle": {
+    "accuracy": 100
+  },
+  "spite": {
+    "accuracy": 100
+  },
+  "spitup": {
+    "accuracy": 100
+  },
+  "splash": {
+    "accuracy": 0
+  },
+  "splishysplash": {
+    "accuracy": 100
+  },
+  "spore": {
+    "accuracy": 100
+  },
+  "spotlight": {
+    "accuracy": 0
+  },
+  "stealthrock": {
+    "accuracy": 0
+  },
+  "steameruption": {
+    "accuracy": 100,
+    "thawsUser": true
+  },
+  "steamroller": {
+    "accuracy": 100
+  },
+  "steelbeam": {
+    "accuracy": 100
+  },
+  "steelroller": {
+    "accuracy": 100
+  },
+  "steelwing": {
+    "accuracy": 100
+  },
+  "stickyweb": {
+    "accuracy": 0
+  },
+  "stockpile": {
+    "accuracy": 0
+  },
+  "stomp": {
+    "accuracy": 100
+  },
+  "stompingtantrum": {
+    "accuracy": 100
+  },
+  "stoneedge": {
+    "accuracy": 85,
+    "highCrit": true
+  },
+  "storedpower": {
+    "accuracy": 100
+  },
+  "stormthrow": {
+    "accuracy": 100,
+    "alwaysCrit": true
+  },
+  "strangesteam": {
+    "accuracy": 100
+  },
+  "strength": {
+    "accuracy": 100
+  },
+  "strengthsap": {
+    "accuracy": 100
+  },
+  "stringshot": {
+    "accuracy": 95
+  },
+  "struggle": {
+    "accuracy": 0
+  },
+  "strugglebug": {
+    "accuracy": 100
+  },
+  "stuffcheeks": {
+    "accuracy": 0
+  },
+  "stunspore": {
+    "accuracy": 90
+  },
+  "submission": {
+    "accuracy": 100
+  },
+  "substitute": {
+    "accuracy": 0
+  },
+  "suckerpunch": {
+    "accuracy": 100
+  },
+  "sunnyday": {
+    "accuracy": 0
+  },
+  "sunsteelstrike": {
+    "accuracy": 100
+  },
+  "superfang": {
+    "accuracy": 100
+  },
+  "superpower": {
+    "accuracy": 100
+  },
+  "supersonic": {
+    "accuracy": 70
+  },
+  "surf": {
+    "accuracy": 100
+  },
+  "surgingstrikes": {
+    "accuracy": 100,
+    "alwaysCrit": true
+  },
+  "swagger": {
+    "accuracy": 90
+  },
+  "swallow": {
+    "accuracy": 0
+  },
+  "sweetkiss": {
+    "accuracy": 80
+  },
+  "sweetscent": {
+    "accuracy": 100
+  },
+  "swift": {
+    "accuracy": 0
+  },
+  "switcheroo": {
+    "accuracy": 100
+  },
+  "swordsdance": {
+    "accuracy": 0
+  },
+  "synchronoise": {
+    "accuracy": 100
+  },
+  "synthesis": {
+    "accuracy": 0
+  },
+  "tackle": {
+    "accuracy": 100
+  },
+  "tailglow": {
+    "accuracy": 0
+  },
+  "tailslap": {
+    "accuracy": 100
+  },
+  "tailwhip": {
+    "accuracy": 100
+  },
+  "tailwind": {
+    "accuracy": 0
+  },
+  "takedown": {
+    "accuracy": 100
+  },
+  "tarshot": {
+    "accuracy": 100
+  },
+  "taunt": {
+    "accuracy": 100
+  },
+  "tearfullook": {
+    "accuracy": 0
+  },
+  "teatime": {
+    "accuracy": 0
+  },
+  "technoblast": {
+    "accuracy": 100
+  },
+  "teeterdance": {
+    "accuracy": 100
+  },
+  "telekinesis": {
+    "accuracy": 0
+  },
+  "teleport": {
+    "accuracy": 0
+  },
+  "terrainpulse": {
+    "accuracy": 100
+  },
+  "thief": {
+    "accuracy": 100
+  },
+  "thousandarrows": {
+    "accuracy": 100
+  },
+  "thousandwaves": {
+    "accuracy": 100
+  },
+  "thrash": {
+    "accuracy": 100
+  },
+  "throatchop": {
+    "accuracy": 100
+  },
+  "thunder": {
+    "accuracy": 80
+  },
+  "thunderbolt": {
+    "accuracy": 100
+  },
+  "thundercage": {
+    "accuracy": 100
+  },
+  "thunderfang": {
+    "accuracy": 100
+  },
+  "thunderouskick": {
+    "accuracy": 100
+  },
+  "thunderpunch": {
+    "accuracy": 100
+  },
+  "thundershock": {
+    "accuracy": 100
+  },
+  "thunderwave": {
+    "accuracy": 90
+  },
+  "tickle": {
+    "accuracy": 100
+  },
+  "topsyturvy": {
+    "accuracy": 0
+  },
+  "torment": {
+    "accuracy": 100
+  },
+  "toxic": {
+    "accuracy": 90
+  },
+  "toxicspikes": {
+    "accuracy": 0
+  },
+  "toxicthread": {
+    "accuracy": 100
+  },
+  "transform": {
+    "accuracy": 0
+  },
+  "triattack": {
+    "accuracy": 100
+  },
+  "trick": {
+    "accuracy": 100
+  },
+  "trickortreat": {
+    "accuracy": 100
+  },
+  "trickroom": {
+    "accuracy": 0
+  },
+  "tripleaxel": {
+    "accuracy": 90
+  },
+  "triplekick": {
+    "accuracy": 90
+  },
+  "tropkick": {
+    "accuracy": 100
+  },
+  "trumpcard": {
+    "accuracy": 0
+  },
+  "twineedle": {
+    "accuracy": 100
+  },
+  "twister": {
+    "accuracy": 100
+  },
+  "uproar": {
+    "accuracy": 100
+  },
+  "uturn": {
+    "accuracy": 100
+  },
+  "vacuumwave": {
+    "accuracy": 100
+  },
+  "vcreate": {
+    "accuracy": 95
+  },
+  "veeveevolley": {
+    "accuracy": 0
+  },
+  "venomdrench": {
+    "accuracy": 100
+  },
+  "venoshock": {
+    "accuracy": 100
+  },
+  "vinewhip": {
+    "accuracy": 100
+  },
+  "visegrip": {
+    "accuracy": 100
+  },
+  "vitalthrow": {
+    "accuracy": 0
+  },
+  "voltswitch": {
+    "accuracy": 100
+  },
+  "volttackle": {
+    "accuracy": 100
+  },
+  "wakeupslap": {
+    "accuracy": 100
+  },
+  "waterfall": {
+    "accuracy": 100
+  },
+  "watergun": {
+    "accuracy": 100
+  },
+  "waterpledge": {
+    "accuracy": 100
+  },
+  "waterpulse": {
+    "accuracy": 100
+  },
+  "watershuriken": {
+    "accuracy": 100
+  },
+  "watersport": {
+    "accuracy": 100
+  },
+  "waterspout": {
+    "accuracy": 100
+  },
+  "weatherball": {
+    "accuracy": 100
+  },
+  "whirlpool": {
+    "accuracy": 100
+  },
+  "whirlwind": {
+    "accuracy": 0
+  },
+  "wickedblow": {
+    "accuracy": 100,
+    "alwaysCrit": true
+  },
+  "wideguard": {
+    "accuracy": 0
+  },
+  "wildcharge": {
+    "accuracy": 100
+  },
+  "willowisp": {
+    "accuracy": 85
+  },
+  "wingattack": {
+    "accuracy": 100
+  },
+  "wish": {
+    "accuracy": 0
+  },
+  "withdraw": {
+    "accuracy": 0
+  },
+  "wonderroom": {
+    "accuracy": 0
+  },
+  "woodhammer": {
+    "accuracy": 100
+  },
+  "workup": {
+    "accuracy": 0
+  },
+  "worryseed": {
+    "accuracy": 100
+  },
+  "wrap": {
+    "accuracy": 100
+  },
+  "wringout": {
+    "accuracy": 100
+  },
+  "xscissor": {
+    "accuracy": 100
+  },
+  "yawn": {
+    "accuracy": 0
+  },
+  "zapcannon": {
+    "accuracy": 50
+  },
+  "zenheadbutt": {
+    "accuracy": 100
+  },
+  "zingzap": {
+    "accuracy": 100
+  },
+  "zippyzap": {
+    "accuracy": 100
+  }
+}

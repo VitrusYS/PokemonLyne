@@ -1,0 +1,228 @@
+import { moveRestriction } from './engine';
+import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
+import { type Battle, engine, generation, pokemon } from './engine';
+
+export const AI_OPTIONS = {
+  firstTurnOutAiOpt: 'Enemy is on its first turn out',
+  playerFirstTurnOutAiOpt: 'Your Pokémon is on its first turn out',
+  suckerPunchAiOpt: 'Enemy used Sucker Punch last turn',
+  lastMonAiOpt: 'Enemy has only one Pokémon remaining',
+  playerLastMonAiOpt: 'You have only one Pokémon remaining',
+  playerCharmedOrConfusedAiOpt: 'Your Pokémon is infatuated or confused',
+  tauntAiOpt: 'Your Pokémon is taunted',
+  imprisonAiOpt: 'Your Pokémon is affected by Imprison',
+  encoreAiOpt: 'Enemy has an incentive to use Encore',
+  magnetRiseAiOpt: 'Enemy has Magnet Rise active',
+  playerGroundedAiOpt: 'Your Pokémon was grounded by a move',
+  protectIncentiveAiOpt: 'Enemy has an incentive to use Protect',
+  protectDisincentiveAiOpt: 'Enemy has a disincentive to use Protect',
+  protectLastAiOpt: 'Enemy used Protect last turn',
+  protectLastTwoAiOpt: 'Enemy used Protect on the last two turns',
+} as const;
+// Only derive options supported by the current roster or observed conditions.
+export function automaticAIOptions(b: Battle): Record<string, boolean> {
+  const own = b.team[b.active],
+    enemy = b.foes[b.opponent];
+  return {
+    ...(own?.firstTurn !== undefined ? { playerFirstTurnOutAiOpt: own.firstTurn } : {}),
+    ...(enemy?.firstTurn !== undefined ? { firstTurnOutAiOpt: enemy.firstTurn } : {}),
+    ...(enemy?.previousMove !== undefined
+      ? {
+          suckerPunchAiOpt: enemy.previousMove === 'Sucker Punch',
+          protectLastAiOpt: enemy.previousMove === 'Protect',
+        }
+      : {}),
+    ...(enemy?.protectPreviousTwo !== undefined
+      ? { protectLastTwoAiOpt: enemy.protectPreviousTwo }
+      : {}),
+    lastMonAiOpt: b.foes.filter((m) => m.hp > 0).length === 1,
+    playerLastMonAiOpt: b.team.filter((m) => m.hp > 0).length === 1,
+    ...(own?.tauntTurnsRemaining !== undefined ? { tauntAiOpt: !!own.tauntTurnsRemaining } : {}),
+    ...(own?.confusionTurnsRemaining ? { playerCharmedOrConfusedAiOpt: true } : {}),
+  };
+}
+export type PredictionSettings = {
+  options: Record<string, boolean>;
+  excluded: number[];
+  acceptUnknown: boolean;
+};
+export type Prediction = {
+  pending?: boolean;
+  moves: { slot: number; name: string; probability: number; unavailable: boolean }[];
+  warnings: string[];
+};
+
+// Known duplicate effects are scored as ineffective, not removed from the legal move list.
+// Damaging secondary effects and refreshable/toggling mechanics are deliberately excluded.
+export function repeatEffectOptions(b: Battle): Record<string, boolean> {
+  const target = b.team[b.active];
+  const failed: string[] = [];
+  const known = (key: string) => !b.liveInfo?.unknown.includes(key);
+  const side = b.playerSide,
+    enemySide = b.foeSide;
+  if (known('playerSide.isSR') && side.isSR) failed.push('Stealth Rock');
+  if (known('playerSide.spikes') && side.spikes >= 3) failed.push('Spikes');
+  if (known('playerSide.toxicSpikes') && side.toxicSpikes >= 2) failed.push('Toxic Spikes');
+  if (known('playerSide.isStickyWeb') && side.isStickyWeb) failed.push('Sticky Web');
+  for (const [key, move] of [
+    ['isReflect', 'Reflect'],
+    ['isLightScreen', 'Light Screen'],
+    ['isAuroraVeil', 'Aurora Veil'],
+    ['isTailwind', 'Tailwind'],
+  ] as const)
+    if (known('foeSide.' + key) && enemySide[key]) failed.push(move);
+  if (target?.tauntTurnsRemaining) failed.push('Taunt');
+  if (target?.encoreTurnsRemaining) failed.push('Encore');
+  if (target?.disableTurnsRemaining) failed.push('Disable');
+  if (target?.confusionTurnsRemaining)
+    failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
+  if (known('playerSide.isSeeded') && side.isSeeded) failed.push('Leech Seed');
+  if (known('foeSide.isSubstitute') && enemySide.isSubstitute) failed.push('Substitute');
+  if (target?.status)
+    failed.push(
+      'Thunder Wave',
+      'Stun Spore',
+      'Glare',
+      'Will-O-Wisp',
+      'Toxic',
+      'Poison Powder',
+      'Poison Gas',
+      'Spore',
+      'Sleep Powder',
+      'Hypnosis',
+      'Sing',
+      'Grass Whistle',
+      'Lovely Kiss',
+      'Dark Void',
+    );
+  // Rest cures the user's status; Protect can repeat, and Trick Room toggles.
+  return Object.fromEntries(failed.map((move) => ['knownFailure:' + move, true]));
+}
+
+// Include meaningful battle state, but not the continuously incrementing feed sequence.
+export function predictionKey(b: Battle) {
+  const { liveInfo, ...state } = b;
+  return JSON.stringify({
+    ...state,
+    liveInfo: liveInfo && {
+      session: liveInfo.session,
+      phase: liveInfo.phase,
+      battleType: liveInfo.battleType,
+      unknown: liveInfo.unknown,
+      warnings: liveInfo.warnings,
+    },
+  });
+}
+
+export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Prediction {
+  if (b.mode !== 'rnb') throw new Error('Enemy AI estimates are only available for Run & Bun.');
+  if (b.liveInfo?.battleType === 'wild')
+    throw new Error('Trainer AI predictions do not apply to wild encounters.');
+  if (b.doubles) throw new Error('The upstream AI predictor does not support doubles.');
+  if (b.emptyPlayer || b.emptyFoe || !b.team[b.active] || !b.foes[b.opponent])
+    throw new Error('Select both active Pokémon.');
+  if (b.liveInfo?.warnings.length) throw new Error(b.liveInfo.warnings.join(' '));
+  const unknown = b.liveInfo?.unknown.filter((k) => k !== 'enemyChoice') ?? [];
+  if (unknown.length && !settings.acceptUnknown)
+    throw new Error('Confirm the assumptions for unknown live conditions first.');
+  const own = b.team[b.active],
+    enemy = b.foes[b.opponent];
+  if (own.hp <= 0 || enemy.hp <= 0) throw new Error('Choose living active Pokémon.');
+  const slots = enemy.moves
+    .map((name, slot) => ({
+      name,
+      slot,
+      unavailable:
+        enemy.pp?.[slot] === 0 ||
+        settings.excluded.includes(slot) ||
+        !!moveRestriction(enemy, b.mode, name, slot),
+    }))
+    .filter((m) => m.name);
+  const available = slots.filter((m) => !m.unavailable);
+  if (!available.length)
+    throw new Error('No usable enemy moves. Struggle and forced actions are not predicted.');
+  if (new Set(available.map((m) => m.name)).size !== available.length)
+    throw new Error('Duplicate enemy moves are not supported by the upstream predictor.');
+  const lib = engine('rnb'),
+    gen = generation('rnb');
+  const buildMon = (mon: typeof own) => {
+    const p = pokemon(mon, 'rnb');
+    // Upstream AI expects Move objects on Pokémon, unlike the regular damage API.
+    p.moves = mon.moves
+      .filter(Boolean)
+      .map(
+        (name) =>
+          new lib.Move(gen, name, { ability: p.ability, item: p.item, species: mon.species }),
+      );
+    return p;
+  };
+  const results = (side: 'player' | 'foe', moves: string[]) =>
+    moves.map((name) => {
+      const attacker = buildMon(side === 'player' ? own : enemy),
+        defender = buildMon(side === 'player' ? enemy : own);
+      const move = new lib.Move(gen, name, {
+        ability: attacker.ability,
+        item: attacker.item,
+        species: attacker.name,
+      });
+      const field = new lib.Field({
+        gameType: 'Singles',
+        weather: b.weather || undefined,
+        terrain: b.terrain || undefined,
+        isTrickRoom: b.trickRoom,
+        isGravity: b.gravity,
+        attackerSide: {
+          ...(side === 'player' ? b.playerSide : b.foeSide),
+          tspikes: (side === 'player' ? b.playerSide : b.foeSide).toxicSpikes || 0,
+        },
+        defenderSide: {
+          ...(side === 'player' ? b.foeSide : b.playerSide),
+          tspikes: (side === 'player' ? b.foeSide : b.playerSide).toxicSpikes || 0,
+        },
+      });
+      return lib.calculate(gen, attacker, defender, move, field);
+    });
+  if (!own.moves.some(Boolean))
+    throw new Error('Add your Pokémon’s moves so the AI can evaluate its threats.');
+  const dist = generateMoveDist(
+    [
+      results('player', own.moves.filter(Boolean)),
+      results(
+        'foe',
+        available.map((m) => m.name),
+      ),
+    ],
+    {
+      ...settings.options,
+      ...automaticAIOptions(b),
+      ...repeatEffectOptions(b),
+    },
+  );
+  const sum = dist.reduce((a, n) => a + n, 0);
+  // Some unsupported upstream cases lose probability mass. Do not disguise this by normalizing.
+  if (
+    dist.length !== available.length ||
+    dist.some((n) => !Number.isFinite(n) || n < 0 || n > 1.00001) ||
+    Math.abs(sum - 1) > 0.0001
+  ) {
+    throw new Error(
+      'The upstream predictor could not produce a complete distribution for this position. No percentages are shown.',
+    );
+  }
+  return {
+    moves: slots.map((m) => ({
+      ...m,
+      probability: m.unavailable ? 0 : dist[available.findIndex((a) => a.slot === m.slot)],
+    })),
+    warnings: [
+      'Estimate conditional on the enemy choosing a move. Switching, forced actions and hidden RNG are not predicted.',
+      'Uses the bundled SylmarDev model. Its move-specific rules and multi-hit handling have known gaps; compatibility with this ROM’s exact AI is unverified.',
+      'Unchecked history options are assumed false. Known move locks, duplicate effects, roster counts and player confusion are applied automatically. Other restrictions and history remain manual.',
+      ...(unknown.length
+        ? [
+            'Some live field effects, temporary conditions or turn durations are unknown. This estimate uses the calculator values and manual history assumptions for them.',
+          ]
+        : []),
+    ],
+  };
+}

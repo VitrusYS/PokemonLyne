@@ -1,0 +1,208 @@
+import { Battle, Mon, clone, generation, pokemon, statTable } from './engine';
+
+export type EffectReport = { events: string[]; warnings: string[] };
+const keyFor = (side: 'player' | 'foe') => (side === 'player' ? 'playerSide' : 'foeSide');
+export const fieldUnknown = (b: Battle, key: string) => !!b.liveInfo?.unknown.includes(key);
+const held = (m: Mon, name: string) =>
+  m.item === name && m.ability !== 'Klutz' && !m.itemSuppressed;
+
+export function grounded(b: Battle, m: Mon): boolean {
+  if (b.gravity || held(m, 'Iron Ball')) return true;
+  return (
+    !pokemon(m, b.mode).types.includes('Flying') &&
+    m.ability !== 'Levitate' &&
+    !held(m, 'Air Balloon')
+  );
+}
+
+/** Resolves entry hazards only; never called merely to select an editable matchup. */
+export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
+  const next = clone(b),
+    roster = side === 'player' ? next.team : next.foes;
+  if (!Number.isInteger(index) || !roster[index])
+    throw new Error('Choose a Pokémon from this roster.');
+  const m = roster[index],
+    report: EffectReport = { events: [], warnings: [] };
+  const before = pokemon(m, b.mode).originalCurHP;
+  if (before <= 0) throw new Error('A fainted Pokémon cannot enter.');
+  delete m.currentTypes;
+  delete m.battleStats;
+  delete m.itemSuppressed;
+  m.boosts = statTable(0);
+  m.abilityOn = false;
+  for (const key of [
+    'accuracy',
+    'evasion',
+    'volatileStatus',
+    'confusionTurnsRemaining',
+    'trappingTurnsRemaining',
+    'trappingMove',
+    'encoreTurnsRemaining',
+    'encoreMove',
+    'disableTurnsRemaining',
+    'disabledMove',
+    'tauntTurnsRemaining',
+    'choiceMove',
+    'previousMove',
+    'protectPreviousTwo',
+  ] as const)
+    delete m[key];
+  m.firstTurn = true;
+  if (m.status === 'tox') m.toxicCounter = 0;
+  if (side === 'player') next.active = index;
+  else next.opponent = index;
+  const slot = side === 'player' ? 'emptyPlayer' : 'emptyFoe';
+  next[slot] = false;
+  next.entryReport = { side, species: m.species, ...report };
+  if (b.mode !== 'rnb') return { battle: next, report };
+  const key = keyFor(side),
+    effects = next[key],
+    p = pokemon(m, b.mode),
+    max = p.maxHP();
+  effects.isSeeded = false;
+  effects.isProtected = false;
+  effects.isHelpingHand = false;
+  if (next.liveInfo)
+    next.liveInfo.unknown = next.liveInfo.unknown.filter(
+      (k) => !['isSeeded', 'isProtected', 'isHelpingHand'].some((name) => k === key + '.' + name),
+    );
+  let hp = before;
+  const unknown = (name: string) => {
+    if (fieldUnknown(b, key + '.' + name)) {
+      report.warnings.push(name + ' unknown');
+      return true;
+    }
+    return false;
+  };
+  const lose = (name: string, amount: number) => {
+    const loss = Math.min(hp, Math.max(1, Math.floor(amount)));
+    hp -= loss;
+    report.events.push(`${name}: −${loss} HP`);
+  };
+  const boots = held(m, 'Heavy-Duty Boots');
+  if (!boots && m.ability !== 'Magic Guard') {
+    if (!unknown('isSR') && effects.isSR) {
+      const rock = generation('rnb').types.get('rock');
+      const effectiveness = p.types.reduce((n: number, t: string) => n * rock.effectiveness[t], 1);
+      lose('Stealth Rock', (max * effectiveness) / 8);
+    }
+    if (hp > 0 && !unknown('spikes') && effects.spikes && grounded(b, m))
+      lose('Spikes', max / [0, 8, 6, 4][Math.min(3, effects.spikes)]);
+  }
+  if (hp > 0 && grounded(b, m)) {
+    if (!unknown('toxicSpikes') && effects.toxicSpikes) {
+      if (p.types.includes('Poison')) {
+        // Boots interaction requires matched-ROM confirmation; do not silently invent removal.
+        if (boots) report.warnings.push('Poison-type absorption with Boots unverified');
+        else {
+          effects.toxicSpikes = 0;
+          report.events.push('Toxic Spikes absorbed');
+        }
+      } else if (
+        !boots &&
+        !m.status &&
+        !p.types.includes('Steel') &&
+        !['Immunity', 'Pastel Veil'].includes(m.ability) &&
+        !(m.ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) &&
+        b.terrain !== 'Misty'
+      ) {
+        if (fieldUnknown(b, 'terrain'))
+          report.warnings.push('Terrain unknown: Toxic Spikes status conditional');
+        else {
+          m.status = effects.toxicSpikes >= 2 ? 'tox' : 'psn';
+          if (m.status === 'tox') m.toxicCounter = 0;
+          report.events.push(m.status === 'tox' ? 'Badly poisoned' : 'Poisoned');
+        }
+      }
+    }
+    if (
+      !boots &&
+      !unknown('isStickyWeb') &&
+      effects.isStickyWeb &&
+      !['Clear Body', 'White Smoke', 'Full Metal Body'].includes(m.ability)
+    ) {
+      if (m.ability === 'Mirror Armor')
+        report.warnings.push('Mirror Armor hazard interaction unverified');
+      else {
+        m.boosts.spe = m.ability === 'Contrary' ? 1 : m.ability === 'Simple' ? -2 : -1;
+        report.events.push(`Sticky Web: Speed ${m.boosts.spe > 0 ? '+' : ''}${m.boosts.spe}`);
+        if (m.ability === 'Defiant') {
+          m.boosts.atk = 2;
+          report.events.push('Defiant: Attack +2');
+        }
+        if (m.ability === 'Competitive') {
+          m.boosts.spa = 2;
+          report.events.push('Competitive: Sp. Atk +2');
+        }
+      }
+    }
+  }
+  if (fieldUnknown(b, 'gravity')) report.warnings.push('Gravity unknown: grounding conditional');
+  m.hp = hp === before ? m.hp : (hp / max) * 100;
+  if (!hp) {
+    next[slot] = true;
+    report.events.push('KO on entry');
+  }
+  if (hp > 0 && m.item === 'White Herb' && m.ability !== 'Klutz' && m.boosts.spe < 0) {
+    m.boosts.spe = 0;
+    m.previousItem = m.item;
+    m.item = '';
+    report.events.push('White Herb consumed: Speed restored');
+  }
+  report.warnings.push('Entry abilities and opposing switch choices are not simulated');
+  return { battle: next, report };
+}
+
+export type Residual = { name: string; min: number; max: number };
+/** Next residual tick, before recovery; a display forecast, never an HP mutation. */
+export function residualDamage(b: Battle, side: 'player' | 'foe', m?: Mon) {
+  m ??= side === 'player' ? b.team[b.active] : b.foes[b.opponent];
+  const p = pokemon(m, b.mode),
+    maxHP = p.maxHP(),
+    sources: Residual[] = [],
+    warnings: string[] = [];
+  const add = (name: string, min: number, max = min) =>
+    sources.push({ name, min: Math.max(1, Math.floor(min)), max: Math.max(1, Math.floor(max)) });
+  if (b.mode !== 'rnb' || p.originalCurHP <= 0 || m.ability === 'Magic Guard')
+    return { sources, warnings, min: 0, max: 0 };
+  if (m.status === 'psn' && m.ability !== 'Poison Heal') add('Poison', maxHP / 8);
+  if (m.status === 'tox' && m.ability !== 'Poison Heal') {
+    const unit = Math.max(1, Math.floor(maxHP / 16));
+    if (m.toxicCounter === undefined) {
+      add('Toxic (counter unknown)', unit, unit * 15);
+      warnings.push('Toxic counter unknown');
+    } else add('Toxic', unit * Math.min(15, m.toxicCounter + 1));
+  }
+  if (m.status === 'brn') add('Burn', maxHP / (m.ability === 'Heatproof' ? 32 : 16));
+  const opponent = side === 'player' ? b.foes[b.opponent] : b.team[b.active];
+  const weatherSuppressed = [m.ability, opponent?.ability].some((a) =>
+    ['Air Lock', 'Cloud Nine'].includes(a),
+  );
+  if (fieldUnknown(b, 'weather')) warnings.push('Weather unknown');
+  else if (!weatherSuppressed && !held(m, 'Safety Goggles') && m.ability !== 'Overcoat') {
+    if (
+      b.weather === 'Sand' &&
+      !p.types.some((t: string) => ['Rock', 'Ground', 'Steel'].includes(t)) &&
+      !['Sand Force', 'Sand Rush', 'Sand Veil'].includes(m.ability)
+    )
+      add('Sandstorm', maxHP / 16);
+    if (
+      b.weather === 'Hail' &&
+      !p.types.includes('Ice') &&
+      !['Ice Body', 'Snow Cloak'].includes(m.ability)
+    )
+      add('Hail', maxHP / 16);
+  }
+  if (m.trappingTurnsRemaining && m.trappingTurnsRemaining > 1)
+    add(`${m.trappingMove || 'Trapping'} (Binding Band unknown)`, maxHP / 8, maxHP / 6);
+  const key = keyFor(side);
+  if (!fieldUnknown(b, key + '.isSeeded') && b[key].isSeeded) add('Leech Seed', maxHP / 8);
+  if (held(m, 'Sticky Barb')) add('Sticky Barb', maxHP / 8);
+  if (held(m, 'Black Sludge') && !p.types.includes('Poison')) add('Black Sludge', maxHP / 8);
+  return {
+    sources,
+    warnings,
+    min: sources.reduce((n, s) => n + s.min, 0),
+    max: sources.reduce((n, s) => n + s.max, 0),
+  };
+}
