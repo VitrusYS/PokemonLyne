@@ -1,6 +1,7 @@
 // Profiles own numbered attempts. Every profile follows the same Nuzlocke rules.
 // All functions are pure: they return a new workspace and never mutate their input.
 import type { Battle, Mon } from './engine';
+import type { CurrentFight, Death, RunEvent } from './runEvents';
 
 export type RunData = {
   cursor: number;
@@ -15,6 +16,11 @@ export type RunData = {
   recorded: Record<string, any[]>;
   /** Last wild encounter seen in this attempt, used to recognise the catch afterwards. */
   lastWild?: { areaKey: string; species: string; at: number };
+  /** Append-only history: fights, deaths, encounters, revives. */
+  events?: RunEvent[];
+  /** Dead Pokémon by id. Nuzlocke rules: fainted means dead until the player revives it. */
+  deaths?: Record<string, Death>;
+  currentFight?: CurrentFight;
 };
 export type AttemptStatus = 'active' | 'wiped' | 'ended' | 'reset';
 export type Attempt = {
@@ -185,6 +191,9 @@ const isEmptyRun = (run: RunData) =>
   !Object.keys(run.recorded).length;
 const owned = (party: Mon[], box: Mon[]) => party.length + box.length;
 const HOMETOWN = /littleroot/i;
+/** Live data reports current HP only; deaths are remembered by the run. */
+const withDeaths = (mons: Mon[], run: RunData) =>
+  mons.map((m) => (run.deaths?.[m.id] ? { ...m, dead: true } : m.dead ? { ...m, dead: false } : m));
 
 export type Observation = {
   ws: Workspace;
@@ -232,8 +241,13 @@ export function observe(ws: Workspace, battle: Battle, now = Date.now(), playerN
   const pcComplete = battle.pc?.status === 'complete';
   const box = pcComplete ? battle.box ?? [] : attempt.run.box;
 
-  if (party.length && party.every((m) => m.hp <= 0)) {
-    ws = markWiped(updateRun(ws, attempt.id, (r) => ({ ...r, party })), attempt.id, now);
+  const ending = battle.liveInfo?.ending;
+  const lostWatchedFight =
+    !!ending && !!attempt.run.currentFight &&
+    ending.foes.map((m) => m.id).join() === attempt.run.currentFight.foeIds.join() &&
+    ending.team.filter((m) => !m.isEgg).every((m) => m.hp <= 0);
+  if ((party.length && party.every((m) => m.hp <= 0)) || lostWatchedFight) {
+    ws = markWiped(updateRun(ws, attempt.id, (r) => ({ ...r, party: withDeaths(party, r) })), attempt.id, now);
     return { ws, attemptId: attempt.id, recording: true };
   }
   const outside = battle.liveInfo?.phase === 'outside';
@@ -246,7 +260,7 @@ export function observe(ws: Workspace, battle: Battle, now = Date.now(), playerN
     return { ws: { ...ws, prompt: { kind: 'reset', attemptId: attempt.id } }, attemptId: attempt.id, recording: false };
   }
   if (party.length)
-    ws = updateRun(ws, attempt.id, (r) => ({ ...r, party, ...(pcComplete ? { box } : {}) }));
+    ws = updateRun(ws, attempt.id, (r) => ({ ...r, party: withDeaths(party, r), ...(pcComplete ? { box: withDeaths(box, r) } : {}) }));
   return { ws, attemptId: attempt.id, recording: true };
 }
 
@@ -289,6 +303,7 @@ export function trackEncounters(
           automatic: true,
         },
       },
+      events: [...(rest.events ?? []), { kind: 'encounter', at: now, areaKey: wild.areaKey, species: caught.species, outcome: 'Caught' }],
     };
   });
 }
@@ -301,7 +316,7 @@ export function assignNewGame(ws: Workspace, profileId: string, now = Date.now()
   const profile = ws.profiles.find((p) => p.id === profileId);
   if (!profile) return ws;
   const latest = latestAttempt(profile);
-  let next = { ...ws, prompt: undefined, activeProfileId: profileId };
+  let next: Workspace = { ...ws, prompt: undefined, activeProfileId: profileId };
   next =
     latest.status === 'active' && !latest.saveKey && isEmptyRun(latest.run)
       ? mapAttempt(next, latest.id, (a) => ({ ...a, saveKey, ...(playerName ? { playerName } : {}) }))
@@ -361,6 +376,6 @@ export function attemptSummary(a: Attempt) {
   return {
     wins: Object.keys(run.wins).length,
     caught: Object.values(run.claims).filter((c: any) => c?.outcome === 'Caught').length,
-    deaths: [...run.party, ...run.box].filter((m) => (m as any).dead || m.hp <= 0).length,
+    deaths: Object.keys(run.deaths ?? {}).length,
   };
 }
