@@ -1,5 +1,5 @@
 import {WildPanel} from './wild-panel';
-import {residualDamage} from './battleEffects';
+import {residualDamage,switchEntry} from './battleEffects';
 import {useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {battleSpeeds} from './engine';
@@ -145,6 +145,37 @@ function LuaSetup() {
     {command&&<div className="row"><code>{command}</code><button onClick={()=>navigator.clipboard?.writeText(command).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);})}>{copied?'Copied':'Copy'}</button></div>}
   </section>;
 }
+/**
+ * What happens if the player switches: entry effects (hazards, abilities), then the enemy's move.
+ * The AI picks its move against the Pokémon currently in battle, so its odds are computed for the
+ * current matchup and applied to the switch-in.
+ */
+function SwitchPreview({battle,index,crit,onClose}) {
+  let entry;
+  try{entry=switchEntry(battle,'player',index);}catch{entry=null;}
+  const incoming=battle.team[index], name=incoming.nickname||incoming.species;
+  if(!entry)return null;
+  const odds=aiOdds(battle);
+  const rows=matchMoves(entry.battle,'foe',crit).filter(Boolean);
+  const likely=rows.filter(r=>r.name!=='Sucker Punch'&&(odds.find(o=>o.slot===r.slot)?.probability??0)>0);
+  const worst=likely.reduce((w,r)=>!w||r.maxPercent>w.maxPercent?r:w,null);
+  const p=safePokemon(entry.battle.team[index]), hp=p?.originalCurHP??0, max=p?.maxHP()??1;
+  return <section className="panel switch-preview">
+    <header><h2>Switch to {name}</h2><button className="minimal" onClick={onClose}>Close</button></header>
+    {entry.report.events.length>0&&<div className="badges">{entry.report.events.map(e=><span key={e} data-tone="bad">{e}</span>)}</div>}
+    <p className="muted">On entry: {hp} / {max} HP{worst?` · worst likely hit ${worst.name} up to ${worst.maxPercent.toFixed(0)}%${worst.max>=hp?' — can faint':''}`:''}</p>
+    <div className="calc-columns">
+      <div><h3>Enemy moves on {name}</h3>
+        {rows.map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
+          <span>{row.name}</span>{row.name==='Sucker Punch'?<span className="muted">Fails on a switch</span>:<Result row={row}/>}
+          <span className="ai" title="Estimated AI move choice (decided before your switch)">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>
+        </div>)}</div>
+      <div><h3>{name} next turn</h3>
+        {matchMoves(entry.battle,'player',crit).filter(Boolean).map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
+          <span>{row.name}<small>{row.pp??'—'} PP</small></span><Result row={row}/></div>)}</div>
+    </div>
+  </section>;
+}
 export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive}) {
   const [swap,setSwap]=useState(null);
   // While the game animates or the player is in the bag/party menu, the reader marks updates as
@@ -181,8 +212,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
             {side==='foe'&&!wild&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
           </div>)}</div>;
       })}</div>
-      {switchBattle&&<section className="panel stack"><header><h2>Switch to {switchBattle.team[swap].species}</h2><button onClick={()=>setSwap(null)}>Close</button></header>
-        {matchMoves(switchBattle,'foe',crit).filter(Boolean).map(row=><div className="row" key={row.slot}>{row.name}{row.name==='Sucker Punch'?<span>Fails on switch</span>:<Result row={row}/>}</div>)}</section>}
+      {switchBattle&&<SwitchPreview battle={battle} index={swap} crit={crit} onClose={()=>setSwap(null)}/>}
       <BattleLine {...{observed,planned}} onLoad={load}/>
     </>:<>{useLive&&['waiting','Connecting','Bridge unavailable'].includes(feed.label)&&<LuaSetup/>}{feed.label==='stale'&&<p className="muted">The game stopped sending updates. It may be paused or closed.</p>}<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
       <div className="sprite-list">{[...new Set(area.methods.flatMap(m=>slotsByRate(m).map(([s])=>s)))].slice(0,8).map(n=><Sprite name={n} key={n}/>)}</div></>:<span className="muted">Waiting for location</span>}</section>
