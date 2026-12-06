@@ -70,7 +70,8 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const loaded=useMemo(()=>new Set(run.loadedLynes??[]),[run.loadedLynes]);
   const onlyLoaded=!!profile.planner?.onlyLoaded;
   const shown=useMemo(()=>onlyLoaded?lynes.filter(l=>loaded.has(l.id)||l.readOnly):lynes,[lynes,loaded,onlyLoaded]);
-  const [library,setLibrary]=useState(false);
+  const [library,setLibrary]=useState(false),[takeInto,setTakeInto]=useState(null);
+  useEffect(()=>{if(!takeInto)return;const esc=e=>e.key==='Escape'&&setTakeInto(null);window.addEventListener('keydown',esc);return()=>window.removeEventListener('keydown',esc);},[takeInto]);
   const [focus,setFocus]=useState(null),[copied,setCopied]=useState(null),[expanded,setExpanded]=useState(null),[drawer,setDrawer]=useState(true);
   const selectedLyne=focus?.lyneId;
   const setSelectedLyne=id=>setFocus(id?{lyneId:id,nodeId:'start'}:null);
@@ -123,6 +124,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     folderVersion,
     anyMove:!!profile.planner?.anyMove,
     toggleLoaded:lyne=>toggleLoaded(lyne),
+    takeStateFrom:lyne=>{setTakeInto(lyne.id);setMessage('');},
     checkReady:lyne=>readiness(lyne.start.battle.team,party,lyne.start.battle.active??0),
     pictureFor:async name=>{
       if(!name)return undefined;
@@ -131,6 +133,16 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     },
     chooseFolder:()=>pickFolder(),
   };
+  /** Copies your side of another lyne's turn (HP, status, items, team and box) into a start node. */
+  async function takeState(sourceLyneId,nodeId) {
+    const target=lynes.find(l=>l.id===takeInto), source=lynes.find(l=>l.id===sourceLyneId);
+    if(!target||!source)return setTakeInto(null);
+    if(source.id===target.id&&nodeId==='start')return;
+    const from=nodeBattle(source,nodeId), node=source.nodes.find(n=>n.id===nodeId);
+    setTakeInto(null);
+    if(!await confirm(`Use your team as it is after ${node?.title||(node?'turn '+(from.turn??''):'the start')} of “${source.name}” as the start of “${target.name}”? HP, status and items are copied.`,'Take state'))return;
+    updateLyne(target.id,l=>({...l,updatedAt:now(),start:{...l.start,battle:{...l.start.battle,team:structuredClone(from.team),box:structuredClone(from.box??l.start.battle.box??[]),active:from.active??0}}}),'Start state replaced');
+  }
   async function toggleLoaded(lyne) {
     const on=loaded.has(lyne.id);
     const ok=await confirm(on?`Unload “${lyne.name}” from attempt ${attempt.number}? It stays in the library.`:`Load “${lyne.name}” into attempt ${attempt.number}? It will be used as the plan for ${lyne.name} in this attempt.`,on?'Unload':'Load');
@@ -206,14 +218,14 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const editFocus=fn=>focusLyne&&!focusLyne.readOnly&&updateLyne(focusLyne.id,l=>setNodeBattle(l,focus.nodeId,fn(nodeBattle(l,focus.nodeId)),now()));
   return <PlannerActions.Provider value={actions}>
     <div className="planner-layout" data-drawer={drawer||undefined}>
-    <div className="planner-canvas" ref={wrapper}>
+    <div className="planner-canvas" ref={wrapper} data-taking={takeInto||undefined}>
       <TeamDrawer open={drawer} setOpen={setDrawer} lyne={focusLyne} battle={focusBattle} isStart={focus?.nodeId==='start'} readOnly={focusLyne?.readOnly}
         onActive={i=>editFocus(b=>({...b,active:i}))}
         onAdd={mon=>focusBattle.team.length>=6?setMessage('The team is full. Move one Pokémon to the box first (↓).'):editFocus(b=>({...b,team:[...b.team,structuredClone(mon)]}))}
         onRemove={i=>editFocus(b=>{const team=b.team.filter((_,j)=>j!==i);return {...b,team,box:[...(b.box||[]).filter(m=>m.id!==b.team[i].id),b.team[i]],active:Math.min(b.active>i?b.active-1:b.active,team.length-1)};})}
         onGameTeam={()=>actions.useGameTeam(focusLyne.id)}/>
       <ReactFlow nodes={nodes} edges={flow.edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onNodeDragStop={onDragStop}
-        onNodeClick={(_,n)=>{const {lyneId,kind,item}=parseId(n.id);if(kind==='start'||kind==='turn')setFocus({lyneId,nodeId:kind==='start'?'start':item});else setSelectedLyne(lyneId);}} snapToGrid={grid} snapGrid={[GRID,GRID]}
+        onNodeClick={(_,n)=>{const {lyneId,kind,item}=parseId(n.id);if(takeInto&&(kind==='turn'||kind==='start')){takeState(lyneId,kind==='start'?'start':item);return;}if(kind==='start'||kind==='turn')setFocus({lyneId,nodeId:kind==='start'?'start':item});else setSelectedLyne(lyneId);}} snapToGrid={grid} snapGrid={[GRID,GRID]}
         nodesConnectable={false} minZoom={0.15} maxZoom={2} fitView fitViewOptions={{padding:0.2,maxZoom:1}} className="dark" proOptions={{hideAttribution:false}}
         deleteKeyCode={null}>
         <Background variant={grid?BackgroundVariant.Dots:BackgroundVariant.Lines} gap={GRID} size={1.4} color={grid?'#4a554d':'#2b322d'}/>
@@ -247,6 +259,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
             <button className="primary" disabled={!importText.trim()} onClick={()=>doImport(importText)}>Import</button>
           </div>
         </Panel>
+        {takeInto && <Panel position="bottom-center" className="take-banner" role="status">Click a turn (in any lyne) to use your team from that moment as the start of “{lynes.find(l=>l.id===takeInto)?.name}”. <button onClick={()=>setTakeInto(null)}>Cancel</button></Panel>}
         {!lynes.length && <Panel position="top-center" className="planner-empty"><p>No lynes yet.</p><button className="primary" onClick={()=>setPicker(true)}>Pick a trainer to start</button></Panel>}
       </ReactFlow>
       <TrainerPicker run={run} open={picker} onPick={pick} onClose={()=>setPicker(false)}/>
