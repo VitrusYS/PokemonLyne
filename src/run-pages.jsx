@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
 import {computeStats} from './stats';
+import {useConfirm} from './profile-pages';
 import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
 import {pokemon} from './engine';
 import movePP from './data/move-pp.json';
@@ -119,14 +120,22 @@ export function TrainerPage({trainer,run,change,openCalculator}) {
   const mon=team[selected] && rosterMon(team[selected]);
   let stats;
   try {if(mon) stats=pokemon(mon,'rnb').rawStats;} catch {}
+  const [confirm,dialog]=useConfirm();
   function markWon() {
     change(r=>({...r,cursor:Math.max(r.cursor,index+1),wins:{...r.wins,[trainer.id]:Date.now()}}));
   }
+  async function undoWin() {
+    if(await confirm(`Mark ${trainer.name} as not beaten? The recorded fight stays in your history.`,'Undo win'))
+      change(r=>{const {[trainer.id]:_,...wins}=r.wins;return {...r,wins,cursor:Math.min(r.cursor,index)};});
+  }
+  const fights=(run.events??[]).filter(e=>e.kind==='fight'&&e.trainerId===trainer.id);
   return <><Heading title={trainer.name}><button disabled={!team.length} onClick={()=>openCalculator(trainer)}>Load in calculator</button></Heading>
     <div className="row section-gap"><div className="row"><TrainerArt name={trainer.name}/>{areaFor(trainer.location)?<a href={pathFor('route',areaFor(trainer.location).id)}>{trainer.location}</a>:trainer.location}</div>
-      <div className="row"><button onClick={markWon} disabled={Boolean(run.wins[trainer.id])}>{run.wins[trainer.id]?'Won':'Mark won'}</button>
+      <div className="row">{run.wins[trainer.id]?<button onClick={undoWin}>Undo win</button>:<button onClick={markWon}>Mark won</button>}
         <button onClick={()=>change(r=>({...r,cursor:Math.max(r.cursor,index+1)}))}>Skip trainer</button>
         <button onClick={()=>change(r=>({...r,cursor:index}))}>Set as next</button></div></div>
+    {fights.length>0&&<div className="fight-record">{fights.map((f,i)=><span key={i} data-result={f.result}>{f.result==='won'?'Won':'Lost'} · {new Date(f.at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}{f.turns?` · ${f.turns} turn${f.turns>1?'s':''}`:''}{f.deaths!==undefined?` · ${f.deaths?f.deaths+' death'+(f.deaths>1?'s':''):'no deaths'}`:''}</span>)}</div>}
+    {dialog}
     <div className="team-tabs">{team.map((m,i)=><button key={i} onClick={()=>select(i)} aria-pressed={selected===i}><Sprite name={m.species.trim()}/>{m.species.trim()}<ItemArt name={m.item}/></button>)}</div>
     {mon&&<section className="panel set-details"><header><div className="row"><Sprite name={mon.species} battle/><div><h2>{mon.species}</h2><span>Lv. {mon.level}</span></div></div>
       <Tags items={speciesFor(mon.species)?.types||[]}/></header><div className="trainer-data">
