@@ -185,3 +185,12 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .take-banner{margin-bottom:56px;display:flex;gap:10px;align-items:center;padding:8px 12px;background:#3b4a2f;border:1px solid #8fb174;border-radius:10px;box-shadow:0 8px 20px #0a110b80;animation:more-in .2s ease-out}
 .planner-canvas[data-taking] .react-flow__node-turn,.planner-canvas[data-taking] .react-flow__node-start{cursor:copy}
 .planner-canvas[data-taking] .lyne-turn:hover{border-color:#8fb174;box-shadow:0 0 0 3px #8fb17455}
+
+.damage-bar{position:relative;height:12px;border-radius:6px;background:#151917;overflow:hidden;margin:2px 0 6px}
+.damage-bar>span{position:absolute;top:0;bottom:0;transition:width .2s,left .2s}
+.damage-left{left:0;background:#6fcf6a}
+.damage-left[data-tone=mid]{background:#e3d951}
+.damage-left[data-tone=low]{background:#e66e70}
+.damage-maybe{background:repeating-linear-gradient(135deg,#e66e7088 0 4px,#e66e7044 4px 8px)}
+.damage-sure{background:#e66e70cc}
+.damage-text{left:0;right:0;z-index:1;text-align:center;font-size:10px;line-height:12px;color:#fff;text-shadow:0 1px 2px #000}
