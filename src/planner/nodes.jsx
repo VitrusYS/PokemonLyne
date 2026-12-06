@@ -51,13 +51,15 @@ function DetailsButton({data,nodeId}) {
 
 export const StartNode=memo(function StartNode({data}) {
   const {lyne}=data, a=useActions(), battle=lyne.start.battle;
+  const [ready,setReady]=useState(null);
   const trainer=trainers.find(t=>t.id===lyne.trainerId);
   return <article className={'lyne-node lyne-start'+(data.selected?' selected':'')} data-expanded={data.expanded||undefined}>
     <header>
       {trainer && <TrainerArt name={trainer.name}/>}
       <input className="nodrag" aria-label="Lyne name" defaultValue={lyne.name} key={lyne.name} readOnly={lyne.readOnly}
         onBlur={e=>{const v=e.target.value.trim();if(v&&v!==lyne.name)a.rename(lyne.id,v);}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>
-      {lyne.readOnly && <span className="tag">Recorded</span>}
+      {lyne.readOnly ? <span className="tag">Recorded</span>
+        : <button className="lyne-loaded nodrag" aria-pressed={!!data.loaded} title={data.loaded?'Used in the current attempt. Click to unload.':'Not used in the current attempt. Click to load.'} onClick={()=>a.toggleLoaded(lyne)}>{data.loaded?'Loaded':'Not loaded'}</button>}
     </header>
     <div className="lyne-teams">
       <div title="Your team">{battle.team.map((m,i)=><Sprite key={m.id||i} name={m.species} size={36}/>)}</div>
@@ -65,8 +67,10 @@ export const StartNode=memo(function StartNode({data}) {
     </div>
     <Matchup battle={battle}/>
     <Expandable data={data} nodeId="start" battle={battle}/>
+    {ready && <div className="nodrag">{ready.length?<ul className="ready-list" aria-label="Differences to your game team">{ready.map((d,i)=><li key={i}>{d.text}</li>)}</ul>:<p className="ready-ok">Your team matches this plan.</p>}</div>}
     <footer className="nodrag">
       <DetailsButton data={data} nodeId="start"/>
+      {!lyne.readOnly && <button onClick={()=>setReady(ready?null:a.checkReady(lyne))} aria-pressed={!!ready}>{ready?'Hide check':'Check team'}</button>}
       {!lyne.readOnly && <button onClick={()=>a.useGameTeam(lyne.id)}>Use game team</button>}
       <button className="primary" onClick={()=>a.planFrom(lyne,'start')}>Plan first turn</button>
       <button onClick={()=>a.exportLyne(lyne)}>{data.copied?'Copied':'Export'}</button>

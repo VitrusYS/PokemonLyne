@@ -163,7 +163,18 @@ function Main({store}) {
   }
   /** Planned turns go into the lyne for this fight; the first one creates (and loads) that lyne. */
   function add(nodes) {
-    if(activeLyne)updateLyne(activeLyne.id,l=>appendTurns(l,nodes));
+    if(activeLyne?.readOnly){
+      // Planning from a recorded fight starts a new lyne at that moment; the recording stays as it was.
+      const from=activeLyne.nodes.find(n=>n.id===selected);
+      let created;
+      update(w=>{
+        const r=addLyne(w,{name:activeLyne.name.replace(/ \(recorded\)$/,'')+(from?' from '+(from.title||'a recorded turn').toLowerCase():''),trainerId:activeLyne.trainerId,battle:structuredClone(draft)});
+        created=r.lyne;
+        return updateLynes(r.ws,activeProfile(r.ws).id,ls=>ls.map(l=>l.id===r.lyne.id?appendTurns(l,nodes.map(n=>({...n,parent:'start'}))):l));
+      });
+      if(created){setLineKey(created.id);setSelected(null);}
+    }
+    else if(activeLyne)updateLyne(activeLyne.id,l=>appendTurns(l,nodes));
     else update(w=>{
       const name=trainers.find(t=>t.id===lineKey)?.name||(lineKey.startsWith('wild:')?'Wild '+lineKey.slice(5):draft?.trainerName||'Battle plan');
       const r=addLyne(w,{name,trainerId:lineKey,battle:structuredClone(draft)});
@@ -185,7 +196,7 @@ function Main({store}) {
   else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer}/>;
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
-  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} load={node=>load(node,liveKey)}/>;
+  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} lyne={liveLyne} load={node=>load(node,liveKey)}/>;
   else if(page==='calculator')body=<Calculator battle={draft} onChange={setDraft} {...{crit,setCrit,actions,setActions}}>
     <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator>;
   else if(page==='planner')body=<PlannerPage {...{ws,update,setUndo,planFrom,confirm}} party={alive(displayRun.party)} box={alive(displayRun.box||[])}/>;

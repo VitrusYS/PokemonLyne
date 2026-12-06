@@ -2,8 +2,10 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Background,BackgroundVariant,Controls,MiniMap,Panel,ReactFlow,ReactFlowProvider,useNodesState,useReactFlow} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './planner.css';
-import {activeProfile,setPlannerSettings,updateLynes} from '../workspace';
-import {applyToTeam,exportLibrary,exportLyne,freeSpot,importLibrary,importLyne,moveItem,nodeBattle,removeAnnotation,removeTurns,setNodeBattle,shiftLyne,snap,teamChanges,upsertAnnotation} from '../lyne';
+import {activeProfile,currentAttempt,setLoaded,setPlannerSettings,updateLynes} from '../workspace';
+import {readiness} from '../readiness';
+import {LibraryPanel} from './LibraryPanel';
+import {applyToTeam,recordedToLyne,exportLibrary,exportLyne,freeSpot,importLibrary,importLyne,moveItem,nodeBattle,removeAnnotation,removeTurns,setNodeBattle,shiftLyne,snap,teamChanges,upsertAnnotation} from '../lyne';
 import {TeamDrawer} from './TeamDrawer';
 import {EnemyColumn} from './EnemyColumn';
 import {PlannerActions,nodeTypes} from './nodes';
@@ -34,11 +36,11 @@ const overlaps=(a1,a2,b1,b2)=>a1<b2&&b1<a2;
  * Canvas nodes for all lynes. An expanded (level 2) node grows; nodes to its right and below
  * move out of its way on screen only, their saved positions stay.
  */
-function buildFlow(lynes,focus,copied,expanded,grow,sizes) {
+function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded) {
   const nodes=[],edges=[];
   for(const l of lynes){
     const sel=l.id===focus?.lyneId, isExp=id=>expanded&&expanded.lyneId===l.id&&expanded.nodeId===id;
-    nodes.push({id:flowId(l,'start','start'),type:'start',position:l.start.pos,data:{lyne:l,selected:sel,copied:copied===l.id,expanded:isExp('start')}});
+    nodes.push({id:flowId(l,'start','start'),type:'start',position:l.start.pos,data:{lyne:l,selected:sel,copied:copied===l.id,expanded:isExp('start'),loaded:loaded.has(l.id)}});
     const ids=new Set(l.nodes.map(n=>n.id));
     for(const n of l.nodes){
       const id=flowId(l,'turn',n.id), parent=n.parent&&ids.has(n.parent)?flowId(l,'turn',n.parent):flowId(l,'start','start');
@@ -64,7 +66,11 @@ function buildFlow(lynes,focus,copied,expanded,grow,sizes) {
 
 function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const profile=activeProfile(ws), lynes=profile.lynes??NONE, grid=profile.planner?.grid??true;
-  const run=ws.profiles.find(p=>p.id===profile.id).attempts.at(-1).run;
+  const attempt=currentAttempt(ws), run=attempt.run;
+  const loaded=useMemo(()=>new Set(run.loadedLynes??[]),[run.loadedLynes]);
+  const onlyLoaded=!!profile.planner?.onlyLoaded;
+  const shown=useMemo(()=>onlyLoaded?lynes.filter(l=>loaded.has(l.id)||l.readOnly):lynes,[lynes,loaded,onlyLoaded]);
+  const [library,setLibrary]=useState(false);
   const [focus,setFocus]=useState(null),[copied,setCopied]=useState(null),[expanded,setExpanded]=useState(null),[drawer,setDrawer]=useState(true);
   const selectedLyne=focus?.lyneId;
   const setSelectedLyne=id=>setFocus(id?{lyneId:id,nodeId:'start'}:null);
@@ -75,7 +81,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const measured=expandedFlowId&&nodes.find(n=>n.id===expandedFlowId)?.measured;
   const dw=measured&&base.current?Math.max(0,Math.round(measured.width-base.current.w)):0, dh=measured&&base.current?Math.max(0,Math.round(measured.height-base.current.h)):0;
   for(const n of nodes)if(n.measured&&n.id!==expandedFlowId)sizes.current.set(n.id,{w:n.measured.width,h:n.measured.height});
-  const flow=useMemo(()=>buildFlow(lynes,focus,copied,expanded,{dw,dh,base:base.current},sizes.current),[lynes,focus,copied,expanded,dw,dh]);
+  const flow=useMemo(()=>buildFlow(shown,focus,copied,expanded,{dw,dh,base:base.current},sizes.current,loaded),[shown,focus,copied,expanded,dw,dh,loaded]);
   const rf=useReactFlow(), wrapper=useRef(), fileInput=useRef();
   const [folder,setFolder]=useState(null),[folderVersion,setFolderVersion]=useState(0);
   useEffect(()=>{if(pictureSupport())db().then(d=>folderHandle(d,false)).then(h=>h&&setFolder(h)).catch(()=>{});},[]);
@@ -115,6 +121,8 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
         updateLyne(lyne.id,l=>changed.reduce((acc,c)=>applyToTeam(acc,c.m.id,Object.fromEntries(c.fields.map(f=>[f,c.m[f]])),now()),l));
     },
     folderVersion,
+    toggleLoaded:lyne=>toggleLoaded(lyne),
+    checkReady:lyne=>readiness(lyne.start.battle.team,party,lyne.start.battle.active??0),
     pictureFor:async name=>{
       if(!name)return undefined;
       const h=folder??(pictureSupport()?await folderHandle(await db(),false):undefined);
@@ -122,6 +130,25 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     },
     chooseFolder:()=>pickFolder(),
   };
+  async function toggleLoaded(lyne) {
+    const on=loaded.has(lyne.id);
+    const ok=await confirm(on?`Unload “${lyne.name}” from attempt ${attempt.number}? It stays in the library.`:`Load “${lyne.name}” into attempt ${attempt.number}? It will be used as the plan for ${lyne.name} in this attempt.`,on?'Unload':'Load');
+    if(ok)update(w=>setLoaded(w,attempt.id,on?[...loaded].filter(id=>id!==lyne.id):[...loaded,lyne.id]));
+  }
+  function show(lyne) {
+    setLibrary(false);setFocus({lyneId:lyne.id,nodeId:'start'});
+    if(onlyLoaded&&!loaded.has(lyne.id)&&!lyne.readOnly)update(w=>setPlannerSettings(w,profile.id,{onlyLoaded:false}));
+    setTimeout(()=>rf.setCenter(lyne.start.pos.x+350,lyne.start.pos.y+160,{zoom:0.9,duration:500}),60);
+  }
+  const recorded=Object.values(run.recorded??{}).filter(r=>r?.length>1).map(r=>{
+    const open=lynes.find(l=>l.recordedFrom===r[0].id);
+    return {id:r[0].id,rec:r,open,turns:r.length-1,name:(r[0].battle.trainerName||'Wild '+(r[0].battle.foes[0]?.species||''))+' (recorded)'};
+  }).reverse();
+  function openRecorded(r) {
+    if(r.open)return show(r.open);
+    const lyne=recordedToLyne(r.rec,{id:crypto.randomUUID(),name:r.name,trainerId:r.rec[0].key,pos:freeSpot(lynes),now:now()});
+    update(w=>updateLynes(w,profile.id,ls=>[...ls,lyne]));show(lyne);
+  }
   async function pickFolder() {
     if(!pictureSupport()){setMessage('Pictures need Chrome or Edge (folder access).');return undefined;}
     try{const h=await chooseFolder(await db());setFolder(h);setFolderVersion(v=>v+1);return h;}catch{return undefined;}
@@ -199,9 +226,16 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
             title={folder?'Saved in folder “'+folder.name+'”':'You will be asked for a folder to keep pictures in'}>Add picture</button>
           <input ref={fileInput} type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f)addPicture(f);e.target.value='';}}/>
           <label className="toggle"><input type="checkbox" checked={grid} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{grid:e.target.checked}))}/>Snap to grid</label>
-          <button onClick={()=>setImporting(v=>!v)} aria-expanded={importing}>Import</button>
-          <button onClick={downloadLibrary} disabled={!lynes.length}>Export all</button>
-          {pictureSupport() && <button className="minimal" onClick={pickFolder} title="Folder for pictures on the canvas">{folder?'Pictures: '+folder.name:'Picture folder…'}</button>}
+          <button onClick={()=>setLibrary(v=>!v)} aria-expanded={library}>Library</button>
+          <label className="toggle" title={'Show only lynes loaded into attempt '+attempt.number}><input type="checkbox" checked={onlyLoaded} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{onlyLoaded:e.target.checked}))}/>Only loaded</label>
+          <details className="planner-more">
+            <summary className="button">More</summary>
+            <div className="planner-more-menu" onClick={e=>e.target.closest('button')&&e.currentTarget.parentElement.removeAttribute('open')}>
+              <button onClick={()=>setImporting(v=>!v)} aria-expanded={importing}>Import…</button>
+              <button onClick={downloadLibrary} disabled={!lynes.length}>Export all lynes</button>
+              {pictureSupport() && <button onClick={pickFolder} title="Folder for pictures on the canvas">{folder?'Picture folder: '+folder.name:'Choose picture folder…'}</button>}
+            </div>
+          </details>
           {message && <span className="muted planner-message" role="status">{message}<button className="minimal" aria-label="Dismiss" onClick={()=>setMessage('')}>✕</button></span>}
         </Panel>
         <Panel position="bottom-center" className="planner-import" data-open={importing||undefined} aria-hidden={!importing}>
@@ -214,6 +248,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
         {!lynes.length && <Panel position="top-center" className="planner-empty"><p>No lynes yet.</p><button className="primary" onClick={()=>setPicker(true)}>Pick a trainer to start</button></Panel>}
       </ReactFlow>
       <TrainerPicker run={run} open={picker} onPick={pick} onClose={()=>setPicker(false)}/>
+      <LibraryPanel open={library} onClose={()=>setLibrary(false)} lynes={lynes} loaded={loaded} attempt={attempt} onShow={show} onToggle={toggleLoaded} recorded={recorded} onOpenRecorded={openRecorded}/>
     </div>
     <EnemyColumn lyne={focusLyne} battle={focusBattle} readOnly={focusLyne?.readOnly} onPick={i=>editFocus(b=>({...b,opponent:i}))}/>
     </div>
