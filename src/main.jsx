@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
+import {effectiveness,familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
 import {attemptForSave,currentAttempt,observe,trackEncounters,updateRun} from './workspace';
 import {recordBattle,revive} from './runEvents';
@@ -144,6 +144,7 @@ function Main({store}) {
         next=updateRun(next,lineAttempt,r=>recordBattle(r,b,{
           areaKey:area&&claimKey(area),trainerId:trainer?.id,trainerName:trainer?.name||b.trainerName,
           trainerIndex:id=>trainers.findIndex(t=>t.id===id),
+          effectiveness,
           isDupe:species=>[...r.party,...r.box,...Object.values(r.claims).filter(c=>c.outcome==='Caught')].some(m=>familyFor(m.species)===familyFor(species)),
         }));
         if(observation.phase==='outside'){finish();continue;}

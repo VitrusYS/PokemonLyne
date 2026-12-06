@@ -109,5 +109,43 @@ test('KOs are credited to the active Pokémon and its move; moves count once per
   run = recordBattle(run, active(own('Pound'), [mon('Poochyena', 'e1', 0)], 'trainer', 0, 3), calvin, T);
   const ko = run.events?.find((e) => e.kind === 'ko') as any;
   assert.deepEqual([ko.species, ko.nickname, ko.move, ko.foe], ['Treecko', 'Leafy', 'Pound', 'Poochyena']);
-  assert.deepEqual(run.moveUses, { Absorb: 1, Pound: 1 });
+  assert.deepEqual(run.moveStats, { Absorb: { uses: 1, damage: 60, biggest: 60 }, Pound: { uses: 1, damage: 40, biggest: 40 } });
+  const leafy = run.monStats?.p1;
+  assert.equal(leafy?.kos, 1);
+  assert.equal(leafy?.dealt, 100);
+  assert.equal(leafy?.biggestDealt, 60);
+  assert.equal(leafy?.turns, 2);
+  assert.equal(leafy?.fights, 1);
+});
+
+test('turn tally: damage taken, healing from the bag, status, boosts, consumed items, close calls, OHKO and fight summary', () => {
+  const me = (hp: number, extra: Partial<Mon> = {}) => [mon('Treecko', 'p1', hp, { battleStats: { hp: 40, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 }, item: 'Oran Berry', ...extra })];
+  const foe = (hp: number, extra: Partial<Mon> = {}) => [mon('Poochyena', 'e1', hp, { battleStats: { hp: 20, atk: 20, def: 20, spa: 20, spd: 20, spe: 20 }, ...extra }), mon('Lillipup', 'e2')];
+  const step = (b: Battle, readiness?: string) => ({ ...b, liveInfo: { ...b.liveInfo!, ...(readiness ? { readiness } : {}) } }) as Battle;
+  let run = recordBattle(emptyRun(), active(me(100), foe(100), 'trainer', 0, 1), calvin, T);
+  // Turn 1: took 20 of 40 HP, got burned, ate the berry, raised Attack by 1.
+  run = recordBattle(run, step(active(me(50, { status: 'brn', item: '', boosts: { hp: 0, atk: 1, def: 0, spa: 0, spd: 0, spe: 0 } }), foe(100), 'trainer', 0, 2), 'bag'), calvin, T);
+  // Turn 2: used a potion from the bag (+12 HP), no move.
+  run = recordBattle(run, active(me(80, { status: 'brn', item: '', boosts: { hp: 0, atk: 1, def: 0, spa: 0, spd: 0, spe: 0 } }), foe(100), 'trainer', 0, 3), calvin, T);
+  // Turn 3: one-hit KO with Pound, while being hit down to 10%.
+  run = recordBattle(run, active(me(10, { status: 'brn', item: '', previousMove: 'Pound', boosts: { hp: 0, atk: 1, def: 0, spa: 0, spd: 0, spe: 0 } }), foe(0, { status: '' }), 'trainer', 0, 4), calvin, T);
+  const s = run.monStats!.p1;
+  assert.deepEqual(
+    { taken: s.taken, healed: s.healed, statusTaken: s.statusTaken, boosts: s.boosts, itemsUsed: s.itemsUsed, ohkos: s.ohkos, clutch: s.clutchKos, close: s.closeCalls, kos: s.kos, dealt: s.dealt },
+    { taken: 48, healed: 12, statusTaken: 1, boosts: 1, itemsUsed: 1, ohkos: 1, clutch: 1, close: 1, kos: 1, dealt: 20 },
+  );
+  assert.deepEqual(run.itemUses, { 'Oran Berry': 1 });
+  assert.equal(run.bagUses, 1);
+  run = recordBattle(run, exit(me(10), [mon('Poochyena', 'e1', 0), mon('Lillipup', 'e2', 0)], 'trainer'), calvin, T);
+  const fight = run.events?.find((e) => e.kind === 'fight') as any;
+  assert.deepEqual([fight.turns, fight.dealt, fight.taken, fight.deaths, fight.kos], [3, 20, 48, 0, 1]);
+});
+
+test('the final blow is counted even when the next foe is already in front', () => {
+  const me = [mon('Treecko', 'p1', 100, { previousMove: 'Pound', battleStats: { hp: 40, atk: 1, def: 1, spa: 1, spd: 1, spe: 1 } })];
+  const foes = (a: number, b: number) => [mon('Poochyena', 'e1', a, { battleStats: { hp: 20, atk: 1, def: 1, spa: 1, spd: 1, spe: 1 } }), mon('Lillipup', 'e2', b)];
+  let run = recordBattle(emptyRun(), active(me, foes(50, 100), 'trainer', 0, 1), calvin, T);
+  run = recordBattle(run, active(me, foes(0, 100), 'trainer', 1, 2), calvin, T);
+  assert.equal(run.monStats?.p1.dealt, 10);
+  assert.equal(run.monStats?.p1.kos, 1);
 });

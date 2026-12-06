@@ -27,6 +27,12 @@ export const natureTitle = (nature, stat) => {
   const tone = natureTone(nature, stat);
   return tone ? `${tone === 'up' ? 'Raised' : 'Lowered'} by ${nature} nature` : undefined;
 };
+/** Type effectiveness multiplier of a move against defending types, or undefined if unknown. */
+export function effectiveness(move, defTypes) {
+  const type = gen.moves.get(keyOf(move))?.type, attack = type && gen.types.get(keyOf(type));
+  if (!attack || !defTypes?.length) return undefined;
+  return defTypes.reduce((n, t) => n * (attack.effectiveness[t] ?? 1), 1);
+}
 export const areaFor = name => areas.find(area => keyOf(area.name) === keyOf(name));
 export const rosterFor = trainer => trainer?.calculatorNames.map(trainerRoster).find(Boolean) || trainerRoster(trainer?.name || '') || [];
 export const speciesFor = name => gen.species.get(keyOf(name)) || gen.species.get(keyOf(name.replace(/-A$/, '-Alola').replace(/-G$/, '-Galar').replace(/-H$/, '-Hisui')));

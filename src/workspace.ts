@@ -1,7 +1,7 @@
 // Profiles own numbered attempts. Every profile follows the same Nuzlocke rules.
 // All functions are pure: they return a new workspace and never mutate their input.
 import type { Battle, Mon } from './engine';
-import type { CurrentFight, Death, RunEvent } from './runEvents';
+import type { CurrentFight, Death, MonStat, MoveStat, RunEvent } from './runEvents';
 
 export type RunData = {
   cursor: number;
@@ -21,8 +21,16 @@ export type RunData = {
   /** Dead Pokémon by id. Nuzlocke rules: fainted means dead until the player revives it. */
   deaths?: Record<string, Death>;
   currentFight?: CurrentFight;
-  /** How often each of the player's moves was used, counted per turn. */
+  /** Older per-move counter; newer data lives in moveStats. */
   moveUses?: Record<string, number>;
+  monStats?: Record<string, MonStat>;
+  moveStats?: Record<string, MoveStat>;
+  /** Held items consumed in battle, by item. */
+  itemUses?: Record<string, number>;
+  /** Healing from the bag in battle (estimated). */
+  bagUses?: number;
+  /** First Pokémon seen in this attempt. */
+  starter?: string;
 };
 export type AttemptStatus = 'active' | 'wiped' | 'ended' | 'reset';
 export type Attempt = {
@@ -262,7 +270,12 @@ export function observe(ws: Workspace, battle: Battle, now = Date.now(), playerN
     return { ws: { ...ws, prompt: { kind: 'reset', attemptId: attempt.id } }, attemptId: attempt.id, recording: false };
   }
   if (party.length)
-    ws = updateRun(ws, attempt.id, (r) => ({ ...r, party: withDeaths(party, r), ...(pcComplete ? { box: withDeaths(box, r) } : {}) }));
+    ws = updateRun(ws, attempt.id, (r) => ({
+      ...r,
+      party: withDeaths(party, r),
+      ...(pcComplete ? { box: withDeaths(box, r) } : {}),
+      ...(!r.starter && !r.party.length && !r.box.length ? { starter: party[0].species } : {}),
+    }));
   return { ws, attemptId: attempt.id, recording: true };
 }
 
