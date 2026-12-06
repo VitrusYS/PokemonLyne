@@ -8,6 +8,20 @@ import {PlannerActions,nodeTypes} from './nodes';
 import {TrainerPicker} from './TrainerPicker';
 import {addLyne,lyneUpdater} from './ops';
 import {planFor} from './planFor';
+import {openDatabase} from '../storage';
+import {chooseFolder,folderHandle,pictureSupport,pictureUrl,savePicture} from '../pictures';
+
+let database;
+const db=()=>(database??=openDatabase());
+/** Fits a picture into 360×360 at most, keeping its shape. */
+function imageSize(file) {
+  return new Promise(resolve=>{
+    const img=new Image(), url=URL.createObjectURL(file);
+    img.onload=()=>{const k=Math.min(1,360/Math.max(img.naturalWidth,img.naturalHeight));resolve({w:Math.round(img.naturalWidth*k),h:Math.round(img.naturalHeight*k)});URL.revokeObjectURL(url);};
+    img.onerror=()=>{resolve({w:320,h:220});URL.revokeObjectURL(url);};
+    img.src=url;
+  });
+}
 
 const GRID=24, NONE=[];
 const flowId=(lyne,kind,id)=>lyne.id+'|'+kind+'|'+id;
@@ -36,7 +50,9 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const [picker,setPicker]=useState(false),[importing,setImporting]=useState(false),[importText,setImportText]=useState(''),[message,setMessage]=useState('');
   const flow=useMemo(()=>buildFlow(lynes,selectedLyne,copied),[lynes,selectedLyne,copied]);
   const [nodes,setNodes,onNodesChange]=useNodesState(flow.nodes);
-  const rf=useReactFlow(), wrapper=useRef();
+  const rf=useReactFlow(), wrapper=useRef(), fileInput=useRef();
+  const [folder,setFolder]=useState(null),[folderVersion,setFolderVersion]=useState(0);
+  useEffect(()=>{if(pictureSupport())db().then(d=>folderHandle(d,false)).then(h=>h&&setFolder(h)).catch(()=>{});},[]);
   useEffect(()=>{setNodes(old=>{const sel=new Set(old.filter(n=>n.selected).map(n=>n.id));return flow.nodes.map(n=>sel.has(n.id)?{...n,selected:true}:n);});},[flow]);
   const updateLyne=lyneUpdater(update,setUndo), now=()=>Date.now();
   const center=()=>{const r=wrapper.current.getBoundingClientRect();return snap(rf.screenToFlowPosition({x:r.left+r.width/2,y:r.top+r.height/2}),GRID,grid);};
@@ -51,7 +67,31 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     removeTurn:(lyneId,id)=>updateLyne(lyneId,l=>removeTurns(l,id,now()),'Planned turns deleted'),
     saveAnnotation:(lyneId,a)=>updateLyne(lyneId,l=>upsertAnnotation(l,a,now())),
     removeAnnotation:(lyneId,id)=>updateLyne(lyneId,l=>removeAnnotation(l,id,now()),'Note removed'),
+    folderVersion,
+    pictureFor:async name=>{
+      if(!name)return undefined;
+      const h=folder??(pictureSupport()?await folderHandle(await db(),false):undefined);
+      return h?pictureUrl(h,name):undefined;
+    },
+    chooseFolder:()=>pickFolder(),
   };
+  async function pickFolder() {
+    if(!pictureSupport()){setMessage('Pictures need Chrome or Edge (folder access).');return undefined;}
+    try{const h=await chooseFolder(await db());setFolder(h);setFolderVersion(v=>v+1);return h;}catch{return undefined;}
+  }
+  async function addPicture(file) {
+    const id=targetLyne();
+    if(!id){setMessage('Create a start node first; pictures belong to a lyne.');return;}
+    let h=folder??await folderHandle(await db(),true);
+    if(!h)h=await pickFolder();
+    if(!h)return;
+    setFolder(h);
+    try{
+      const [name,size]=await Promise.all([savePicture(h,file),imageSize(file)]);
+      const c=center();
+      updateLyne(id,l=>upsertAnnotation(l,{id:crypto.randomUUID(),kind:'image',pos:snap({x:c.x-size.w/2,y:c.y-size.h/2},GRID,grid),size,file:name,text:file.name},now()));
+    }catch{setMessage('The picture could not be saved in the folder.');}
+  }
   function addAnnotation(kind) {
     const id=targetLyne();
     if(!id){setMessage('Create a start node first; notes belong to a lyne.');return;}
@@ -100,9 +140,13 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
           <button className="primary" onClick={()=>setPicker(true)}>New start node</button>
           <button onClick={()=>addAnnotation('note')}>Add note</button>
           <button onClick={()=>addAnnotation('text')}>Add text</button>
+          <button onClick={()=>pictureSupport()?fileInput.current.click():setMessage('Pictures need Chrome or Edge (folder access).')}
+            title={folder?'Saved in folder “'+folder.name+'”':'You will be asked for a folder to keep pictures in'}>Add picture</button>
+          <input ref={fileInput} type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f)addPicture(f);e.target.value='';}}/>
           <label className="toggle"><input type="checkbox" checked={grid} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{grid:e.target.checked}))}/>Snap to grid</label>
           <button onClick={()=>setImporting(v=>!v)} aria-expanded={importing}>Import</button>
           <button onClick={downloadLibrary} disabled={!lynes.length}>Export all</button>
+          {pictureSupport() && <button className="minimal" onClick={pickFolder} title="Folder for pictures on the canvas">{folder?'Pictures: '+folder.name:'Picture folder…'}</button>}
           {message && <span className="muted planner-message" role="status">{message}<button className="minimal" aria-label="Dismiss" onClick={()=>setMessage('')}>✕</button></span>}
         </Panel>
         <Panel position="top-center" className="planner-import" data-open={importing||undefined} aria-hidden={!importing}>

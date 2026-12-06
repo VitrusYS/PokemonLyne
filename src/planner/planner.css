@@ -73,3 +73,7 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .trainer-picker .picker-art .trainer-art{width:40px;height:48px}
 .trainer-picker .picker-name{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}
 .trainer-picker .picker-name .muted{font-size:12px}
+
+.lyne-image{border-radius:8px;overflow:visible}
+.lyne-image img{width:100%;height:100%;object-fit:contain;border-radius:8px;display:block;background:#151917}
+.lyne-image-missing{width:100%;height:100%;display:grid;place-content:center;gap:8px;text-align:center;padding:10px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);background:var(--panel);font-size:12px}
