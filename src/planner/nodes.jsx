@@ -60,8 +60,8 @@ export const StartNode=memo(function StartNode({data}) {
       {lyne.readOnly && <span className="tag">Recorded</span>}
     </header>
     <div className="lyne-teams">
-      <div title="Your team">{battle.team.map((m,i)=><Sprite key={m.id||i} name={m.species} size={30}/>)}</div>
-      <div title="Their team">{battle.foes.map((m,i)=><Sprite key={m.id||i} name={m.species} size={30}/>)}</div>
+      <div title="Your team">{battle.team.map((m,i)=><Sprite key={m.id||i} name={m.species} size={36}/>)}</div>
+      <div title="Their team">{battle.foes.map((m,i)=><Sprite key={m.id||i} name={m.species} size={36}/>)}</div>
     </div>
     <Matchup battle={battle}/>
     <Expandable data={data} nodeId="start" battle={battle}/>
