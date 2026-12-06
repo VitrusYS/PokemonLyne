@@ -168,3 +168,16 @@ test('a catch seen after the exit replaces the automatic Failed, but not a manua
   const m = caught(withRun({ ...manual, party: [mon('Treecko'), { ...mon('Poochyena'), id: 'c1' }] }), manual);
   assert.equal(currentAttempt(m).run.claims.route101.outcome, 'Failed');
 });
+
+test('old per-trainer lines move into the profile library once, loaded in their attempt', async () => {
+  const { migrateLines, initialWorkspace, currentAttempt: cur, loadedLynes } = await import('../src/workspace');
+  const battle = { mode: 'rnb', team: [], foes: [], active: 0, opponent: 0 } as any;
+  const ws = initialWorkspace(1, { lines: { t1: [{ id: 'x', parent: 'obs', battle }], t2: [{ id: 'y', battle }], t3: [] } } as any);
+  let i = 0;
+  const o = { battleFor: (_k: string, n: any[]) => n[0].battle, nameFor: (k: string) => k, trainerIdFor: (k: string) => k, newId: () => 'n' + i++, now: 2 };
+  const once = migrateLines(ws, o), twice = migrateLines(once, o);
+  assert.equal(once.profiles[0].lynes!.length, 2);
+  assert.deepEqual(cur(once).run.lines, {});
+  assert.deepEqual(loadedLynes(once, cur(once).id).map((l) => l.trainerId), ['t1', 't2']);
+  assert.equal(twice, once);
+});

@@ -1,6 +1,7 @@
 // Browser persistence for the workspace. IndexedDB keeps profile metadata in one record and each
 // attempt's run in its own record, so ordinary saves only write what changed.
 import { initialWorkspace, validateWorkspace, type Attempt, type RunData, type Workspace } from './workspace';
+import type { Lyne } from './lyne';
 
 const DB_NAME = 'pokemon-lyne';
 const STORE = 'records';
@@ -33,10 +34,14 @@ export function openDatabase(factory: IDBFactory = indexedDB, name = DB_NAME) {
   return request(open);
 }
 
+// Lynes hold battle snapshots for every planned turn, so each is its own record too.
 const strip = (ws: Workspace): Meta['workspace'] => ({
   ...ws,
-  profiles: ws.profiles.map((p) => ({ ...p, attempts: p.attempts.map(({ run, ...a }) => a) })),
+  profiles: ws.profiles.map(({ lynes, ...p }) => ({ ...p, lyneIds: (lynes ?? []).map((l) => l.id), attempts: p.attempts.map(({ run, ...a }) => a) })),
 });
+const lyneKey = (profileId: string, lyneId: string) => `lyne:${profileId}:${lyneId}`;
+const lynesByKey = (ws: Workspace | undefined) =>
+  new Map<string, Lyne>(ws?.profiles.flatMap((p) => (p.lynes ?? []).map((l): [string, Lyne] => [lyneKey(p.id, l.id), l])) ?? []);
 const runsById = (ws: Workspace | undefined) =>
   new Map<string, RunData>(ws?.profiles.flatMap((p) => p.attempts.map((a): [string, RunData] => [a.id, a.run])) ?? []);
 // Recorded fights hold a full battle snapshot per turn and grow all run long, so each one is its
@@ -61,9 +66,12 @@ export async function loadWorkspace(db: IDBDatabase, legacy?: Pick<Storage, 'get
       const lines = await Promise.all((recordedIds ?? []).map(async (id) => [id, await request(store.get(lineKey(attemptId, id)))] as const));
       return { ...run, recorded: { ...(inline ?? {}), ...Object.fromEntries(lines.filter(([, line]) => line)) } };
     };
+    const readLynes = async (p: any): Promise<Lyne[]> =>
+      (await Promise.all((p.lyneIds ?? []).map((id: string) => request(store.get(lyneKey(p.id, id)))))).filter(Boolean) as Lyne[];
     const profiles = await Promise.all(
-      meta.workspace.profiles.map(async (p: any) => ({
+      meta.workspace.profiles.map(async ({ lyneIds, ...p }: any) => ({
         ...p,
+        lynes: await readLynes({ ...p, lyneIds }),
         attempts: await Promise.all(p.attempts.map(async (a: Omit<Attempt, 'run'>) => ({ ...a, run: await readRun(a.id) }))),
       })),
     );
@@ -105,11 +113,15 @@ export async function saveWorkspace(db: IDBDatabase, ws: Workspace, previous: Wo
       store.delete('run:' + id);
       for (const lineId of Object.keys(run.recorded ?? {})) store.delete(lineKey(id, lineId));
     }
+  const lynesBefore = lynesByKey(previous), lynesAfter = lynesByKey(ws);
+  for (const [key, lyne] of lynesAfter) if (lynesBefore.get(key) !== lyne) store.put(lyne, key);
+  for (const key of lynesBefore.keys()) if (!lynesAfter.has(key)) store.delete(key);
   if (!previous) {
     // Full replace (first save or backup restore): remove records of attempts or fights that no longer exist.
     const keys = (await request(store.getAllKeys())) as string[];
     for (const key of keys) {
       if (key.startsWith('run:') && !after.has(key.slice(4))) store.delete(key);
+      if (key.startsWith('lyne:') && !lynesAfter.has(key)) store.delete(key);
       if (key.startsWith('rec:')) {
         const [, attemptId, lineId] = key.split(':');
         if (!after.get(attemptId)?.recorded?.[lineId]) store.delete(key);
