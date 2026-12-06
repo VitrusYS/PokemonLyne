@@ -31,6 +31,8 @@ export type RunData = {
   bagUses?: number;
   /** First Pokémon seen in this attempt. */
   starter?: string;
+  /** PC box names as the game shows them. */
+  pcBoxes?: { index: number; name: string; wallpaper: number }[];
 };
 export type AttemptStatus = 'active' | 'wiped' | 'ended' | 'reset';
 export type Attempt = {
@@ -273,7 +275,7 @@ export function observe(ws: Workspace, battle: Battle, now = Date.now(), playerN
     ws = updateRun(ws, attempt.id, (r) => ({
       ...r,
       party: withDeaths(party, r),
-      ...(pcComplete ? { box: withDeaths(box, r) } : {}),
+      ...(pcComplete ? { box: withDeaths(box, r), ...(battle.pc?.boxes?.length ? { pcBoxes: battle.pc.boxes } : {}) } : {}),
       ...(!r.starter && !r.party.length && !r.box.length ? { starter: party[0].species } : {}),
     }));
   return { ws, attemptId: attempt.id, recording: true };
