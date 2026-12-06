@@ -99,3 +99,14 @@ test('dead Pokémon stay dead in the team after healing until revived', () => {
   assert.equal(revived.deaths?.p1, undefined);
   assert.equal(revived.events?.at(-1)?.kind, 'revive');
 });
+
+test('KOs are credited to the active Pokémon and its move; moves count once per turn', () => {
+  const own = (move?: string) => [mon('Treecko', 'p1', 100, { nickname: 'Leafy', previousMove: move })];
+  let run = recordBattle(emptyRun(), active(own(), [mon('Poochyena', 'e1')], 'trainer', 0, 1), calvin, T);
+  run = recordBattle(run, active(own('Absorb'), [mon('Poochyena', 'e1', 40)], 'trainer', 0, 2), calvin, T);
+  run = recordBattle(run, active(own('Absorb'), [mon('Poochyena', 'e1', 40)], 'trainer', 0, 2), calvin, T);
+  run = recordBattle(run, active(own('Pound'), [mon('Poochyena', 'e1', 0)], 'trainer', 0, 3), calvin, T);
+  const ko = run.events?.find((e) => e.kind === 'ko') as any;
+  assert.deepEqual([ko.species, ko.nickname, ko.move, ko.foe], ['Treecko', 'Leafy', 'Pound', 'Poochyena']);
+  assert.deepEqual(run.moveUses, { Absorb: 1, Pound: 1 });
+});

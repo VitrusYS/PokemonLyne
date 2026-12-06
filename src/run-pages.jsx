@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
+import {computeStats} from './stats';
 import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
 import {pokemon} from './engine';
 import movePP from './data/move-pp.json';
@@ -27,7 +28,12 @@ function EncounterSprites({area,run,limit}) {
 }
 function Stats({run}) {
   const [stat,setStat]=useState(0), [paused,pause]=useState(false);
-  const data=[['Trainer wins',Object.keys(run.wins).length],['Pokémon caught',Object.values(run.claims).filter(c=>c.outcome==='Caught').length],['Missed encounters',Object.values(run.claims).filter(c=>c.outcome==='Failed').length]];
+  const s=computeStats([{status:'active',run}]);
+  const data=[['Trainer wins',s.wins],['Pokémon caught',s.caught],
+    ...(s.koLeaders[0]?[[`KOs · ${s.koLeaders[0].label}`,s.koLeaders[0].count]]:[]),
+    ...(s.moves[0]?[[`Uses · ${s.moves[0].label}`,s.moves[0].count]]:[]),
+    ...(s.deaths?[['Deaths',s.deaths]]:[]),
+    ['Missed encounters',s.failed]];
   useEffect(()=>{if(paused || matchMedia('(prefers-reduced-motion: reduce)').matches)return;const id=setInterval(()=>setStat(i=>(i+1)%data.length),5500);return()=>clearInterval(id);},[paused,data.length]);
   return <section className="panel stat-panel"><header><a href={pathFor('stats')}><h2>Run Stats</h2></a>
       <button className="minimal" onClick={()=>pause(v=>!v)} aria-pressed={paused}>{paused?'Resume':'Pause'}</button></header>

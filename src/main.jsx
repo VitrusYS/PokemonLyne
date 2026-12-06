@@ -5,6 +5,7 @@ import {useBridge,useWorkspace} from './state';
 import {attemptForSave,currentAttempt,observe,trackEncounters,updateRun} from './workspace';
 import {recordBattle,revive} from './runEvents';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
+import {StatsPage} from './stats-page';
 import {AreaIndex,Overview,RoutePage,Timeline,TrainerPage} from './run-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
 import {BattleLine,LivePage,Planner,observedEvents} from './battle-pages';
@@ -189,7 +190,7 @@ function Main({store}) {
     {Object.entries(run.lines).map(([key,nodes])=><section className="panel section-gap" key={key}><h2>{trainers.find(t=>t.id===key)?.name||'Battle plan'}</h2><BattleLine planned={nodes} onLoad={node=>load(node,key)}/></section>)}
     {Object.entries(run.recorded).reverse().map(([key,nodes])=><section className="panel section-gap" key={key}><h2>{nodes[0].battle.trainerName||nodes[0].battle.foes[0]?.species||'Recorded battle'}</h2>
       <BattleLine observed={nodes} planned={(run.lines[nodes[0].key]||[]).filter(n=>nodes.some(obs=>obs.id===n.parent))} onLoad={node=>load(node,nodes[0].key)}/></section>)}</>;
-  else if(page==='stats')body=<><Heading title="Run Stats"/><div className="fact-grid">{[['Trainer wins',Object.keys(run.wins).length],['Caught',Object.values(run.claims).filter(c=>c.outcome==='Caught').length],['Missed',Object.values(run.claims).filter(c=>c.outcome==='Failed').length]].map(([text,num])=><div className="panel" key={text}><strong>{num}</strong><h2>{text}</h2></div>)}</div></>;
+  else if(page==='stats')body=<StatsPage ws={ws}/>;
   else if(page==='profiles')body=<ProfilesPage ws={ws} update={update} replace={store.replace}/>;
   else if(page==='credits')body=<Credits/>;
   else if(['pokemon','item'].includes(page)&&id)body=<ReferencePage {...{page}} name={id}/>;

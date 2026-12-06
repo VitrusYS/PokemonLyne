@@ -19,7 +19,8 @@ export type RunEvent =
   | { kind: 'fight'; at: number; startedAt: number; trainerId?: string; trainerName?: string; result: 'won' | 'lost' }
   | ({ kind: 'death' } & Death)
   | { kind: 'encounter'; at: number; areaKey: string; species: string; outcome: 'Caught' | 'Failed'; reason?: string }
-  | { kind: 'revive'; at: number; monId: string; species: string };
+  | { kind: 'revive'; at: number; monId: string; species: string }
+  | { kind: 'ko'; at: number; monId: string; species: string; nickname?: string; move?: string; foe: string; trainerId?: string; areaKey?: string };
 
 /** The fight in progress, kept with the run so a reload mid-battle does not lose it. */
 export type CurrentFight = {
@@ -32,6 +33,9 @@ export type CurrentFight = {
   foeIds: string[];
   /** Player HP seen last, to notice the moment a Pokémon faints. */
   playerHp: Record<string, number>;
+  /** Foe HP seen last, to credit KOs. */
+  foeHp?: Record<string, number>;
+  lastTurn?: number;
   activeFoe?: Killer;
 };
 
@@ -94,8 +98,28 @@ export function recordBattle(run: RunData, battle: Battle, ctx: BattleContext = 
     const attacker = { ...fight, activeFoe: killerFrom(battle) ?? fight.activeFoe };
     for (const mon of battle.team ?? [])
       if (mon.hp <= 0 && (fight.playerHp[mon.id] ?? 1) > 0) next = recordDeath(next, mon, attacker, now, battle.turn);
+    // A foe dropping to 0 HP is a KO for our active Pokémon and the move it last used.
+    const own = battle.team?.[battle.active];
+    for (const foe of battle.foes ?? [])
+      if (own && foe.hp <= 0 && (fight.foeHp?.[foe.id] ?? 1) > 0)
+        next = pushEvent(next, {
+          kind: 'ko',
+          at: now,
+          monId: own.id,
+          species: own.species,
+          ...(own.nickname ? { nickname: own.nickname } : {}),
+          ...(own.previousMove ? { move: own.previousMove } : {}),
+          foe: foe.species,
+          ...(fight.trainerId ? { trainerId: fight.trainerId } : {}),
+          ...(fight.areaKey ? { areaKey: fight.areaKey } : {}),
+        });
+    // Count each move once per turn, when the turn counter moves on.
+    if (own?.previousMove && battle.turn && fight.lastTurn && battle.turn > fight.lastTurn)
+      next = { ...next, moveUses: { ...(next.moveUses ?? {}), [own.previousMove]: (next.moveUses?.[own.previousMove] ?? 0) + 1 } };
     fight = {
       ...fight,
+      ...(battle.turn ? { lastTurn: battle.turn } : {}),
+      foeHp: Object.fromEntries((battle.foes ?? []).map((m) => [m.id, m.hp])),
       playerHp: Object.fromEntries((battle.team ?? []).map((m) => [m.id, m.hp])),
       ...(killerFrom(battle) ? { activeFoe: killerFrom(battle) } : {}),
     };
