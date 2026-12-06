@@ -66,8 +66,9 @@ export function matchMoves(battle,side,crit) {
 }
 export function aiOdds(battle) {
   if(!battle || battle.emptyFoe || battle.emptyPlayer || !battle.team.length || !battle.foes.length)return [];
-  try{return predictEnemyMoves(battle,{options:{},excluded:[],acceptUnknown:false}).moves;}catch{return [];}
+  try{return predictEnemyMoves(battle,{options:{},excluded:[],acceptUnknown:true}).moves;}catch{return [];}
 }
+export const formatOdds=probability=>Number.isFinite(probability)?(probability*100).toFixed(1)+'%':'—';
 export function Result({row}) {
   if(!row)return <span>—</span>;
   if(row.error || ['Manual','Status'].includes(row.category))return <span>{row.error?'—':row.category}</span>;
@@ -111,7 +112,7 @@ function MoveRow({mon,slot,row,odds,side,crit,action,choose,update}) {
     <select aria-label={side+' move '+(slot+1)+' type'} value={type} disabled={!name} onChange={e=>overrides({type:e.target.value})}>{types.map(t=><option key={t}>{t}</option>)}</select>
     <select aria-label={side+' move '+(slot+1)+' category'} value={category} disabled={!name} onChange={e=>overrides({category:e.target.value})}>{['Physical','Special','Status'].map(c=><option key={c}>{c}</option>)}</select>
     <button type="button" className="move-output" aria-label={'Plan '+side+' '+(name||'empty move')} disabled={!name||row?.error||ppFor(mon,name,slot)===0} aria-pressed={picked} onClick={()=>choose({kind:'move',slot})}>
-      <Result row={row}/>{side==='foe'&&odds&&<small className="ai" title="Estimated AI move choice">{odds.unavailable?'—':odds.probability.toFixed(1)+'% AI'}</small>}
+      <Result row={row}/>{side==='foe'&&odds&&<small className="ai" title="Estimated AI move choice">{odds.unavailable?'—':formatOdds(odds.probability)+' AI'}</small>}
     </button>
   </div>;
 }

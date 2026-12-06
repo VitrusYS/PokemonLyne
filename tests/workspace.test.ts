@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeMon, type Battle } from '../src/engine';
+import {
+  addProfile, assignNewGame, confirmReset, currentAttempt, dismissReset, endAttempt, ignoreNewGame,
+  initialWorkspace, latestAttempt, observe, unfreezeAttempt, validateWorkspace, type Workspace,
+} from '../src/workspace';
+
+const mon = (species: string, hp = 30) => ({ ...makeMon(species, 'rnb', { level: 10 }), hp });
+const feed = (saveKey: string | undefined, team = [mon('Treecko')], box: any[] = [], phase = 'outside'): Battle =>
+  ({
+    mode: 'rnb', team, foes: [], box, active: 0, opponent: 0, weather: '', terrain: '', doubles: false,
+    trickRoom: false, gravity: false, playerSide: {}, foeSide: {},
+    pc: { status: 'complete' },
+    liveInfo: { session: 's', sequence: 1, phase, unknown: [], warnings: [], ...(saveKey ? { saveKey } : {}) },
+  }) as any;
+const T = 1000;
+
+test('a fresh profile adopts the first connected game', () => {
+  const ws = observe(initialWorkspace(T), feed('game-a'), T).ws;
+  const a = currentAttempt(ws);
+  assert.equal(a.number, 1);
+  assert.equal(a.saveKey, 'game-a');
+  assert.equal(a.run.party[0].species, 'Treecko');
+  assert.equal(ws.prompt, undefined);
+});
+
+test('a new game while a run is active asks which profile it belongs to', () => {
+  let ws = observe(initialWorkspace(T), feed('game-a'), T).ws;
+  ws = addProfile(ws, 'Testing', undefined, T);
+  const testing = ws.activeProfileId;
+  ws = observe({ ...ws, activeProfileId: ws.profiles[0].id }, feed('game-b'), T).ws;
+  assert.deepEqual(ws.prompt, { kind: 'new-game', saveKey: 'game-b' });
+  const result = observe(ws, feed('game-b'), T);
+  assert.equal(result.recording, false);
+  ws = assignNewGame(ws, testing, T + 1);
+  assert.equal(ws.prompt, undefined);
+  assert.equal(ws.activeProfileId, testing);
+  assert.equal(currentAttempt(ws).saveKey, 'game-b');
+  assert.equal(currentAttempt(ws).number, 1, 'empty first attempt is reused');
+});
+
+test('assigning a new game to a profile mid-run resets its running attempt', () => {
+  let ws = observe(initialWorkspace(T), feed('game-a', [mon('Treecko'), mon('Zigzagoon')]), T).ws;
+  ws = observe(ws, feed('game-b'), T).ws;
+  ws = assignNewGame(ws, ws.profiles[0].id, T + 5);
+  const [first, second] = ws.profiles[0].attempts;
+  assert.equal(first.status, 'reset');
+  assert.equal(first.endReason, 'New game started');
+  assert.equal(second.number, 2);
+  assert.equal(second.saveKey, 'game-b');
+});
+
+test('after a finished attempt, a new game continues in the active profile without asking', () => {
+  let ws = observe(initialWorkspace(T), feed('game-a'), T).ws;
+  ws = endAttempt(ws, currentAttempt(ws).id, 'Ended manually', T + 1);
+  ws = observe(ws, feed('game-c'), T + 2).ws;
+  assert.equal(ws.prompt, undefined);
+  assert.equal(currentAttempt(ws).number, 2);
+  assert.equal(currentAttempt(ws).saveKey, 'game-c');
+});
+
+test('a full party faint freezes the attempt; unfreezing resumes recording', () => {
+  let ws = observe(initialWorkspace(T), feed('game-a'), T).ws;
+  ws = observe(ws, feed('game-a', [mon('Treecko', 0), mon('Wurmple', 0)], [], 'active'), T + 1).ws;
+  const a = currentAttempt(ws);
+  assert.equal(a.status, 'wiped');
+  assert.equal(a.endReason, 'Team wiped');
+  const frozen = observe(ws, feed('game-a', [mon('Treecko')]), T + 2);
+  assert.equal(frozen.recording, false);
+  assert.equal(currentAttempt(frozen.ws).run.party[0].hp, 0, 'frozen attempt is not overwritten');
+  ws = unfreezeAttempt(ws, a.id);
+  assert.equal(currentAttempt(ws).status, 'active');
+  assert.equal(observe(ws, feed('game-a'), T + 3).recording, true);
+});
+
+test('only the newest attempt of a profile can be unfrozen', () => {
+  let ws = observe(initialWorkspace(T), feed('game-a'), T).ws;
+  const first = currentAttempt(ws).id;
+  ws = endAttempt(ws, first, 'x', T);
+  ws = observe(ws, feed('game-b'), T + 1).ws;
+  assert.throws(() => unfreezeAttempt(ws, first), /newer attempt/);
+});
+
+test('a drop to one owned Pokémon asks before treating it as a reset', () => {
+  const three = [mon('Treecko'), mon('Zigzagoon'), mon('Wurmple')];
+  let ws = observe(initialWorkspace(T), feed('game-a', three), T).ws;
+  const before = currentAttempt(ws).id;
+  ws = observe(ws, feed('game-a', [mon('Mudkip')]), T + 1).ws;
+  assert.deepEqual(ws.prompt, { kind: 'reset', attemptId: before });
+  assert.equal(currentAttempt(ws).run.party.length, 3, 'nothing changes until confirmed');
+  const confirmed = confirmReset(ws, T + 2);
+  assert.equal(confirmed.profiles[0].attempts[0].status, 'reset');
+  assert.equal(currentAttempt(confirmed).number, 2);
+  assert.equal(currentAttempt(confirmed).saveKey, 'game-a');
+  assert.equal(observe(confirmed, feed('game-a', [mon('Mudkip')]), T + 3).ws.prompt, undefined);
+  const dismissed = dismissReset(ws, feed('game-a', [mon('Mudkip')]));
+  assert.equal(dismissed.prompt, undefined);
+  assert.equal(latestAttempt(dismissed.profiles[0]).number, 1);
+  assert.equal(currentAttempt(dismissed).run.party.length, 1);
+});
+
+test('ignored games are never recorded', () => {
+  let ws = observe(initialWorkspace(T), feed('game-a', [mon('Treecko'), mon('Zigzagoon')]), T).ws;
+  ws = ignoreNewGame(observe(ws, feed('game-z'), T).ws);
+  const r = observe(ws, feed('game-z'), T);
+  assert.equal(r.recording, false);
+  assert.equal(r.ws.prompt, undefined);
+});
+
+test('workspace validation fills defaults and rejects broken data', () => {
+  const ws: Workspace = initialWorkspace(T);
+  const raw = JSON.parse(JSON.stringify(ws));
+  delete raw.profiles[0].attempts[0].run.box;
+  assert.deepEqual(validateWorkspace(raw).profiles[0].attempts[0].run.box, []);
+  assert.throws(() => validateWorkspace({ schema: 1 }));
+});

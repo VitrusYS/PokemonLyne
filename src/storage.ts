@@ -1,0 +1,105 @@
+// Browser persistence for the workspace. IndexedDB keeps profile metadata in one record and each
+// attempt's run in its own record, so ordinary saves only write what changed.
+import { initialWorkspace, validateWorkspace, type Attempt, type RunData, type Workspace } from './workspace';
+
+const DB_NAME = 'pokemon-lyne';
+const STORE = 'records';
+export const LEGACY_RUN_KEY = 'pokemon-lyne-v2.run';
+export const BACKUP_FORMAT = 'pokemon-lyne-backup';
+
+type Meta = { rev: number; savedAt: number; workspace: Omit<Workspace, 'profiles'> & { profiles: any[] } };
+export class ConflictError extends Error {
+  constructor() {
+    super('Pokémon Lyne was changed in another tab. Reload this tab to continue saving.');
+  }
+}
+
+function request<T>(r: IDBRequest<T>) {
+  return new Promise<T>((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+function done(tx: IDBTransaction) {
+  return new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error ?? new ConflictError());
+  });
+}
+export function openDatabase(factory: IDBFactory = indexedDB, name = DB_NAME) {
+  const open = factory.open(name, 1);
+  open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+  return request(open);
+}
+
+const strip = (ws: Workspace): Meta['workspace'] => ({
+  ...ws,
+  profiles: ws.profiles.map((p) => ({ ...p, attempts: p.attempts.map(({ run, ...a }) => a) })),
+});
+const runsById = (ws: Workspace | undefined) =>
+  new Map<string, RunData>(ws?.profiles.flatMap((p) => p.attempts.map((a): [string, RunData] => [a.id, a.run])) ?? []);
+
+export type Loaded = { ws: Workspace; rev: number; migrated: boolean };
+
+export async function loadWorkspace(db: IDBDatabase, legacy?: Pick<Storage, 'getItem'>): Promise<Loaded> {
+  const tx = db.transaction(STORE, 'readonly'), store = tx.objectStore(STORE);
+  const meta = (await request(store.get('meta'))) as Meta | undefined;
+  if (meta) {
+    const profiles = await Promise.all(
+      meta.workspace.profiles.map(async (p: any) => ({
+        ...p,
+        attempts: await Promise.all(
+          p.attempts.map(async (a: Omit<Attempt, 'run'>) => ({ ...a, run: (await request(store.get('run:' + a.id))) ?? {} })),
+        ),
+      })),
+    );
+    return { ws: validateWorkspace({ ...meta.workspace, profiles }), rev: meta.rev, migrated: false };
+  }
+  // First start: copy the earlier single-run V2 save into profile "Main", attempt 1.
+  let saved: any;
+  try {
+    saved = JSON.parse(legacy?.getItem(LEGACY_RUN_KEY) ?? 'null');
+  } catch {}
+  if (saved && typeof saved === 'object') {
+    const { useLive, ...run } = saved;
+    return { ws: initialWorkspace(Date.now(), run, !!useLive), rev: 0, migrated: true };
+  }
+  return { ws: initialWorkspace(), rev: 0, migrated: false };
+}
+
+/** Writes changed runs and metadata atomically. Rejects if another tab saved in between. */
+export async function saveWorkspace(db: IDBDatabase, ws: Workspace, previous: Workspace | undefined, rev: number) {
+  const tx = db.transaction(STORE, 'readwrite'), store = tx.objectStore(STORE), finished = done(tx);
+  const meta = (await request(store.get('meta'))) as Meta | undefined;
+  if ((meta?.rev ?? 0) !== rev) {
+    tx.abort();
+    await finished.catch(() => {});
+    throw new ConflictError();
+  }
+  const before = runsById(previous), after = runsById(ws);
+  for (const [id, run] of after) if (before.get(id) !== run) store.put(run, 'run:' + id);
+  for (const id of before.keys()) if (!after.has(id)) store.delete('run:' + id);
+  if (!previous) {
+    // Full replace (first save or backup restore): remove runs of attempts that no longer exist.
+    const keys = (await request(store.getAllKeys())) as string[];
+    for (const key of keys) if (key.startsWith('run:') && !after.has(key.slice(4))) store.delete(key);
+  }
+  store.put({ rev: rev + 1, savedAt: Date.now(), workspace: strip(ws) } satisfies Meta, 'meta');
+  await finished;
+  return rev + 1;
+}
+
+export function backupText(ws: Workspace, now = new Date()) {
+  return JSON.stringify({ format: BACKUP_FORMAT, version: 1, exportedAt: now.toISOString(), workspace: ws });
+}
+export function parseBackup(text: string): Workspace {
+  let value: any;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error('This file is not a Pokémon Lyne backup.');
+  }
+  if (value?.format !== BACKUP_FORMAT || value.version !== 1) throw new Error('This file is not a Pokémon Lyne backup.');
+  return validateWorkspace(value.workspace);
+}

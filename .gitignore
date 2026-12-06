@@ -6,3 +6,8 @@ test-results/
 RunAndBunStatus/live-state.json
 RunAndBunStatus/config.lua
 RunAndBunStatus/memory-capture*.json
+
+# Design documents stay out of git (kept in the Claude project)
+design/
+docs/design/
+*.design.md
