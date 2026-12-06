@@ -158,6 +158,10 @@ export function TrainerPage({trainer,run,change,openCalculator}) {
       })}</tr><tr><th>IV</th>{fields.map(s=><td key={s}>{mon.ivs[s]}</td>)}</tr></tbody></table></div></div></section>}
     <nav className="row page-links">{trainers[index-1]&&<a href={pathFor('trainer',trainers[index-1].id)}>← {trainers[index-1].name}</a>}{trainers[index+1]&&<a href={pathFor('trainer',trainers[index+1].id)}>{trainers[index+1].name} →</a>}</nav></>;
 }
+function levelRange(method) {
+  const lo=Math.min(...method.slots.map(s=>s.minLevel??Infinity)), hi=Math.max(...method.slots.map(s=>s.maxLevel??-Infinity));
+  return Number.isFinite(lo)&&Number.isFinite(hi)?(lo===hi?`Lv. ${lo}`:`Lv. ${lo}–${hi}`):'';
+}
 export function RoutePage({area,run,change}) {
   const claimId=claimKey(area), claim=run.claims[claimId], areaIndex=areas.indexOf(area);
   const routeTrainers=trainers.filter(t=>keyOf(t.location)===keyOf(area.name));
@@ -165,20 +169,26 @@ export function RoutePage({area,run,change}) {
   const apply=outcome=>change(r=>({...r,visited:{...r.visited,[claimId]:true},claims:{...r.claims,[claimId]:{outcome,species:selected,date:Date.now()}}}));
   return <><Heading title={area.name}><button aria-pressed={Boolean(run.visited[claimId])} onClick={()=>change(r=>({...r,visited:{...r.visited,[claimId]:!r.visited[claimId]}}))}>{run.visited[claimId]?'Visited':'Mark visited'}</button></Heading>
     <div className="route-grid"><div className="stack">
-      <section className="panel"><header><h2>Encounters</h2>{claim&&<span>{claim.species} · {claim.outcome}</span>}</header>
-        {area.methods.map(method=><div className="method" key={method.id}><div className="row"><h3>{method.name}</h3>
+      <section className="panel"><header><h2>Encounters</h2></header>
+        {claim&&<div className="claim-result" data-outcome={claim.outcome}>{claim.species&&<Sprite name={claim.species}/>}<div>
+          <strong>{claim.outcome==='Caught'?'Caught':'Failed'} · {claim.nickname?`${claim.nickname} (${claim.species})`:claim.species||'—'}</strong>
+          <small className="muted">{claim.reason?claim.reason+' · ':''}{claim.automatic?'recorded from the game · ':''}{claim.date?new Date(claim.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):''}</small></div></div>}
+        {area.methods.map(method=><div className="method" key={method.id}><div className="row"><h3>{method.name} <small className="muted">{levelRange(method)}</small></h3>
           {!methodOpen(area,method,run)&&<button onClick={()=>change(r=>({...r,enabledMethods:{...r.enabledMethods,[method.id]:true}}))}>Unlock method</button>}</div>
           <div className="encounter-line" data-locked={!methodOpen(area,method,run)||undefined}>{slotsByRate(method).map(([name,rate])=><button type="button" className={isDupe(run,name)?'dupe':''} aria-pressed={selected===name} aria-label={name+' · '+rate+'%'} key={name} onClick={()=>setSelected(name)}>
             <Sprite name={name}/><small>{rate}%</small>
           </button>)}</div></div>)}
         {area.specials.length>0&&<div className="encounter-line">{area.specials.map((s,i)=><button key={i} aria-pressed={selected===s.species} onClick={()=>setSelected(s.species)}><Sprite name={s.species}/><small>{s.kind}</small></button>)}</div>}
-        {claim?<div className="row muted"><time>{new Date(claim.date).toLocaleString()}</time><button onClick={()=>change(r=>{const claims={...r.claims};delete claims[claimId];return {...r,claims};})}>Undo encounter</button></div>:
+        {claim?<div className="row"><button onClick={()=>change(r=>{const claims={...r.claims};delete claims[claimId];return {...r,claims};})}>Undo encounter</button></div>:
           selected&&<div className="row"><strong>{selected}</strong>{isDupe(run,selected)?<span className="muted">Duplicate family</span>:<><button onClick={()=>apply('Caught')}>Caught</button><button onClick={()=>apply('Failed')}>Failed</button></>}</div>}
       </section>
       {area.items.length>0&&<section className="panel"><header><h2>Items</h2></header><ul className="route-items">{area.items.map(item=><li key={item.id}><label data-collected={run.collected[item.id]||undefined}>
         <input type="checkbox" checked={!!run.collected[item.id]} onChange={e=>{const checked=e.target.checked;change(r=>({...r,collected:{...r.collected,[item.id]:checked}}));}}/>
         <ItemArt name={item.name}/><strong>{item.name}</strong><small>{item.hint}</small></label></li>)}</ul></section>}
-    </div><section className="panel stack"><h2>Trainers</h2>{routeTrainers.map(t=><TrainerTile key={t.id} trainer={t} state={run.wins[t.id]?'won':undefined}/>)}
+    </div><section className="panel stack"><h2>Trainers</h2>{routeTrainers.map(t=>{
+      const lost=(run.events??[]).some(e=>e.kind==='fight'&&e.result==='lost'&&e.trainerId===t.id);
+      return <TrainerTile key={t.id} trainer={t} deaths={Object.values(run.deaths??{}).filter(d=>d.trainerId===t.id)}
+        label={run.wins[t.id]?'Won':lost?'Lost':t.optional?'Optional':undefined} state={run.wins[t.id]?'won':lost?'lost':undefined}/>;})}
       {!routeTrainers.length&&<span className="muted">No trainers listed</span>}</section></div>
     <nav className="row page-links">{areas[areaIndex-1]&&<a href={pathFor('route',areas[areaIndex-1].id)}>← {areas[areaIndex-1].name}</a>}{areas[areaIndex+1]&&<a href={pathFor('route',areas[areaIndex+1].id)}>{areas[areaIndex+1].name} →</a>}</nav></>;
 }
