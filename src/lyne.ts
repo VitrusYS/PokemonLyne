@@ -25,6 +25,8 @@ export type Lyne = {
   updatedAt: number;
   /** Recorded fights shown as lynes; they can be looked at and branched from, not edited. */
   readOnly?: boolean;
+  /** Id of the recorded fight this read-only lyne shows. */
+  recordedFrom?: string;
   start: { battle: Battle; pos: Pos };
   nodes: LyneNode[];
   annotations: Annotation[];
@@ -222,4 +224,20 @@ export function applyToTeam(lyne: Lyne, monId: string, patch: Partial<Record<Tea
     return { ...b, team: map(b.team)!, ...(b.box ? { box: map(b.box) } : {}) };
   };
   return { ...lyne, start: { ...lyne.start, battle: fix(lyne.start.battle) }, nodes: lyne.nodes.map((n) => ({ ...n, battle: fix(n.battle) })), updatedAt: now };
+}
+
+/** Shows a recorded fight on the canvas. Each recorded turn is the state after that turn. */
+export function recordedToLyne(
+  rec: { id: string; battle: Battle; events?: string[] }[],
+  o: { id: string; name: string; trainerId?: string; pos: Pos; now: number },
+): Lyne {
+  const lyne = createLyne({ id: o.id, name: o.name, trainerId: o.trainerId, battle: rec[0].battle, pos: o.pos, now: o.now });
+  const turns = rec.slice(1).map((r, i) => ({
+    id: r.id,
+    parent: i ? rec[i].id : START,
+    battle: r.battle,
+    title: `Turn ${rec[i].battle.turn ?? i + 1}`,
+    ...(r.events?.length ? { note: r.events.join('\n') } : {}),
+  }));
+  return { ...addTurns(lyne, turns, o.now), readOnly: true, recordedFrom: rec[0].id };
 }

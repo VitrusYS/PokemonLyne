@@ -439,3 +439,5 @@ h2 .level-cap{font-weight:500;margin-left:8px}
 .turn-edge,.planned .turn-edge{border:0;background:none;padding:0;font-size:11px;color:var(--muted);text-align:center}
 .line-card .battle-line>header{display:none}
 .line-card>header>.muted{margin-right:auto}
+
+.plan-hint{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:8px 0;padding:8px 12px;border:1px solid #6d9a5c;border-left-width:4px;border-radius:8px;background:#2c3a2f}

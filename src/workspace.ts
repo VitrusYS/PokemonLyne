@@ -52,7 +52,7 @@ export type Attempt = {
   playerName?: string;
   run: RunData;
 };
-export type PlannerSettings = { grid: boolean; anyMove?: boolean };
+export type PlannerSettings = { grid: boolean; anyMove?: boolean; onlyLoaded?: boolean };
 export type Profile = {
   id: string;
   name: string;
@@ -416,7 +416,7 @@ export function validateWorkspace(value: any): Workspace {
     profiles: ws.profiles.map((p) => ({
       ...p,
       lynes: Array.isArray(p.lynes) ? p.lynes : [],
-      planner: { grid: p.planner?.grid ?? true, ...(p.planner?.anyMove ? { anyMove: true } : {}) },
+      planner: { grid: p.planner?.grid ?? true, ...(p.planner?.anyMove ? { anyMove: true } : {}), ...(p.planner?.onlyLoaded ? { onlyLoaded: true } : {}) },
       attempts: p.attempts.map((a) => ({ ...a, run: { ...emptyRun(), ...a.run } })),
     })),
   };

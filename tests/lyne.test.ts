@@ -137,3 +137,20 @@ test('a turn state can be read and replaced; team changes can be saved to the wh
   assert.equal(l.nodes[0].battle.team[0].status, 'brn', 'only the saved fields change');
   assert.equal(setNodeBattle(l, 'start', { ...l.start.battle, active: 0 }, 5).start.battle.active, 0);
 });
+
+test('a recorded fight becomes a read-only lyne: first state is the start, turns follow in order', async () => {
+  const { recordedToLyne } = await import('../src/lyne');
+  const rec = [
+    { id: 'obs-1', key: 't1', battle: { ...battle, turn: 1 }, events: [] },
+    { id: 'obs-2', key: 't1', battle: { ...battle, turn: 2 }, events: ['Grovyle used Leaf Blade', 'Poochyena fainted'] },
+    { id: 'obs-3', key: 't1', battle: { ...battle, turn: 3 }, events: [] },
+  ];
+  const l = recordedToLyne(rec as any, { id: 'R', name: 'Calvin (recorded)', trainerId: 't1', pos: { x: 0, y: 900 }, now: 7 });
+  assert.equal(l.readOnly, true);
+  assert.equal(l.start.battle.turn, 1);
+  assert.deepEqual(l.nodes.map((n) => [n.id, n.parent]), [['obs-2', 'start'], ['obs-3', 'obs-2']]);
+  assert.equal(l.nodes[0].note, 'Grovyle used Leaf Blade\nPoochyena fainted');
+  assert.equal(l.nodes[0].title, 'Turn 1');
+  assert.equal(l.nodes[1].pos!.x > l.nodes[0].pos!.x, true);
+  assert.equal(l.recordedFrom, 'obs-1');
+});
