@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMon, type Battle } from '../src/engine';
+import { emptyRun } from '../src/workspace';
 import {
   addProfile, assignNewGame, confirmReset, currentAttempt, dismissReset, endAttempt, ignoreNewGame,
   initialWorkspace, latestAttempt, observe, trackEncounters, unfreezeAttempt, updateRun, validateWorkspace, type Workspace,
@@ -152,4 +153,18 @@ test('a new Pokémon after a wild battle marks the area as caught', () => {
   step(wild('Wurmple'), 'route101');
   step(feed('game-a', [...after.team, { ...mon('Wurmple'), id: 'new-2' }]), 'route101');
   assert.equal(currentAttempt(ws).run.claims.route101.species, 'Poochyena');
+});
+
+test('a catch seen after the exit replaces the automatic Failed, but not a manual result', () => {
+  const base = { ...emptyRun(), party: [mon('Treecko')], lastWild: { areaKey: 'route101', species: 'Poochyena', at: T } };
+  const ws0 = updateRun(initialWorkspace(T), currentAttempt(initialWorkspace(T)).id, (r) => r);
+  const auto = { ...base, claims: { route101: { outcome: 'Failed', species: 'Poochyena', automatic: true, date: T } }, events: [{ kind: 'encounter', at: T, areaKey: 'route101', species: 'Poochyena', outcome: 'Failed' }] } as any;
+  const manual = { ...base, claims: { route101: { outcome: 'Failed', species: 'Poochyena', date: T } } } as any;
+  const withRun = (run: any) => updateRun(ws0, currentAttempt(ws0).id, () => run);
+  const caught = (ws: Workspace, run: any) => trackEncounters(ws, currentAttempt(ws).id, run, { ...feed('g', [mon('Treecko'), { ...mon('Poochyena'), id: 'c1' }]), box: [] } as any, undefined, T + 1);
+  const a = caught(withRun({ ...auto, party: [mon('Treecko'), { ...mon('Poochyena'), id: 'c1' }] }), auto);
+  assert.equal(currentAttempt(a).run.claims.route101.outcome, 'Caught');
+  assert.deepEqual(currentAttempt(a).run.events?.map((e: any) => e.outcome), ['Caught']);
+  const m = caught(withRun({ ...manual, party: [mon('Treecko'), { ...mon('Poochyena'), id: 'c1' }] }), manual);
+  assert.equal(currentAttempt(m).run.claims.route101.outcome, 'Failed');
 });

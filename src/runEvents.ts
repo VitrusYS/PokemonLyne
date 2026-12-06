@@ -156,14 +156,16 @@ export function recordBattle(run: RunData, battle: Battle, ctx: BattleContext = 
   }
   if (fight.kind === 'wild' && fight.areaKey && !next.claims[fight.areaKey]) {
     const foe = ending.foes[0];
-    // A fainted wild Pokémon cannot be caught: the area's attempt is used, the family stays free.
-    // Duplicates don't use the attempt. Running away is not visible in the data, so it stays manual.
-    if (foe && foe.hp <= 0 && !ctx.isDupe?.(foe.species)) {
+    // Owner's rule: a wild battle against an unclaimed family that ends without a catch uses the
+    // area's encounter (fainted, fled or ran). The family stays free. Dupes don't use it. A catch
+    // seen in the same update is already recorded; one seen later overrides this (trackEncounters).
+    if (foe && !ctx.isDupe?.(foe.species)) {
+      const reason = foe.hp <= 0 ? 'Fainted' : 'Ended without a catch';
       next = {
         ...next,
-        claims: { ...next.claims, [fight.areaKey]: { outcome: 'Failed', species: foe.species, date: now, reason: 'Fainted', automatic: true } },
+        claims: { ...next.claims, [fight.areaKey]: { outcome: 'Failed', species: foe.species, date: now, reason, automatic: true } },
       };
-      next = pushEvent(next, { kind: 'encounter', at: now, areaKey: fight.areaKey, species: foe.species, outcome: 'Failed', reason: 'Fainted' });
+      next = pushEvent(next, { kind: 'encounter', at: now, areaKey: fight.areaKey, species: foe.species, outcome: 'Failed', reason });
     }
   }
   const { currentFight, ...rest } = next;
