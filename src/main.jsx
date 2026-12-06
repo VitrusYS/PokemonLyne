@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {effectiveness,familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
+import {setNodeBattle} from './lyne';
 import {activeProfile,attemptForSave,correctionOf,currentAttempt,findAttempt,observe,trackEncounters,undoCorrection,updateLynes,updateRun} from './workspace';
 import {RuleNotices,UndoToast} from './rule-notices';
 import {recordBattle,recordLevelUps,revive} from './runEvents';
@@ -94,6 +95,7 @@ function Main({store}) {
   const [confirm,confirmDialog]=useConfirm();
   const setLive=on=>update(w=>({...w,settings:{...w.settings,livePaused:!on}}));
   const [crit,setCrit]=useState(false),[actions,setActions]=useState({}),[draft,setDraft]=useState(null);
+  const [calcTarget,setCalcTarget]=useState(null);
   const [lineKey,setLineKey]=useState('free'),[selected,setSelected]=useState(null),[observed,setObserved]=useState([]);
   const liveLine=useRef({attemptId:null,nodes:[]});
   const live=feed.state, battle=live?.battle, next=nextTrainer(run);
@@ -153,13 +155,13 @@ function Main({store}) {
   const following=!!battle && attempt.status==='active' && (!battle.liveInfo?.saveKey || battle.liveInfo.saveKey===attempt.saveKey);
   const displayRun=following&&battle.team.length ? {...run,party:battle.team,box:battle.box||run.box}:run;
   function openTrainer(trainer) {
-    setDraft(planFor(trainer,displayRun.party));setLineKey(trainer?.id||'free');setSelected(null);setActions({});go('calculator');
+    setCalcTarget(null);setDraft(planFor(trainer,displayRun.party));setLineKey(trainer?.id||'free');setSelected(null);setActions({});go('calculator');
   }
   function openLive(state) {
-    setDraft(structuredClone(state));setLineKey(liveKey);setSelected(observed.at(-1)?.id||null);setActions({});go('calculator');
+    setCalcTarget(null);setDraft(structuredClone(state));setLineKey(liveKey);setSelected(observed.at(-1)?.id||null);setActions({});go('calculator');
   }
   function load(node,key=lineKey) {
-    setDraft(structuredClone(node.battle));setLineKey(key);setSelected(node.id);setActions({});go('calculator');
+    setCalcTarget(null);setDraft(structuredClone(node.battle));setLineKey(key);setSelected(node.id);setActions({});go('calculator');
   }
   /** Planned turns go into the lyne for this fight; the first one creates (and loads) that lyne. */
   function add(nodes) {
@@ -184,11 +186,15 @@ function Main({store}) {
   }
   function planFrom(lyne,nodeId) {
     const node=nodeId==='start'?null:lyne.nodes.find(n=>n.id===nodeId);
+    setCalcTarget(lyne.readOnly?null:{lyneId:lyne.id,nodeId:node?node.id:'start',title:node?.title||(node?'Turn '+(node.battle.turn??''):'Start')});
     setDraft(structuredClone(node?node.battle:lyne.start.battle));setLineKey(lyne.id);setSelected(node?node.id:null);setActions({});go('calculator');
   }
   const alive=list=>list.filter(m=>!m.dead&&!run.deaths?.[m.id]);
   useEffect(()=>{if(page==='calculator'&&!draft)openTrainer(next);},[page]);
   const trainer=page==='trainer'&&trainers.find(t=>t.id===id), area=page==='route'&&areas.find(a=>a.id===id);
+  // Level 3: a turn opened from the planner is edited in the calculator with full control; changes go back into the lyne.
+  const editDraft=b=>{setDraft(b);if(calcTarget)updateLyne(calcTarget.lyneId,l=>l.readOnly?l:setNodeBattle(l,calcTarget.nodeId,b,Date.now()));};
+  const targetLyne=calcTarget&&lyneForKey(ws,calcTarget.lyneId);
   let body;
   if(page==='overview')body=<Overview run={displayRun}/>;
   else if(page==='routes')body=<AreaIndex/>;
@@ -197,8 +203,9 @@ function Main({store}) {
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
   else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} lyne={liveLyne} load={node=>load(node,liveKey)}/>;
-  else if(page==='calculator')body=<Calculator battle={draft} onChange={setDraft} {...{crit,setCrit,actions,setActions}}>
-    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator>;
+  else if(page==='calculator')body=<>{targetLyne&&<p className="calc-target" role="status"><span>Editing <b>{calcTarget.title}</b> of “{targetLyne.name}”. Changes are saved to the plan.</span><a className="button" href={pathFor('planner')}>Back to planner</a></p>}
+    <Calculator battle={draft} onChange={editDraft} {...{crit,setCrit,actions,setActions}}>
+    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator></>;
   else if(page==='planner')body=<PlannerPage {...{ws,update,setUndo,planFrom,confirm}} party={alive(displayRun.party)} box={alive(displayRun.box||[])}/>;
   else if(page==='stats')body=<StatsPage ws={ws}/>;
   else if(page==='profiles')body=<ProfilesPage ws={ws} update={update} replace={store.replace}/>;

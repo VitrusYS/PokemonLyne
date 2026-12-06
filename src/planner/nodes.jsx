@@ -46,7 +46,10 @@ function Expandable({data,nodeId,battle}) {
 }
 function DetailsButton({data,nodeId}) {
   const a=useActions();
-  return <button aria-expanded={!!data.expanded} onClick={()=>data.expanded?a.collapse(data.lyne,nodeId):a.expand(data.lyne.id,nodeId)}>{data.expanded?'Close details':'Details'}</button>;
+  return <>
+    <button aria-expanded={!!data.expanded} onClick={()=>data.expanded?a.collapse(data.lyne,nodeId):a.expand(data.lyne.id,nodeId)}>{data.expanded?'Close details':'Details'}</button>
+    {data.expanded && !data.lyne.readOnly && <button title="Edit everything about this state in the calculator (IVs, EVs, boosts, field); changes are saved to the plan" onClick={()=>a.planFrom(data.lyne,nodeId)}>Full calculator</button>}
+  </>;
 }
 
 export const StartNode=memo(function StartNode({data}) {

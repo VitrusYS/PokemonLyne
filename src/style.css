@@ -441,3 +441,4 @@ h2 .level-cap{font-weight:500;margin-left:8px}
 .line-card>header>.muted{margin-right:auto}
 
 .plan-hint{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:8px 0;padding:8px 12px;border:1px solid #6d9a5c;border-left-width:4px;border-radius:8px;background:#2c3a2f}
+.calc-target{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:0 0 12px;padding:8px 12px;border:1px solid #6d9a5c;border-left-width:4px;border-radius:8px;background:#2c3a2f}
