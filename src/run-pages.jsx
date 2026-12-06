@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {ivTone,natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
 import {computeStats} from './stats';
 import {useConfirm} from './profile-pages';
+import {MatchupPanel,useMatchups} from './matchup-panel';
 import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
 import {pokemon} from './engine';
 import movePP from './data/move-pp.json';
@@ -46,6 +47,11 @@ function Stats({run}) {
       <button className="minimal" onClick={()=>pause(v=>!v)} aria-pressed={paused}>{paused?'Resume':'Pause'}</button></header>
     <a className="stat-value" href={pathFor('stats')} key={stat}><strong>{data[stat][1]}</strong><span>{data[stat][0]}</span></a></section>;
 }
+function BestPicks({trainer,run}) {
+  const data=useMatchups(trainer,run,false);
+  const best=data?.ranked.filter(r=>r.wins>0).slice(0,2);
+  return best?.length?<a className="best-picks" href={pathFor('trainer',trainer.id)}>Best picks: {best.map(r=>`${r.mon.nickname||r.mon.species} (${r.wins}/${data.foes.length})`).join(', ')}</a>:null;
+}
 export function Overview({run}) {
   const next=nextTrainer(run);
   const last=trainers.find(t=>t.id===Object.entries(run.wins).sort((a,b)=>b[1]-a[1])[0]?.[0]);
@@ -53,7 +59,7 @@ export function Overview({run}) {
   return <><div className="overview">
     <div className="stack"><div className="trainer-pair">
       {last?<TrainerTile trainer={last} label="Last fought" state="won"/>:<div className="tile empty-tile"><span className="muted">Last fought</span><strong>No wins yet</strong></div>}
-      {next?<TrainerTile trainer={next} label="Upcoming" state="current"/>:<div className="tile empty-tile"><strong>Run complete</strong></div>}
+      {next?<div className="stack upcoming"><TrainerTile trainer={next} label="Upcoming" state="current"/><BestPicks trainer={next} run={run}/></div>:<div className="tile empty-tile"><strong>Run complete</strong></div>}
     </div>
     <a href={pathFor('team')} className="panel team-overview"><header><h2>Team &amp; Box</h2><span className="muted">{run.party.length}/6</span></header>
       <div className="party-cards">{run.party.length?run.party.map((mon,i)=><div className="party-card" key={i} data-fainted={mon.dead||undefined}>
@@ -182,6 +188,7 @@ export function TrainerPage({trainer,run,change,openCalculator}) {
         const nature=gen.natures.get(keyOf(mon.nature)),tone=nature?.plus!==nature?.minus&&(nature?.plus===s?'up':nature?.minus===s?'down':undefined);
         return <td key={s} data-nature={tone}>{stats?.[s]??'—'}</td>;
       })}</tr><tr><th>IV</th>{fields.map(s=><td key={s}>{mon.ivs[s]}</td>)}</tr></tbody></table></div></div></section>}
+    <MatchupPanel trainer={trainer} run={run}/>
     <nav className="row page-links">{trainers[index-1]&&<a href={pathFor('trainer',trainers[index-1].id)}>← {trainers[index-1].name}</a>}{trainers[index+1]&&<a href={pathFor('trainer',trainers[index+1].id)}>{trainers[index+1].name} →</a>}</nav></>;
 }
 function levelRange(method) {
