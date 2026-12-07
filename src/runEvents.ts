@@ -1,6 +1,7 @@
 // Turns live battle observations into run history: trainer wins and losses, deaths with the
 // Pokémon that caused them, and failed wild encounters. Pure functions over RunData.
 import type { Battle, Mon } from './engine';
+import type { CritInput, PreState } from './critEstimate';
 import type { RunData } from './workspace';
 
 export type Killer = { species: string; move?: string; trainerName?: string };
@@ -37,6 +38,9 @@ export type MonStat = {
   itemsUsed: number;
   superEffective: number;
   sweeps: number;
+  /** Hits clearly above the move's highest normal roll (estimated). Missing in older runs. */
+  critsLanded?: number;
+  critsTaken?: number;
 };
 export type MoveStat = { uses: number; damage: number; biggest: number };
 /** Summary of a finished fight. */
@@ -86,6 +90,8 @@ type TurnSnapshot = {
   ownItem: string;
   ownBoosts: number;
   readiness?: string;
+  /** Full state of both sides before the turn, for the crit estimate. Missing in older saves. */
+  pre?: { player: PreState; foe: PreState; weather: string; terrain: string };
 };
 
 export type BattleContext = {
@@ -98,6 +104,8 @@ export type BattleContext = {
   isDupe?: (species: string) => boolean;
   /** Type effectiveness of a move against the given types (2 = super effective). */
   effectiveness?: (move: string, types: string[]) => number | undefined;
+  /** True when a hit was clearly bigger than any normal roll (see critEstimate.ts). */
+  isCrit?: (input: CritInput) => boolean;
 };
 
 const emptyMonStat = (mon: Mon): MonStat => ({
@@ -108,10 +116,14 @@ const emptyMonStat = (mon: Mon): MonStat => ({
 /** Exact HP points from the live percentage and the max HP the reader reports. */
 export const hpPoints = (mon: Mon) => Math.round(((mon.battleStats?.hp ?? 100) * mon.hp) / 100);
 const boostSum = (mon: Mon) => Object.entries(mon.boosts ?? {}).reduce((n, [k, v]) => n + (k === 'hp' ? 0 : Math.max(0, v as number)), 0);
-const snapshot = (own: Mon, foe: Mon, readiness?: string): TurnSnapshot => ({
+const preState = (mon: Mon): PreState => ({
+  pct: mon.hp, boosts: { ...mon.boosts }, item: mon.item || '', status: mon.status || '', confused: (mon.confusionTurnsRemaining ?? 0) > 0,
+});
+const snapshot = (battle: Battle, own: Mon, foe: Mon): TurnSnapshot => ({
   ownId: own.id, foeId: foe.id, ownHp: hpPoints(own), foeHp: hpPoints(foe), ownPct: own.hp, foePct: foe.hp,
   ownStatus: own.status || '', foeStatus: foe.status || '', ownItem: own.item || '', ownBoosts: boostSum(own),
-  ...(readiness ? { readiness } : {}),
+  ...(battle.liveInfo?.readiness ? { readiness: battle.liveInfo.readiness } : {}),
+  pre: { player: preState(own), foe: preState(foe), weather: battle.weather || '', terrain: battle.terrain || '' },
 });
 function bumpMon(run: RunData, mon: Mon, patch: (s: MonStat) => Partial<MonStat>): RunData {
   const current = run.monStats?.[mon.id] ?? emptyMonStat(mon);
@@ -182,6 +194,16 @@ function tallyTurn(run: RunData, fight: CurrentFight, battle: Battle, ctx: Battl
       }
     }
   }
+  // Crits: only across exactly one turn with the same two Pokémon in front before and after.
+  const oneTurn = turnAdvanced && battle.turn === (fight.lastTurn ?? 0) + 1;
+  if (oneTurn && last?.pre && ctx.isCrit && last.ownId === own.id && last.foeId === foe.id) {
+    const check = (side: 'player' | 'foe', move: string | undefined, lost: number) =>
+      !!move && lost > 0 && ctx.isCrit!({ battle, side, move, lost, before: last.pre! });
+    if (check('player', own.previousMove, last.foeHp - hpPoints(foe)))
+      next = bumpMon(next, own, (s) => ({ critsLanded: (s.critsLanded ?? 0) + 1 }));
+    if (check('foe', foe.previousMove, last.ownHp - hpPoints(own)))
+      next = bumpMon(next, own, (s) => ({ critsTaken: (s.critsTaken ?? 0) + 1 }));
+  }
   if (turnAdvanced) {
     summary.turns += 1;
     const previous = last && (battle.team ?? []).find((m) => m.id === last.ownId);
@@ -191,7 +213,7 @@ function tallyTurn(run: RunData, fight: CurrentFight, battle: Battle, ctx: Battl
   }
   return {
     run: next,
-    fight: { ...fight, summary, participants: [...participants], last: snapshot(own, foe, battle.liveInfo?.readiness) },
+    fight: { ...fight, summary, participants: [...participants], last: snapshot(battle, own, foe) },
   };
 }
 

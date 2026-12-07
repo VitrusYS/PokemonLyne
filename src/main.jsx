@@ -7,6 +7,7 @@ import {activeProfile,attemptForSave,correctionOf,currentAttempt,findAttempt,obs
 import {RuleNotices,UndoToast} from './rule-notices';
 import {ConnectionNotice,useConnectionWatch} from './connection-notice';
 import {recordBattle,recordLevelUps,revive} from './runEvents';
+import {looksLikeCrit} from './critEstimate';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {StatsPage} from './stats-page';
 import {TeamPage} from './team-page';
@@ -144,6 +145,7 @@ function Main({store}) {
           areaKey:area&&claimKey(area),trainerId:trainer?.id,trainerName:trainer?.name||b.trainerName,
           trainerIndex:id=>trainers.findIndex(t=>t.id===id),
           effectiveness,
+          isCrit:looksLikeCrit,
           isDupe:species=>owned(r).some(m=>familyFor(m.species)===familyFor(species)),
         }));
         if(observation.phase==='outside'){finish();continue;}

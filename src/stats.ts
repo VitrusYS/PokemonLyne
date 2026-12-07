@@ -61,7 +61,7 @@ class Tally {
   }
 }
 const monLabel = (s: { species: string; nickname?: string }) => (s.nickname ? `${s.nickname} (${s.species})` : s.species);
-const MON_FIELDS: [keyof MonStat, string, string, ('sum' | 'max')?][] = [
+const MON_FIELDS: [keyof MonStat, string, string, ('sum' | 'max')?, boolean?][] = [
   ['turns', 'Most turns on the field', 'turns'],
   ['fights', 'Most fights taken part in', 'fights'],
   ['kos', 'Most KOs', 'KOs'],
@@ -80,6 +80,8 @@ const MON_FIELDS: [keyof MonStat, string, string, ('sum' | 'max')?][] = [
   ['switchIns', 'Most switch-ins', 'times'],
   ['healed', 'Most HP healed in battle', 'HP'],
   ['itemsUsed', 'Held items used up', 'items'],
+  ['critsLanded', 'Critical hits landed', 'crits', 'sum', true],
+  ['critsTaken', 'Critical hits taken', 'crits', 'sum', true],
 ];
 
 export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'>[], names: Names = {}): RunStats {
@@ -125,7 +127,7 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
     for (const [, stat] of Object.entries(run.monStats ?? {})) {
       const label = monLabel(stat) + suffix;
       for (const [key, , , mode] of MON_FIELDS) {
-        const value = stat[key] as number;
+        const value = (stat[key] as number | undefined) ?? 0;
         if (mode === 'max') mon[key].max(label, value);
         else mon[key].add(label, value);
       }
@@ -173,7 +175,7 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
   const koLeaders = mon.kos.map.size ? mon.kos.top() : t.koEvents.top();
   const ranking = (id: string, title: string, items: Count[], unit?: string, estimated = false): Ranking => ({ id, title, items, unit, ...(estimated ? { estimated } : {}) });
   const monRankings = [
-    ...MON_FIELDS.map(([key, title, unit]) => ranking('mon-' + key, title, key === 'kos' ? koLeaders : mon[key].top(), unit)),
+    ...MON_FIELDS.map(([key, title, unit, , estimated]) => ranking('mon-' + key, title, key === 'kos' ? koLeaders : mon[key].top(), unit, estimated)),
     ranking('levels', 'Most levels gained', t.levels.top(), 'levels'),
     ranking('lifespan', 'Longest-lived fallen', t.lifespan.top(), 'fights'),
   ];

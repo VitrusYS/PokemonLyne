@@ -502,3 +502,30 @@ test('Ending import is separate from live enemies and rejects malformed or activ
 });
 
 
+
+test('A reader update whose foe lost more HP than any normal Tackle is recorded as an estimated crit', () => {
+  const { recordBattle } = require('../src/runEvents.ts');
+  const { looksLikeCrit } = require('../src/critEstimate.ts');
+  const { emptyRun } = require('../src/workspace.ts');
+  const base = liveFixture();
+  const maxFoe = base.battle.enemyParty[0].maxHP, maxOwn = base.party[0].maxHP;
+  const turn = (counter, foeHp, ownHp) => {
+    const s = liveFixture();
+    s.battle.turnCounter = counter;
+    for (const r of [s.party[0], s.battle.battlers[0]]) Object.assign(r, { hp: ownHp, previousMoveName: counter ? 'Tackle' : null });
+    for (const r of [s.battle.enemyParty[0], s.battle.battlers[1]]) Object.assign(r, { hp: foeHp, previousMoveName: counter ? 'Tackle' : null });
+    return live.importLiveSnapshot(s).battle;
+  };
+  const first = turn(0, maxFoe, maxOwn);
+  const normal = e.damage(first, 'player', 'Tackle'), crit = e.damage(first, 'player', 'Tackle', true);
+  assert.ok(normal.max + crit.max < maxFoe, 'fixture leaves room for two hits');
+  assert.ok(crit.max > normal.max + 1, 'a high crit roll is clearly above the normal range');
+  const ctx = { isCrit: looksLikeCrit };
+  // Turn 1: a normal hit each way. Turn 2: our Tackle lands a crit-sized hit.
+  let run = recordBattle(emptyRun(), first, ctx, 1);
+  run = recordBattle(run, turn(1, maxFoe - normal.max, maxOwn - 1), ctx, 2);
+  assert.equal(run.monStats['live-owned-own1'].critsLanded, undefined);
+  run = recordBattle(run, turn(2, maxFoe - normal.max - crit.max, maxOwn - 2), ctx, 3);
+  assert.equal(run.monStats['live-owned-own1'].critsLanded, 1);
+  assert.equal(run.monStats['live-owned-own1'].critsTaken, undefined);
+});
