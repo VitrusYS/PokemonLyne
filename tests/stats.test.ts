@@ -92,3 +92,15 @@ test('levels gained, lifespan of the fallen, deaths per split, revives and rule 
   assert.equal(stats.revives, 1);
   assert.equal(stats.ruleBreaks, 1);
 });
+
+test('estimated crits rank as their own marked categories; older stats without them still work', () => {
+  const base = { turns: 1, fights: 1, kos: 0, dealt: 0, taken: 0, healed: 0, biggestDealt: 0, biggestTaken: 0, ohkos: 0, clutchKos: 0, closeCalls: 0, switchIns: 1, statusDealt: 0, statusTaken: 0, boosts: 0, itemsUsed: 0, superEffective: 0, sweeps: 0 };
+  const run = { ...emptyRun(), monStats: { p1: { ...base, species: 'Treecko', critsLanded: 2, critsTaken: 1 }, p2: { ...base, species: 'Wurmple' } } };
+  const stats = computeStats([{ status: 'active', number: 1, run } as any]);
+  const all = stats.groups.flatMap((g) => g.rankings);
+  const landed = all.find((r) => r.id === 'mon-critsLanded');
+  assert.deepEqual(landed?.items, [{ label: 'Treecko', count: 2 }]);
+  assert.equal(landed?.estimated, true);
+  assert.deepEqual(all.find((r) => r.id === 'mon-critsTaken')?.items, [{ label: 'Treecko', count: 1 }]);
+  assert.equal(all.find((r) => r.id === 'mon-turns')?.estimated, undefined);
+});
