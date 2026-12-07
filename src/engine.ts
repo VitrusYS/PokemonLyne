@@ -409,7 +409,7 @@ export function matchup(b: Battle) {
   const [ps, fs] = battleSpeeds(b),
     out = b.team[b.active].moves.filter(Boolean).map((m) => damage(b, 'player', m)),
     incoming = b.foes[b.opponent].moves.filter(Boolean).map((m) => damage(b, 'foe', m));
-  const speed = ps === fs ? 'tie' : ps > fs ? 'fast' : 'slow';
+  const speed = ps === fs ? 'tie' : ps > fs !== !!b.trickRoom ? 'fast' : 'slow';
   const uncertain =
     [...out, ...incoming].some((r) => r.error || r.category === 'Manual') ||
     !out.length ||

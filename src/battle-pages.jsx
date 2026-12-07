@@ -5,9 +5,8 @@ import {planLanes,planOutcome} from './battleLine';
 import {describeAction} from './lines';
 import {useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
-import {battleSpeeds} from './engine';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
-import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,Result,safePokemon} from './calculator';
+import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark,Result,safePokemon,SpeedOrderLine} from './calculator';
 import {Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
 
 export function observedEvents(from,to) {
@@ -210,12 +209,12 @@ function SwitchPreview({battle,index,crit,onClose}) {
     <div className="calc-columns">
       <div><h3>Enemy moves on {name}</h3>
         {rows.map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
-          <span>{row.name}</span>{row.name==='Sucker Punch'?<span className="muted">Fails on a switch</span>:<Result row={row}/>}
+          <span>{row.name}<PriorityMark battle={entry.battle} side="foe" move={row.name}/></span>{row.name==='Sucker Punch'?<span className="muted">Fails on a switch</span>:<Result row={row}/>}
           <span className="ai" title="Estimated AI move choice (decided before your switch)">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>
         </div>)}</div>
       <div><h3>{name} next turn</h3>
         {matchMoves(entry.battle,'player',crit).filter(Boolean).map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
-          <span>{row.name}<small>{row.pp??'—'} PP</small></span><Result row={row}/></div>)}</div>
+          <span>{row.name}<PriorityMark battle={entry.battle} side="player" move={row.name}/><small>{row.pp??'—'} PP</small></span><Result row={row}/></div>)}</div>
     </div>
   </section>;
 }
@@ -235,7 +234,6 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
   const next=nextTrainer(run);
   const foe=live&&activeMon(battle,'foe');
   const wild=live&&battle.liveInfo?.battleType==='wild';
-  const [ownSpeed,foeSpeed]=live?battleSpeeds(battle):[];
   const switchBattle=live && Number.isInteger(swap) && battle.team[swap]?.hp>0 ? {...battle,active:swap}:null;
   return <><Heading title={live?(wild?'Wild encounter':'Live Battle'):'Live'}><span className="connection" role="status">{feed.label}</span></Heading>
     <BattleBar crit={crit} setCrit={setCrit}>{live?<button onClick={()=>openCalculator(battle)}>Switch to calculator</button>:
@@ -247,13 +245,13 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       <div className={'live-scene'+(['Rain','Sun','Sand','Hail'].includes(battle.weather)?' '+battle.weather.toLowerCase():'')}>
         <Badges items={[battle.weather&&{text:battle.weather+(battle.effectTurns?.weather?' · '+battle.effectTurns.weather:'')},battle.terrain&&{text:battle.terrain+' Terrain'+(battle.effectTurns?.terrain?' · '+battle.effectTurns.terrain:'')},battle.trickRoom&&{text:'Trick Room'+(battle.effectTurns?.trickRoom?' · '+battle.effectTurns.trickRoom:'')}].filter(Boolean)}/>
         <div className="calc-columns"><LiveMon {...{battle,swap,setSwap}} side="player"/><LiveMon {...{battle,swap,setSwap}} side="foe"/></div>
-        <div className="row speed"><strong>{Number.isFinite(ownSpeed)?ownSpeed:'—'}</strong><span>Speed</span><strong>{Number.isFinite(foeSpeed)?foeSpeed:'—'}</strong></div>
+        <SpeedOrderLine battle={battle}/>
       </div>
       <div className="calc-columns live-results">{['player','foe'].map(side=>{
         const odds=side==='foe'&&!wild?aiOdds(battle):[];
         return <div key={side}><h2>{side==='player'?'Your moves':'Opponent moves'}</h2>
           {matchMoves(battle,side,crit).filter(Boolean).map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
-            <span>{row.name}<small>{row.pp??'—'} PP</small></span><Result row={row}/>
+            <span>{row.name}<PriorityMark battle={battle} side={side} move={row.name}/><small>{row.pp??'—'} PP</small></span><Result row={row}/>
             {side==='foe'&&!wild&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
           </div>)}</div>;
       })}</div>

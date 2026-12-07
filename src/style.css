@@ -189,6 +189,10 @@ kbd{font-size:11px;color:var(--muted)}
 .combat-tabs .item-art{position:absolute;right:0;bottom:3px;width:12px;height:12px}
 .combat-tabs progress{height:3px}
 .speed{border-top:1px solid #82948457;padding-top:5px}
+.speed[data-first=player] strong:first-child,.speed[data-first=foe] strong:last-child{color:var(--sage)}
+.speed-order>small{display:block;text-align:center}
+.field-checks+.speed-order{margin:6px 0 12px}
+small.priority{display:inline-block;margin-left:6px;padding:0 4px;border-radius:4px;background:#0000004d;color:var(--crit);font-size:11px;font-weight:600;vertical-align:1px}
 .live-results{margin:10px 0}
 .credits{padding-left:20px}
 .reference-mon{justify-content:start;margin-bottom:10px}
