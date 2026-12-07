@@ -244,7 +244,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       :<div className="row live-context"><strong>{battle.trainerName||'Trainer battle'}</strong><span>{'Turn '+(battle.turn||1)}</span></div>}
       {(()=>{const step=!wild&&lyne&&nextPlannedMove(lyne,battle);return step&&<p className="plan-hint" role="status"><span className="muted">Planned in “{lyne.name}”</span>
         <b>You: {step.plan.player}</b><span>Them: {step.plan.foe}</span>{step.tag==='risk'&&<span className="tag">Risk</span>}</p>;})()}
-      <div className={'live-scene'+(battle.weather==='Rain'?' rain':'')}>
+      <div className={'live-scene'+(['Rain','Sun','Sand','Hail'].includes(battle.weather)?' '+battle.weather.toLowerCase():'')}>
         <Badges items={[battle.weather&&{text:battle.weather+(battle.effectTurns?.weather?' · '+battle.effectTurns.weather:'')},battle.terrain&&{text:battle.terrain+' Terrain'+(battle.effectTurns?.terrain?' · '+battle.effectTurns.terrain:'')},battle.trickRoom&&{text:'Trick Room'+(battle.effectTurns?.trickRoom?' · '+battle.effectTurns.trickRoom:'')}].filter(Boolean)}/>
         <div className="calc-columns"><LiveMon {...{battle,swap,setSwap}} side="player"/><LiveMon {...{battle,swap,setSwap}} side="foe"/></div>
         <div className="row speed"><strong>{Number.isFinite(ownSpeed)?ownSpeed:'—'}</strong><span>Speed</span><strong>{Number.isFinite(foeSpeed)?foeSpeed:'—'}</strong></div>
