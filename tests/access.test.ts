@@ -11,12 +11,12 @@ test('every method rule points at a trainer in the progression', () => {
   for (const rule of Object.values(METHOD_RULES)) assert.ok(order.includes(rule.trainerId), rule.trainerId);
 });
 
-test('land and fishing are always open; Surf and Rock Smash wait for their gym', () => {
+test('land, fishing and Rock Smash are always open; Surf waits for Norman', () => {
   const run = emptyRun();
   assert.deepEqual(methodAccess('land', run, order), { open: true, how: 'always' });
   assert.deepEqual(methodAccess('fishing', run, order), { open: true, how: 'always' });
   assert.equal(methodAccess('surf', run, order).open, false);
-  assert.equal(methodAccess('rock-smash', run, order).open, false);
+  assert.deepEqual(methodAccess('rock-smash', run, order), { open: true, how: 'always' });
   const locked = methodAccess('surf', run, order);
   assert.ok(!locked.open && locked.after === 'Norman');
 });
@@ -24,9 +24,8 @@ test('land and fishing are always open; Surf and Rock Smash wait for their gym',
 test('a gym win or a cursor past the gym opens the method', () => {
   const won = { ...emptyRun(), wins: { [METHOD_RULES.surf.trainerId]: 1 } };
   assert.deepEqual(methodAccess('surf', won, order), { open: true, how: 'badge' });
-  assert.equal(methodAccess('rock-smash', won, order).open, false);
-  const skipped = { ...emptyRun(), cursor: order.indexOf(METHOD_RULES['rock-smash'].trainerId) + 1 };
-  assert.deepEqual(methodAccess('rock-smash', skipped, order), { open: true, how: 'badge' });
+  const skipped = { ...emptyRun(), cursor: order.indexOf(METHOD_RULES.surf.trainerId) + 1 };
+  assert.deepEqual(methodAccess('surf', skipped, order), { open: true, how: 'badge' });
 });
 
 test('the player can open a method by hand', () => {

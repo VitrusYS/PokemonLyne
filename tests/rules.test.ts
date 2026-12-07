@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMon, type Battle, type Mon } from '../src/engine';
-import { recordBattle } from '../src/runEvents';
+import { recordBattle, revive } from '../src/runEvents';
 import { dismissWarning, ruleWarnings } from '../src/rules';
 import { correctionOf, currentAttempt, emptyRun, initialWorkspace, trackEncounters, undoCorrection, updateRun } from '../src/workspace';
 import { levelCapFor, trainers } from '../src/catalog';
@@ -23,25 +23,6 @@ test('the level cap comes from the next trainer’s split section', () => {
   assert.equal(levelCapFor({ ...emptyRun(), cursor: brawlyIndex })?.cap, 21);
 });
 
-test('team members above the cap warn; dead ones and the box do not', () => {
-  const run = {
-    ...emptyRun(),
-    party: [mon('Treecko', 'a', 13, { nickname: 'Leaf' }), mon('Wurmple', 'b', 12), mon('Zigzagoon', 'c', 15)],
-    box: [mon('Poochyena', 'd', 30)],
-    deaths: { c: { monId: 'c', species: 'Zigzagoon', level: 15, at: T } },
-  };
-  const warnings = ruleWarnings(run, { cap: 12, name: 'Aqua Grunt' });
-  assert.equal(warnings.length, 1);
-  assert.equal(warnings[0].kind, 'over-cap');
-  assert.match(warnings[0].text, /Leaf \(Treecko\) Lv\. 13/);
-  assert.doesNotMatch(warnings[0].text, /Zigzagoon|Poochyena/);
-  // Dismissed until someone else goes over.
-  const dismissed = dismissWarning(run, warnings[0].id);
-  assert.equal(ruleWarnings(dismissed, { cap: 12, name: 'Aqua Grunt' }).length, 0);
-  const another = { ...dismissed, party: [...dismissed.party, mon('Ralts', 'e', 14)] };
-  assert.equal(ruleWarnings(another, { cap: 12, name: 'Aqua Grunt' }).length, 1);
-});
-
 test('a dead Pokémon sent into a later fight is a rule break, reported once per fight', () => {
   const dead = mon('Treecko', 'p1');
   let run = { ...emptyRun(), deaths: { p1: { monId: 'p1', species: 'Treecko', level: 12, at: T } } };
@@ -49,13 +30,13 @@ test('a dead Pokémon sent into a later fight is a rule break, reported once per
   run = recordBattle(run, { ...fight([dead], [mon('Poochyena', 'e1')]), turn: 2 } as any, {}, T + 11);
   const breaks = (run.events ?? []).filter((e) => e.kind === 'rule');
   assert.equal(breaks.length, 1);
-  assert.match(ruleWarnings(run, undefined)[0].text, /Treecko died earlier and was used in battle against Youngster Calvin/);
+  assert.match(ruleWarnings(run)[0].text, /Treecko died earlier and was used in battle against Youngster Calvin/);
   // A living Pokémon is not flagged.
   const fine = recordBattle(emptyRun(), fight([mon('Treecko', 'p2')], [mon('Poochyena', 'e1')]), {}, T);
   assert.equal((fine.events ?? []).filter((e) => e.kind === 'rule').length, 0);
 });
 
-test('a catch in a used area and a duplicate catch are recorded as rule breaks', () => {
+test('a catch in a used area or a duplicate catch is tagged Illegal and marked dead', () => {
   const ws0 = initialWorkspace(T), id = currentAttempt(ws0).id;
   const after = (party: Mon[]) => ({ ...fight(party, []), foes: [], liveInfo: { session: 's', sequence: 2, phase: 'outside', unknown: [], warnings: [] } }) as any;
   const used = { ...emptyRun(), party: [mon('Treecko', 'p1')], claims: { route101: { outcome: 'Caught', species: 'Zigzagoon', date: T } }, lastWild: { areaKey: 'route101', species: 'Wurmple', at: T } } as any;
@@ -65,20 +46,46 @@ test('a catch in a used area and a duplicate catch are recorded as rule breaks',
   ws = trackEncounters(ws, id, used, after([mon('Treecko', 'p1'), mon('Wurmple', 'w1')]), undefined, T + 1);
   let run = currentAttempt(ws).run;
   assert.equal(run.claims.route101.species, 'Zigzagoon');
-  assert.match(ruleWarnings(run, undefined, () => 'Route 101')[0].text, /Caught Wurmple on Route 101, but the area's encounter was already used/);
+  assert.deepEqual(run.illegal, { w1: { rule: 'used-area', at: T + 1 } });
+  assert.equal(run.deaths?.w1?.illegal, 'used-area');
+  assert.equal(run.deaths?.w1?.areaKey, 'route101');
+  // The tag replaces the warning, and the illegal "death" is not a death in the history.
+  assert.equal(ruleWarnings(run).length, 0);
+  assert.equal((run.events ?? []).filter((e) => e.kind === 'death').length, 0);
+  assert.equal((run.events ?? []).filter((e) => e.kind === 'rule').length, 1);
 
   const free = { ...emptyRun(), party: [mon('Treecko', 'p1')], lastWild: { areaKey: 'route102', species: 'Grovyle', at: T } } as any;
   ws = withTeam(free, [mon('Treecko', 'p1'), mon('Grovyle', 'g1')]);
   ws = trackEncounters(ws, id, free, after([mon('Treecko', 'p1'), mon('Grovyle', 'g1')]), undefined, T + 2, () => true);
   run = currentAttempt(ws).run;
   assert.equal(run.claims.route102.outcome, 'Caught');
-  assert.equal(ruleWarnings(run, undefined)[0].kind, 'dupe-catch');
+  assert.equal(run.illegal?.g1?.rule, 'dupe-catch');
+  assert.equal(run.deaths?.g1?.illegal, 'dupe-catch');
+
+  // Bringing an illegal catch back removes the mark without counting as a revive.
+  const back = revive(run, 'g1', T + 3);
+  assert.equal(back.deaths?.g1, undefined);
+  assert.equal((back.events ?? []).filter((e) => e.kind === 'revive').length, 0);
+
+  // A legal catch gets neither.
+  const legal = { ...free, lastWild: { areaKey: 'route103', species: 'Wingull', at: T } };
+  ws = withTeam(legal, [mon('Treecko', 'p1'), mon('Wingull', 'x1')]);
+  ws = trackEncounters(ws, id, legal, after([mon('Treecko', 'p1'), mon('Wingull', 'x1')]), undefined, T + 4, () => false);
+  run = currentAttempt(ws).run;
+  assert.equal(run.illegal?.x1, undefined);
+  assert.equal(run.deaths?.x1, undefined);
 
   // The same Pokémon the player already entered by hand is not a second encounter.
   const manual = { ...used, claims: { route101: { outcome: 'Caught', species: 'Wurmple', date: T } } };
   ws = withTeam(manual, [mon('Treecko', 'p1'), mon('Wurmple', 'w1')]);
   ws = trackEncounters(ws, id, manual, after([mon('Treecko', 'p1'), mon('Wurmple', 'w1')]), undefined, T + 3);
-  assert.equal(ruleWarnings(currentAttempt(ws).run, undefined).length, 0);
+  assert.equal(currentAttempt(ws).run.illegal, undefined);
+  assert.equal(ruleWarnings(currentAttempt(ws).run).length, 0);
+});
+
+test('warnings recorded before the Illegal tag existed still show', () => {
+  const run = { ...emptyRun(), events: [{ kind: 'rule', rule: 'dupe-catch', at: T, species: 'Grovyle', monId: 'g1' }] } as any;
+  assert.equal(ruleWarnings(run)[0].kind, 'dupe-catch');
 });
 
 test('undoing a correction reverts only what it changed', () => {

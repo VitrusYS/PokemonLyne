@@ -1,5 +1,5 @@
 import {useEffect} from 'react';
-import {areas, claimKey, levelCapFor} from './catalog';
+import {areas, claimKey} from './catalog';
 import {dismissWarning, ruleWarnings} from './rules';
 
 const areaName = key => {
@@ -10,7 +10,7 @@ const areaName = key => {
 /** Rule warnings for the running attempt. The app warns; the player decides. */
 export function RuleNotices({run, change, active}) {
   if (!active) return null;
-  const warnings = ruleWarnings(run, levelCapFor(run), areaName);
+  const warnings = ruleWarnings(run, areaName);
   if (!warnings.length) return null;
   return <section className="notice rule-notice" role="status" aria-label="Rule warnings">
     <ul>{warnings.map(w => <li key={w.id}><span>{w.text}</span>

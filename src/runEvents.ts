@@ -15,6 +15,8 @@ export type Death = {
   trainerId?: string;
   areaKey?: string;
   turn?: number;
+  /** Marked dead because it was caught against the rules (no fight caused it). */
+  illegal?: 'used-area' | 'dupe-catch';
 };
 /** Running totals for one owned Pokémon in one attempt. */
 export type MonStat = {
@@ -53,7 +55,8 @@ export type RunEvent =
   | { kind: 'ko'; at: number; monId: string; species: string; nickname?: string; move?: string; foe: string; trainerId?: string; areaKey?: string }
   | { kind: 'level'; at: number; monId: string; species: string; nickname?: string; from: number; to: number; areaKey?: string; trainerId?: string }
   /** A rule break seen while the game was watched. Warned about, never blocked. */
-  | { kind: 'rule'; at: number; rule: 'used-area' | 'dupe-catch' | 'dead-used'; species: string; monId?: string; nickname?: string; areaKey?: string; trainerId?: string; trainerName?: string };
+  /** `marked`: the caught Pokémon got the Illegal tag instead of a warning. */
+  | { kind: 'rule'; at: number; rule: 'used-area' | 'dupe-catch' | 'dead-used'; marked?: boolean; species: string; monId?: string; nickname?: string; areaKey?: string; trainerId?: string; trainerName?: string };
 
 /** The fight in progress, kept with the run so a reload mid-battle does not lose it. */
 export type CurrentFight = {
@@ -379,6 +382,8 @@ export function revive(run: RunData, monId: string, now = Date.now()): RunData {
   const death = run.deaths?.[monId];
   if (!death) return run;
   const { [monId]: _, ...deaths } = run.deaths!;
+  // An illegal catch was only marked dead; bringing it back is not a revive.
+  if (death.illegal) return { ...run, deaths };
   return pushEvent({ ...run, deaths }, { kind: 'revive', at: now, monId, species: death.species });
 }
 

@@ -36,6 +36,8 @@ export type RunData = {
   pcBoxes?: { index: number; name: string; wallpaper: number }[];
   /** Rule warnings the player dismissed, by warning id. */
   dismissedWarnings?: Record<string, number>;
+  /** Illegal tag on Pokémon caught against the rules, by Pokémon id. The player can remove it. */
+  illegal?: Record<string, { rule: 'used-area' | 'dupe-catch'; at: number }>;
   /** Lynes from the profile library loaded into this attempt. */
   loadedLynes?: string[];
 };
@@ -332,10 +334,10 @@ export function trackEncounters(
     if (existing && !replaceable) {
       // The same catch the player already entered by hand is not a second encounter.
       if (existing.outcome === 'Caught' && existing.species === caught.species) return rest;
-      return { ...rest, events: [...(rest.events ?? []), { kind: 'rule', rule: 'used-area', at: now, ...who }] };
+      return markIllegal({ ...rest, events: [...(rest.events ?? []), { kind: 'rule', rule: 'used-area', marked: true, at: now, ...who }] }, caught, 'used-area', wild.areaKey, now);
     }
     const dupe = isDupe?.(caught.species);
-    return {
+    const claimed: RunData = {
       ...rest,
       claims: {
         ...rest.claims,
@@ -350,10 +352,32 @@ export function trackEncounters(
       events: [
         ...(rest.events ?? []).filter((e) => !(replaceable && e.kind === 'encounter' && e.areaKey === wild.areaKey && e.outcome === 'Failed')),
         { kind: 'encounter', at: now, areaKey: wild.areaKey, species: caught.species, outcome: 'Caught' },
-        ...(dupe ? [{ kind: 'rule' as const, rule: 'dupe-catch' as const, at: now, ...who }] : []),
+        ...(dupe ? [{ kind: 'rule' as const, rule: 'dupe-catch' as const, marked: true, at: now, ...who }] : []),
       ],
     };
+    return dupe ? markIllegal(claimed, caught, 'dupe-catch', wild.areaKey, now) : claimed;
   });
+}
+
+/**
+ * Owner's rule: a Pokémon caught against the rules (used area, duplicate family) counts as dead and
+ * carries an Illegal tag. The player can remove the tag or bring it back in Team & Box.
+ */
+function markIllegal(run: RunData, mon: Mon, rule: 'used-area' | 'dupe-catch', areaKey: string, now: number): RunData {
+  const death: Death = {
+    monId: mon.id,
+    species: mon.species,
+    ...(mon.nickname ? { nickname: mon.nickname } : {}),
+    level: mon.level,
+    at: now,
+    areaKey,
+    illegal: rule,
+  };
+  return {
+    ...run,
+    deaths: { ...(run.deaths ?? {}), [mon.id]: death },
+    illegal: { ...(run.illegal ?? {}), [mon.id]: { rule, at: now } },
+  };
 }
 
 // ---- Prompt answers ----
