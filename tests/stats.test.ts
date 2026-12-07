@@ -119,3 +119,33 @@ test('attempt length: wins per attempt, furthest attempts and time in trainer fi
   // One attempt: no "furthest attempts" ranking.
   assert.equal(computeStats([attempts[0]]).groups.flatMap((g) => g.rankings).some((r) => r.id === 'furthest-runs'), false);
 });
+
+test('battle stats: finishing moves, defeated opponents, KO and killer move types, highest-level losses, KOs by species', () => {
+  let ws = initialWorkspace(1);
+  ws = updateRun(ws, currentAttempt(ws).id, (r) => ({
+    ...r,
+    monStats: {
+      p1: { species: 'Treecko', nickname: 'Leafy', turns: 3, fights: 1, kos: 2 },
+      p3: { species: 'Treecko', turns: 1, fights: 1, kos: 1 },
+    } as any,
+    events: [
+      { kind: 'ko', at: 1, monId: 'p1', species: 'Treecko', move: 'Absorb', foe: 'Poochyena' },
+      { kind: 'ko', at: 2, monId: 'p1', species: 'Treecko', move: 'Absorb', foe: 'Zigzagoon' },
+      { kind: 'ko', at: 3, monId: 'p3', species: 'Treecko', move: 'Pound', foe: 'Poochyena' },
+      { kind: 'ko', at: 4, monId: 'p3', species: 'Treecko', foe: 'Wurmple' },
+      { kind: 'death', at: 5, monId: 'p2', species: 'Wurmple', level: 5, killer: { species: 'Poochyena', move: 'Bite' } },
+      { kind: 'death', at: 6, monId: 'p4', species: 'Mudkip', nickname: 'Mud', level: 14, killer: { species: 'Shroomish', move: 'Absorb' } },
+    ],
+  }));
+  const types: Record<string, string> = { Absorb: 'Grass', Pound: 'Normal', Bite: 'Dark' };
+  const s = computeStats(attemptsFor(ws, 'attempt'), { moveType: (m) => types[m] });
+  const rank = (id: string) => s.groups.flatMap((g) => g.rankings).find((r) => r.id === id)!.items;
+  assert.deepEqual(rank('ko-moves'), [{ label: 'Absorb', count: 2 }, { label: 'Pound', count: 1 }]);
+  assert.deepEqual(rank('ko-foes')[0], { label: 'Poochyena', count: 2 });
+  assert.deepEqual(rank('ko-types'), [{ label: 'Grass', count: 2 }, { label: 'Normal', count: 1 }]);
+  assert.deepEqual(rank('killer-types'), [{ label: 'Dark', count: 1 }, { label: 'Grass', count: 1 }]);
+  assert.deepEqual(rank('fallen-levels'), [{ label: 'Mud (Mudkip)', count: 14 }, { label: 'Wurmple', count: 5 }]);
+  assert.deepEqual(rank('species-kos'), [{ label: 'Treecko', count: 3 }]);
+  // Without a move type lookup the type rankings stay empty instead of guessing.
+  assert.deepEqual(computeStats(attemptsFor(ws, 'attempt')).groups.flatMap((g) => g.rankings).find((r) => r.id === 'ko-types')!.items, []);
+});

@@ -44,6 +44,8 @@ type Names = {
   trainer?: (id: string) => string | undefined;
   /** Progression split (gym section) a trainer belongs to. */
   split?: (trainerId: string) => string | undefined;
+  /** Type of a move, for the type rankings; without it those rankings stay empty. */
+  moveType?: (move: string) => string | undefined;
 };
 class Tally {
   map = new Map<string, { count: number; detail?: string }>();
@@ -97,7 +99,10 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
     koEvents: new Tally(), sacrificed: new Tally(), caughtSpecies: new Tally(), starters: new Tally(), speciesTurns: new Tally(),
     speciesFights: new Tally(), moveUses: new Tally(), moveDamage: new Tally(), moveBiggest: new Tally(), items: new Tally(),
     longest: new Tally(), fastest: new Tally(), toughest: new Tally(), levels: new Tally(), lifespan: new Tally(), deathSplits: new Tally(),
+    koMoves: new Tally(), koFoes: new Tally(), koTypes: new Tally(), killerTypes: new Tally(), fallenLevels: new Tally(), speciesKos: new Tally(),
+    speciesKoEvents: new Tally(),
   };
+  const typeOf = (move?: string) => (move ? names.moveType?.(move) : undefined);
   const mon = Object.fromEntries(MON_FIELDS.map(([key]) => [key, new Tally()])) as Record<keyof MonStat, Tally>;
   const s = { attempts: attempts.length, resets: 0, wipes: 0, wins: 0, losses: 0, flawless: 0, caught: 0, failed: 0, deaths: 0, kos: 0, bagUses: 0, revives: 0, ruleBreaks: 0, furthest: 0 };
   const graveyard: GraveEntry[] = [];
@@ -140,6 +145,7 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
       }
       t.speciesTurns.add(stat.species, stat.turns);
       t.speciesFights.add(stat.species, stat.fights);
+      t.speciesKos.add(stat.species, stat.kos);
     }
     let lastFight: any;
     for (const event of run.events ?? []) {
@@ -158,6 +164,8 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
         s.deaths++;
         t.killers.add(event.killer?.species);
         t.killerMoves.add(event.killer?.move);
+        t.killerTypes.add(typeOf(event.killer?.move));
+        t.fallenLevels.max(monLabel(event) + suffix, event.level);
         t.sacrificed.add(event.species);
         t.deathAreas.add(event.areaKey && (names.area?.(event.areaKey) ?? event.areaKey));
         t.deathTrainers.add(trainerName(event.trainerId, event.killer?.trainerName));
@@ -174,6 +182,10 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
       } else if (event.kind === 'ko') {
         s.kos++;
         t.koEvents.add(monLabel(event) + suffix);
+        t.koMoves.add(event.move);
+        t.koFoes.add(event.foe);
+        t.koTypes.add(typeOf(event.move));
+        t.speciesKoEvents.add(event.species);
       }
     }
     if (attempt.status === 'wiped' && lastFight?.result === 'lost')
@@ -186,6 +198,7 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
     ...MON_FIELDS.map(([key, title, unit, , estimated]) => ranking('mon-' + key, title, key === 'kos' ? koLeaders : mon[key].top(), unit, estimated)),
     ranking('levels', 'Most levels gained', t.levels.top(), 'levels'),
     ranking('lifespan', 'Longest-lived fallen', t.lifespan.top(), 'fights'),
+    ranking('fallen-levels', 'Highest-level losses', t.fallenLevels.top(), 'level'),
   ];
   const groups: RankingGroup[] = [
     { id: 'pokemon', title: 'Your Pokémon', rankings: monRankings },
@@ -196,6 +209,8 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
         ranking('move-uses', 'Most used moves', t.moveUses.top(), 'uses'),
         ranking('move-damage', 'Most damage by move', t.moveDamage.top(), 'HP'),
         ranking('move-biggest', 'Hardest-hitting moves', t.moveBiggest.top(), 'HP'),
+        ranking('ko-moves', 'Finishing moves', t.koMoves.top(), 'KOs'),
+        ranking('ko-types', 'KOs by move type', t.koTypes.top(), 'KOs'),
         ranking('items', 'Held items used up', t.items.top(), 'times'),
       ],
     },
@@ -205,6 +220,8 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
       rankings: [
         ranking('killers', 'Deadliest opponents', t.killers.top(), 'kills'),
         ranking('killer-moves', 'Deadliest enemy moves', t.killerMoves.top(), 'kills'),
+        ranking('killer-types', 'Deadliest move types', t.killerTypes.top(), 'kills'),
+        ranking('ko-foes', 'Most defeated opponents', t.koFoes.top(), 'KOs'),
         ranking('death-trainers', 'Deadliest trainers', t.deathTrainers.top(), 'deaths'),
         ranking('death-areas', 'Where Pokémon died', t.deathAreas.top(), 'deaths'),
         ranking('death-splits', 'Deaths per split', t.deathSplits.top(8), 'deaths'),
@@ -221,6 +238,7 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
       rankings: [
         ranking('species-turns', 'Most used Pokémon (turns)', t.speciesTurns.top(), 'turns'),
         ranking('species-fights', 'Most used Pokémon (fights)', t.speciesFights.top(), 'fights'),
+        ranking('species-kos', 'Most KOs by species', (t.speciesKos.map.size ? t.speciesKos : t.speciesKoEvents).top(), 'KOs'),
         ranking('sacrificed', 'Most sacrificed', t.sacrificed.top(), 'deaths'),
         ranking('caught', 'Most caught', t.caughtSpecies.top(), 'catches'),
         ...(many ? [ranking('starters', 'Favourite starters', t.starters.top(), 'runs')] : []),
