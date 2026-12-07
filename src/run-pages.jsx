@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ivTone,levelCapFor,natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
 import {computeStats} from './stats';
+import {hasOpenEncounters,methodAccess} from './access';
 import {useConfirm} from './profile-pages';
 import {MatchupPanel,useMatchups} from './matchup-panel';
 import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
@@ -23,15 +24,11 @@ function DeathMarks({deaths}) {
 function isDupe(run,name) {
   return [...run.party,...run.box,...Object.values(run.claims).filter(v=>v.outcome==='Caught')].some(mon=>familyFor(mon.species)===familyFor(name));
 }
-function methodOpen(area,method,run) {
-  if (/surf|rock smash|rock climb/i.test(method.name)) return run.enabledMethods[method.id]===true || Object.keys(run.wins).some(id=> {
-    const trainer=trainers.find(t=>t.id===id);
-    return /surf/i.test(method.name) && /Leader Norman/.test(trainer?.name);
-  });
-  return true;
-}
+const trainerOrder=trainers.map(t=>t.id);
+const accessOf=(method,run)=>methodAccess(method.id,run,trainerOrder);
+const LockIcon=()=><svg viewBox="0 0 11 12" aria-hidden="true"><path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" strokeWidth="1.5"/><rect x="1" y="5" width="9" height="7" rx="1.5" fill="currentColor"/></svg>;
 function EncounterSprites({area,run,limit}) {
-  const species=[...new Set(area.methods.filter(m=>methodOpen(area,m,run)).flatMap(method=>slotsByRate(method).map(([name])=>name)).concat(area.specials.map(s=>s.species)))];
+  const species=[...new Set(area.methods.filter(m=>accessOf(m,run).open).flatMap(method=>slotsByRate(method).map(([name])=>name)).concat(area.specials.map(s=>s.species)))];
   return <span className="sprite-list">{species.slice(0,limit).map(name=><span className={isDupe(run,name)?'dupe':''} key={name}><Sprite name={name}/></span>)}</span>;
 }
 function Stats({run}) {
@@ -56,7 +53,7 @@ export function Overview({run}) {
   const next=nextTrainer(run);
   const last=trainers.find(t=>t.id===Object.entries(run.wins).sort((a,b)=>b[1]-a[1])[0]?.[0]);
   const cap=levelCapFor(run);
-  const available=areas.filter(a=>run.visited[claimKey(a)] && !run.claims[claimKey(a)] && (a.methods.length || a.specials.length));
+  const available=areas.filter(a=>run.visited[claimKey(a)] && !run.claims[claimKey(a)] && hasOpenEncounters(a,run,trainerOrder));
   return <><div className="overview">
     <div className="stack"><div className="trainer-pair">
       {last?<TrainerTile trainer={last} label="Last fought" state="won"/>:<div className="tile empty-tile"><span className="muted">Last fought</span><strong>No wins yet</strong></div>}
@@ -90,8 +87,9 @@ function withEncounterAreas(list) {
   return out;
 }
 function EncounterNode({area,run,claim,deaths,muted}) {
-  return <a className="tile encounter-node" href={pathFor('route',area.id)} data-muted={muted||undefined} data-tone={claim?.outcome==='Failed'?'failed':claim?.outcome==='Caught'?'won':'open'}>
-    <strong>{claim?.nickname || claim?.species || 'Encounter'}</strong>{claim?.species?<Sprite name={claim.species}/>:<EncounterSprites area={area} run={run} limit={5}/>}
+  const locked=!claim&&!hasOpenEncounters(area,run,trainerOrder)&&area.methods.map(m=>accessOf(m,run)).find(a=>!a.open);
+  return <a className="tile encounter-node" href={pathFor('route',area.id)} data-muted={muted||undefined} data-locked={locked||undefined} data-tone={claim?.outcome==='Failed'?'failed':claim?.outcome==='Caught'?'won':'open'}>
+    <strong>{claim?.nickname || claim?.species || 'Encounter'}</strong>{claim?.species?<Sprite name={claim.species}/>:locked?<span className="method-lock"><LockIcon/>After {locked.after}</span>:<EncounterSprites area={area} run={run} limit={5}/>}
     {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
 }
@@ -212,11 +210,13 @@ export function RoutePage({area,run,change}) {
         {claim&&<div className="claim-result" data-outcome={claim.outcome}>{claim.species&&<Sprite name={claim.species}/>}<div>
           <strong>{claim.outcome==='Caught'?'Caught':'Failed'} · {claim.nickname?`${claim.nickname} (${claim.species})`:claim.species||'—'}</strong>
           <small className="muted">{claim.reason?claim.reason+' · ':''}{claim.automatic?'recorded from the game · ':''}{claim.date?new Date(claim.date).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):''}</small></div></div>}
-        {area.methods.map(method=><div className="method" key={method.id}><div className="row"><h3>{method.name} <small className="muted">{levelRange(method)}</small></h3>
-          {!methodOpen(area,method,run)&&<button onClick={()=>change(r=>({...r,enabledMethods:{...r.enabledMethods,[method.id]:true}}))}>Unlock method</button>}</div>
-          <div className="encounter-line" data-locked={!methodOpen(area,method,run)||undefined}>{slotsByRate(method).map(([name,rate])=><button type="button" className={isDupe(run,name)?'dupe':''} aria-pressed={selected===name} aria-label={name+' · '+rate+'%'} key={name} onClick={()=>setSelected(name)}>
+        {area.methods.map(method=>{const access=accessOf(method,run);return <div className="method" key={method.id}><div className="row"><h3>{method.name} <small className="muted">{levelRange(method)}</small></h3>
+          {!access.open&&<span className="method-lock" title={`${method.name} opens after you beat ${access.after}`}><LockIcon/>After {access.after}</span>}
+          {!access.open&&<button onClick={()=>change(r=>({...r,enabledMethods:{...r.enabledMethods,[method.id]:true}}),`${method.name} unlocked`)}>Unlock now</button>}
+          {access.open&&access.how==='manual'&&<button className="minimal" onClick={()=>change(r=>({...r,enabledMethods:{...r.enabledMethods,[method.id]:false}}),`${method.name} locked`)}>Lock again</button>}</div>
+          <div className="encounter-line" data-locked={!access.open||undefined}>{slotsByRate(method).map(([name,rate])=><button type="button" className={isDupe(run,name)?'dupe':''} aria-pressed={selected===name} aria-label={name+' · '+rate+'%'} key={name} onClick={()=>setSelected(name)}>
             <Sprite name={name}/><small>{rate}%</small>
-          </button>)}</div></div>)}
+          </button>)}</div></div>;})}
         {area.specials.length>0&&<div className="encounter-line">{area.specials.map((s,i)=><button key={i} aria-pressed={selected===s.species} onClick={()=>setSelected(s.species)}><Sprite name={s.species}/><small>{s.kind}</small></button>)}</div>}
         {claim?<div className="row"><button onClick={undoEncounter}>Undo encounter</button></div>:
           selected&&<div className="row"><strong>{selected}</strong>{isDupe(run,selected)&&<span className="warning-text">Duplicate family</span>}<button onClick={()=>apply('Caught')}>Caught</button><button onClick={()=>apply('Failed')}>Failed</button></div>}
