@@ -206,6 +206,7 @@ function SwitchPreview({battle,index,crit,onClose}) {
     <header><h2>Switch to {name}</h2><button className="minimal" onClick={onClose}>Close</button></header>
     {entry.report.events.length>0&&<div className="badges">{entry.report.events.map(e=><span key={e} data-tone="bad">{e}</span>)}</div>}
     <p className="muted">On entry: {hp} / {max} HP{worst?` · worst likely hit ${worst.name} up to ${worst.maxPercent.toFixed(0)}%${worst.max>=hp?' — can faint':''}`:''}</p>
+    <SpeedOrderLine battle={entry.battle}/>
     <div className="calc-columns">
       <div><h3>Enemy moves on {name}</h3>
         {rows.map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
