@@ -1,5 +1,6 @@
 import {nextPlannedMove} from './readiness';
 import {sleepText} from './sleep';
+import {actionCue} from './actionChance';
 import {WildPanel} from './wild-panel';
 import {residualDamage,switchEntry} from './battleEffects';
 import {planLanes,planOutcome} from './battleLine';
@@ -251,7 +252,9 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       </div>
       <div className="calc-columns live-results">{['player','foe'].map(side=>{
         const odds=side==='foe'&&!wild?aiOdds(battle):[];
+        const cue=actionCue(activeMon(battle,side)||{species:''});
         return <div key={side}><h2>{side==='player'?'Your moves':'Opponent moves'}</h2>
+          {cue&&<p className="action-cue" data-none={cue.acts===0||undefined}>{cue.text}</p>}
           {matchMoves(battle,side,crit).filter(Boolean).map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
             <span>{row.name}<PriorityMark battle={battle} side={side} move={row.name}/><small>{row.pp??'—'} PP</small></span><Result row={row}/>
             {side==='foe'&&!wild&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}

@@ -376,6 +376,8 @@ button.danger{border-color:#b7746b;background:#5a302b}
   linear-gradient(90deg,transparent 0 calc(var(--hp) - var(--loss)),#e86f6f calc(var(--hp) - var(--loss)) var(--hp),transparent 0),
   #1b211d}
 .residual{color:#e8a65f}
+.action-cue{margin:-4px 0 8px;font-size:13px;color:#e8a65f}
+.action-cue[data-none]{color:#9fd3ff;font-weight:600}
 
 .fight-record{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .fight-record button{font-size:13px;min-height:0;padding:3px 9px;border-radius:999px;border:1px solid #6f9a63;color:#c9eebc;background:#2b3a2c}
