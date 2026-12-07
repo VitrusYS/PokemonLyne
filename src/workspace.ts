@@ -320,6 +320,17 @@ export function trackEncounters(
     if (battle.liveInfo?.phase === 'active' && battle.liveInfo.battleType === 'wild' && areaKey && foe)
       if (next.lastWild?.areaKey !== areaKey || next.lastWild.species !== foe.species)
         next = { ...next, lastWild: { areaKey, species: foe.species, at: now } };
+    // Catch evidence only follows the wild battle in the same place: a trainer battle or walking
+    // into another area ends the wait, so a later gift, trade or egg of that species is not a catch.
+    const phase = battle.liveInfo?.phase;
+    if (
+      next.lastWild &&
+      ((phase === 'active' && battle.liveInfo?.battleType === 'trainer') ||
+        (phase === 'outside' && areaKey && areaKey !== next.lastWild.areaKey))
+    ) {
+      const { lastWild, ...rest } = next;
+      next = rest;
+    }
     const wild = next.lastWild;
     if (!wild) return next;
     const seen = new Set([...before.party, ...before.box].map((m) => m.id));
