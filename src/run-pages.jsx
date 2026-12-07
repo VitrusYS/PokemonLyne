@@ -61,7 +61,7 @@ export function Overview({run}) {
     </div>
     <a href={pathFor('team')} className="panel team-overview"><header><h2>Team &amp; Box</h2><span className="muted">{run.party.length}/6</span></header>
       <div className="party-cards">{run.party.length?run.party.map((mon,i)=><div className="party-card" key={i} data-fainted={mon.dead||undefined}>
-        <Sprite name={mon.species}/><div><strong>{mon.species}</strong><small><span data-over={cap&&!mon.dead&&mon.level>cap.cap||undefined}>Lv. {mon.level}</span> · {mon.ability}</small>
+        <Sprite name={mon.species}/><div><strong>{mon.species}</strong><small>Lv. {mon.level} · {mon.ability}</small>
           <div className="iv-mini">{fields.map((s,i)=><span key={s} data-nature={natureTone(mon.nature,s)} title={natureTitle(mon.nature,s)}>{statLabels[i]} <b data-iv={ivTone(mon.ivs?.[s]??31)}>{mon.ivs?.[s]??31}</b></span>)}</div></div>
       </div>):<span className="muted">Add your team</span>}</div>
     </a></div>
@@ -100,7 +100,7 @@ export function Timeline({run,compact=false}) {
   const cursor=nextIndex<0?trainers.length:nextIndex;
   const shown=compact?trainers.slice(Math.max(0,cursor-2),cursor+5).filter(t=>!t.optional):trainers;
   const seen=new Set();
-  const deaths=Object.values(run.deaths??{});
+  const deaths=Object.values(run.deaths??{}).filter(d=>!d.illegal);
   const lost=new Set((run.events??[]).filter(e=>e.kind==='fight'&&e.result==='lost').map(e=>e.trainerId));
   useEffect(()=>{
     const track=scroll.current, card=track?.querySelector('[aria-current="step"]');

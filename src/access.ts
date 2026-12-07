@@ -1,10 +1,9 @@
 // Which encounter methods the player can use yet. Field moves open with the gym badge that allows them
-// outside battle (vanilla Emerald rules, which Run & Bun keeps): Rock Smash after Wattson, Surf after Norman.
-// Methods without a rule (land, fishing, gifts) are always open. The player can open a method early by hand.
+// outside battle. In Run & Bun only Surf is gated (after Norman); land, fishing (one rod, from the
+// start), Rock Smash and gifts are always open. The player can open a method early by hand.
 
 export type MethodRule = { trainerId: string; leader: string };
 export const METHOD_RULES: Record<string, MethodRule> = {
-  'rock-smash': { trainerId: 'wattson:mauvillegym:leaderwattson', leader: 'Wattson' },
   surf: { trainerId: 'norman:petalburggym:leadernorman', leader: 'Norman' },
 };
 

@@ -26,15 +26,15 @@ function boxLayout(box) {
   return boxes;
 }
 
-function TeamSlot({mon, selected, onSelect, cap}) {
+function TeamSlot({mon, selected, onSelect, dead}) {
   if (!mon) return <div className="team-slot empty" aria-hidden="true"/>;
   return (
-    <button className="team-slot" data-dead={mon.dead || undefined} aria-pressed={selected} onClick={onSelect}
-      aria-label={(mon.nickname || mon.species) + (mon.dead ? ', dead' : '')}>
+    <button className="team-slot" data-dead={dead || undefined} aria-pressed={selected} onClick={onSelect}
+      aria-label={(mon.nickname || mon.species) + (dead ? ', dead' : '')}>
       <Sprite name={mon.species}/>
       <span className="slot-text">
         <strong>{mon.nickname || mon.species}</strong>
-        <small data-over={cap && !mon.dead && mon.level > cap.cap || undefined}>Lv. {mon.level}</small>
+        <small>Lv. {mon.level}</small>
         <span className="hp-bar" style={{'--hp': Math.max(0, Math.min(100, mon.hp)) + '%'}} data-low={mon.hp <= 25 || undefined} aria-label={`${Math.round(mon.hp)}% HP`}/>
       </span>
       {mon.item && <span className="slot-item" title={mon.item}><ItemArt name={mon.item}/></span>}
@@ -45,6 +45,7 @@ function TeamSlot({mon, selected, onSelect, cap}) {
 function MonDetails({mon, run, change, inParty, partyFull, confirm}) {
   const p = safePokemon(mon);
   const death = run.deaths?.[mon.id];
+  const illegal = run.illegal?.[mon.id];
   const s = run.monStats?.[mon.id];
   const name = mon.nickname || mon.species;
   const facts = s ? [['Turns', s.turns], ['Fights', s.fights], ['KOs', s.kos], ['Damage dealt', s.dealt], ['Damage taken', s.taken], ['Biggest hit', s.biggestDealt]].filter(([, v]) => v) : [];
@@ -57,6 +58,13 @@ function MonDetails({mon, run, change, inParty, partyFull, confirm}) {
             <h2>{name}</h2>
             <span className="muted">{mon.nickname ? mon.species + ' · ' : ''}Lv. {mon.level} · {mon.ability}</span>
             {mon.item && <span className="held-item"><ItemArt name={mon.item}/>{mon.item}</span>}
+            {illegal && (
+              <span className="illegal-tag" title={illegal.rule === 'dupe-catch' ? 'Caught from a family you already own' : 'Caught in an area whose encounter was already used'}>
+                Illegal
+                <button className="minimal" aria-label="Remove the Illegal tag"
+                  onClick={() => change(r => { const {[mon.id]: _, ...rest} = r.illegal ?? {}; return {...r, illegal: rest}; }, `Illegal tag removed from ${name}`)}>✕</button>
+              </span>
+            )}
           </div>
         </div>
         {isManual(mon) && (
@@ -72,11 +80,14 @@ function MonDetails({mon, run, change, inParty, partyFull, confirm}) {
       {death && (
         <div className="death-note">
           <strong>Dead</strong>
-          <span>{death.killer ? `${death.killer.species}${death.killer.move ? ' · ' + death.killer.move : ''}${death.killer.trainerName ? ' (' + death.killer.trainerName + ')' : ''}` : 'Cause not recorded'} · {date(death.at)}</span>
+          <span>{death.illegal ? (death.illegal === 'dupe-catch' ? 'Duplicate catch' : 'Caught in a used area') + ` · ${date(death.at)}` : <>{death.killer ? `${death.killer.species}${death.killer.move ? ' · ' + death.killer.move : ''}${death.killer.trainerName ? ' (' + death.killer.trainerName + ')' : ''}` : 'Cause not recorded'} · {date(death.at)}</>}</span>
           <button className="minimal" onClick={async () => {
-            if (await confirm(`Revive ${name}? Under Nuzlocke rules it stays dead. The death remains in the run history.`, 'Revive', true))
-              change(r => revive(r, mon.id));
-          }}>Revive</button>
+            const question = death.illegal
+              ? `Bring ${name} back? It was marked dead because it was caught against the rules.`
+              : `Revive ${name}? Under Nuzlocke rules it stays dead. The death remains in the run history.`;
+            if (await confirm(question, death.illegal ? 'Bring back' : 'Revive', true))
+              change(r => revive(r, mon.id), `${name} ${death.illegal ? 'brought back' : 'revived'}`);
+          }}>{death.illegal ? 'Unkill' : 'Revive'}</button>
         </div>
       )}
       <div className="details-grid">
@@ -131,7 +142,7 @@ export function TeamPage({run, change}) {
       <section className="panel team-column" aria-label="Team">
         <h2>Team <span className="muted">{run.party.length}/6</span>{cap && <span className="level-cap" title={cap.name}>Cap {cap.cap}</span>}</h2>
         {Array.from({length: 6}, (_, i) => run.party[i]).map((m, i) =>
-          <TeamSlot key={m?.id ?? 'empty' + i} mon={m} cap={cap} selected={m?.id === mon?.id} onSelect={() => select(m.id)}/>)}
+          <TeamSlot key={m?.id ?? 'empty' + i} mon={m} dead={!!m && !!(m.dead || run.deaths?.[m.id])} selected={m?.id === mon?.id} onSelect={() => select(m.id)}/>)}
       </section>
       <section className="panel box-panel" aria-label="PC box">
         <header className="box-header">
@@ -141,7 +152,7 @@ export function TeamPage({run, change}) {
         </header>
         <div className="box-slots">
           {slots.map((m, i) => m
-            ? <button key={m.id} className="box-slot" data-dead={m.dead || undefined} aria-pressed={m.id === mon?.id} aria-label={m.nickname || m.species} title={m.nickname || m.species} onClick={() => select(m.id)}><Sprite name={m.species}/></button>
+            ? <button key={m.id} className="box-slot" data-dead={m.dead || run.deaths?.[m.id] ? true : undefined} aria-pressed={m.id === mon?.id} data-illegal={run.illegal?.[m.id] ? true : undefined} aria-label={(m.nickname || m.species) + (run.illegal?.[m.id] ? ', illegal' : '')} title={(m.nickname || m.species) + (run.illegal?.[m.id] ? ' · Illegal' : '')} onClick={() => select(m.id)}><Sprite name={m.species}/></button>
             : <span key={'e' + i} className="box-slot empty"/>)}
         </div>
       </section>
