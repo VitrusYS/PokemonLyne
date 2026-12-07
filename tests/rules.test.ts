@@ -103,3 +103,38 @@ test('undoing a correction reverts only what it changed', () => {
   const noDeaths = undoCorrection({ ...before, deaths: { q: {} } } as any, correctionOf(before, { ...before, deaths: { q: {} } } as any));
   assert.deepEqual(noDeaths.deaths, {});
 });
+
+test('a wild Pokémon that got away is forgotten once the player moves on, so a later gift is not a catch', () => {
+  const ws0 = initialWorkspace(T), id = currentAttempt(ws0).id;
+  const outside = (party: Mon[]) => ({ ...fight(party, []), foes: [], liveInfo: { session: 's', sequence: 3, phase: 'outside', unknown: [], warnings: [] } }) as any;
+  const failed = {
+    ...emptyRun(),
+    party: [mon('Treecko', 'p1')],
+    claims: { route101: { outcome: 'Failed', species: 'Wurmple', date: T, automatic: true, reason: 'Ended without a catch' } },
+    lastWild: { areaKey: 'route101', species: 'Wurmple', at: T },
+  } as any;
+  // Walking into another area drops the remembered wild Pokémon.
+  let ws = updateRun(ws0, id, () => failed);
+  ws = trackEncounters(ws, id, failed, outside([mon('Treecko', 'p1')]), 'route102', T + 1);
+  let run = currentAttempt(ws).run;
+  assert.equal(run.lastWild, undefined);
+  // A Wurmple received later (gift, trade, egg) changes nothing.
+  const later = run;
+  ws = updateRun(ws, id, (r) => ({ ...r, party: [mon('Treecko', 'p1'), mon('Wurmple', 'gift1')] }));
+  ws = trackEncounters(ws, id, later, outside([mon('Treecko', 'p1'), mon('Wurmple', 'gift1')]), 'route102', T + 2);
+  run = currentAttempt(ws).run;
+  assert.equal(run.claims.route101.outcome, 'Failed');
+  assert.equal(run.illegal, undefined);
+  assert.equal(run.deaths, undefined);
+
+  // A trainer battle also ends the wait for catch evidence.
+  ws = updateRun(ws0, id, () => failed);
+  ws = trackEncounters(ws, id, failed, fight([mon('Treecko', 'p1')], [mon('Poochyena', 'e1')]), 'route101', T + 3);
+  assert.equal(currentAttempt(ws).run.lastWild, undefined);
+
+  // Staying in the same area (nickname screen, sent to the PC) keeps waiting for the catch.
+  ws = updateRun(ws0, id, () => failed);
+  ws = trackEncounters(ws, id, failed, outside([mon('Treecko', 'p1')]), 'route101', T + 4);
+  ws = trackEncounters(ws, id, failed, outside([mon('Treecko', 'p1')]), undefined, T + 5);
+  assert.equal(currentAttempt(ws).run.lastWild?.species, 'Wurmple');
+});
