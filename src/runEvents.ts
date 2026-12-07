@@ -48,7 +48,8 @@ export type MoveStat = { uses: number; damage: number; biggest: number };
 /** Summary of a finished fight. */
 export type FightSummary = { turns: number; dealt: number; taken: number; deaths: number; kos: number };
 export type RunEvent =
-  | ({ kind: 'fight'; at: number; startedAt: number; trainerId?: string; trainerName?: string; result: 'won' | 'lost' } & Partial<FightSummary>)
+  /** `session`: the game session the fight was watched in (missing in older saves). */
+  | ({ kind: 'fight'; at: number; startedAt: number; session?: string; trainerId?: string; trainerName?: string; result: 'won' | 'lost' } & Partial<FightSummary>)
   | ({ kind: 'death' } & Death)
   | { kind: 'encounter'; at: number; areaKey: string; species: string; outcome: 'Caught' | 'Failed'; reason?: string }
   | { kind: 'revive'; at: number; monId: string; species: string }
@@ -347,6 +348,7 @@ export function recordBattle(run: RunData, battle: Battle, ctx: BattleContext = 
       kind: 'fight',
       at: now,
       startedAt: fight.startedAt,
+      ...(fight.session ? { session: fight.session } : {}),
       result,
       ...summary,
       ...(fight.trainerId ? { trainerId: fight.trainerId } : {}),

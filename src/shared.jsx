@@ -4,7 +4,7 @@ import {storageSpriteId,pokemonSpriteUrl} from './sprites';
 import {trainerSpriteUrl} from './trainerSprites';
 import {TYPE_COLORS} from './typeColors';
 
-export const pathFor=(page,id)=>'#/'+page+(id ? '/'+encodeURIComponent(id) : '');
+export const pathFor=(page,id,sub)=>'#/'+page+(id ? '/'+encodeURIComponent(id) : '')+(id&&sub ? '/'+encodeURIComponent(sub) : '');
 // PokéAPI sprites straight from GitHub. jsDelivr's GitHub mirror fails for files it has not
 // cached, because the sprite repository is larger than its size limit.
 const spriteBase='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/';

@@ -4,7 +4,7 @@ import {MovePicker, NumberField, safePokemon} from './calculator';
 import {makeMon} from './engine';
 import {useConfirm} from './profile-pages';
 import {revive} from './runEvents';
-import {Heading, ItemArt, Sprite, colorStyle} from './shared';
+import {Heading, ItemArt, Sprite, colorStyle, pathFor} from './shared';
 
 const BOXES = 14, SLOTS = 30;
 const isManual = mon => !String(mon.id).startsWith('live-');
@@ -81,6 +81,7 @@ function MonDetails({mon, run, change, inParty, partyFull, confirm}) {
         <div className="death-note">
           <strong>Dead</strong>
           <span>{death.illegal ? (death.illegal === 'dupe-catch' ? 'Duplicate catch' : 'Caught in a used area') + ` · ${date(death.at)}` : <>{death.killer ? `${death.killer.species}${death.killer.move ? ' · ' + death.killer.move : ''}${death.killer.trainerName ? ' (' + death.killer.trainerName + ')' : ''}` : 'Cause not recorded'} · {date(death.at)}</>}</span>
+          {!death.illegal && death.trainerId && <a className="button minimal" href={pathFor('trainer', death.trainerId, 'death-' + mon.id)}>See the fight</a>}
           <button className="minimal" onClick={async () => {
             const question = death.illegal
               ? `Bring ${name} back? It was marked dead because it was caught against the rules.`
