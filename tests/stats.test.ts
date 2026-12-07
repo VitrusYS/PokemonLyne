@@ -104,3 +104,18 @@ test('estimated crits rank as their own marked categories; older stats without t
   assert.deepEqual(all.find((r) => r.id === 'mon-critsTaken')?.items, [{ label: 'Treecko', count: 1 }]);
   assert.equal(all.find((r) => r.id === 'mon-turns')?.estimated, undefined);
 });
+
+test('attempt length: wins per attempt, furthest attempts and time in trainer fights', () => {
+  const fight = (startedAt: number, at: number) => ({ kind: 'fight', startedAt, at, result: 'won', trainerId: 'x' + at });
+  const attempts = [
+    { status: 'wiped', number: 1, run: { ...emptyRun(), wins: { a: 1, b: 2, c: 3 }, events: [fight(0, 90_000), fight(100_000, 130_000)] } },
+    { status: 'active', number: 2, run: { ...emptyRun(), wins: { a: 1 }, events: [fight(0, 60_000)] } },
+  ] as any[];
+  const stats = computeStats(attempts);
+  assert.equal(stats.averageWins, 2);
+  assert.equal(stats.fightTime, 180_000);
+  const furthest = stats.groups.flatMap((g) => g.rankings).find((r) => r.id === 'furthest-runs');
+  assert.deepEqual(furthest?.items, [{ label: 'Attempt 1', count: 3 }, { label: 'Attempt 2 (current)', count: 1 }]);
+  // One attempt: no "furthest attempts" ranking.
+  assert.equal(computeStats([attempts[0]]).groups.flatMap((g) => g.rankings).some((r) => r.id === 'furthest-runs'), false);
+});
