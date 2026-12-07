@@ -74,6 +74,7 @@ export function StatsPage({ws}) {
     ['KOs', stats.kos],
     ['Caught', stats.caught],
     ['Failed encounters', stats.failed],
+    stats.caught + stats.failed > 0 && ['Catch rate', `${Math.round(stats.caught / (stats.caught + stats.failed) * 100)}%`],
     stats.bagUses > 0 && ['Healed from the bag ≈', stats.bagUses],
     stats.revives > 0 && ['Revives', stats.revives],
     stats.ruleBreaks > 0 && ['Rule breaks', stats.ruleBreaks],
