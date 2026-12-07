@@ -3,6 +3,7 @@ import {battleSpeeds,damage,makeMon,pokemon} from './engine';
 import {predictEnemyMoves} from './aiPrediction';
 import {choices,fields,gen,keyOf,statLabels,terrains,types,weather} from './catalog';
 import movePP from './data/move-pp.json';
+import {movePriority,speedOrder} from './speedOrder';
 import {colorStyle,Heading,ItemArt,Sprite,Tags} from './shared';
 
 const sides=['player','foe'];
@@ -167,6 +168,23 @@ function SideEditor({battle,side,onChange,crit,action,choose,odds}) {
     </div></details>
   </section>;
 }
+const orderText={player:'You move first',foe:'They move first',tie:'Speed tie'};
+/** Final speeds of both active Pokémon and who moves first at equal priority. */
+export function SpeedOrderLine({battle}) {
+  let order=null;
+  try{order=speedOrder(battle);}catch{}
+  if(!order)return <div className="row speed"><strong>—</strong><span>Speed</span><strong>—</strong></div>;
+  return <div className="speed-order">
+    <div className="row speed" data-first={order.first}><strong title="Your speed">{order.player}</strong>
+      <span>{orderText[order.first]}{order.trickRoom?' · Trick Room':''}</span><strong title="Opponent speed">{order.foe}</strong></div>
+    {order.notes.length>0&&<small className="muted">{order.notes.join(' · ')}</small>}
+  </div>;
+}
+/** Small priority mark for moves that change the turn order (+1 Quick Attack, −5 Counter …). */
+export function PriorityMark({battle,side,move}) {
+  const n=movePriority(battle,side,move);
+  return n?<small className="priority" title={'Priority '+(n>0?'+':'')+n}>{n>0?'+':'−'}{Math.abs(n)}</small>:null;
+}
 export function BattleBar({crit,setCrit,children}) {
   return <div className="battle-toolbar"><label><input type="checkbox" checked={crit} onChange={e=>setCrit(e.target.checked)}/>Critical hits</label><div>{children}</div></div>;
 }
@@ -178,6 +196,7 @@ export function Calculator({battle,onChange,crit,setCrit,actions,setActions,chil
     <div className="field-checks"><label>Terrain <select value={battle.terrain} onChange={e=>onChange({...battle,terrain:e.target.value})}>{terrains.map(t=><option value={t} key={t}>{t||'None'}</option>)}</select></label>
       {[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room']].map(([key,label])=><label key={key}>
         <input type="checkbox" checked={!!battle[key]} onChange={e=>onChange({...battle,[key]:e.target.checked})}/>{label}</label>)}</div>
+    <SpeedOrderLine battle={battle}/>
     <div className="calc-columns">{sides.map(side=><SideEditor key={side} battle={battle} side={side} onChange={onChange} crit={crit} action={actions[side]}
       choose={action=>setActions(previous=>({...previous,[side]:action}))} odds={side==='foe'?odds:[]}/>)}</div>{children}</>;
 }
