@@ -5,6 +5,7 @@ import {useBridge,useWorkspace} from './state';
 import {setNodeBattle} from './lyne';
 import {activeProfile,attemptForSave,correctionOf,currentAttempt,findAttempt,observe,trackEncounters,undoCorrection,updateLynes,updateRun} from './workspace';
 import {RuleNotices,UndoToast} from './rule-notices';
+import {ConnectionNotice,useConnectionWatch} from './connection-notice';
 import {recordBattle,recordLevelUps,revive} from './runEvents';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {StatsPage} from './stats-page';
@@ -87,6 +88,7 @@ function Main({store}) {
   const {ws,update}=store;
   const [{page,id},setPage]=useState(location);
   const attempt=currentAttempt(ws), run=attempt.run, feed=useBridge(!ws.settings.livePaused);
+  const connection=useConnectionWatch(feed,!ws.settings.livePaused);
   const [undo,setUndo]=useState(null);
   /** With a label, the change is a manual correction the player can undo for a few seconds. */
   const change=(fn,label)=>update(w=>{
@@ -207,7 +209,7 @@ function Main({store}) {
   else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer}/>;
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
-  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} lyne={liveLyne} load={node=>load(node,liveKey)}/>;
+  else if(page==='live')body=<LivePage feed={connection.feed} {...{change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} lyne={liveLyne} load={node=>load(node,liveKey)}/>;
   else if(page==='calculator')body=<>{targetLyne&&<p className="calc-target" role="status"><span>Editing <b>{calcTarget.title}</b> of “{targetLyne.name}”. Changes are saved to the plan.</span><a className="button" href={pathFor('planner')}>Back to planner</a></p>}
     <Calculator battle={draft} onChange={editDraft} {...{crit,setCrit,actions,setActions}}>
     <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator></>;
@@ -219,6 +221,7 @@ function Main({store}) {
   else body=<Heading title="Page unavailable"><a href={pathFor('overview')}>Run overview</a></Heading>;
   return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a><ProfileChip ws={ws} live={feed.label!=='Connected'||!battle?'off':following?'tracking':'elsewhere'}/></header>
     <Navigation page={page}/><main className={page==='planner'?'full-tab':undefined}><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>
+      <ConnectionNotice watch={connection.watch} dismiss={connection.dismiss}/>
       <RuleNotices run={displayRun} change={change} active={attempt.status==='active'}/>{body}</main>
     <UndoToast undo={undo} onUndo={revert} onClose={()=>setUndo(null)}/>{confirmDialog}</>;
 }

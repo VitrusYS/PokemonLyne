@@ -259,7 +259,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       })}</div>
       {switchBattle&&<SwitchPreview battle={battle} index={swap} crit={crit} onClose={()=>setSwap(null)}/>}
       <BattleLine {...{observed,planned,edit}} onLoad={load}/>
-    </>:<>{useLive&&['waiting','Connecting','Bridge unavailable'].includes(feed.label)&&<LuaSetup/>}{feed.label==='stale'&&<p className="muted">The game stopped sending updates. It may be paused or closed.</p>}<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
+    </>:<>{useLive&&['waiting','Connecting','Bridge unavailable'].includes(feed.label)&&<LuaSetup/>}{feed.label==='stale'&&!feed.reminded&&<p className="muted">The game stopped sending updates. It may be paused or closed.</p>}<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
       <div className="sprite-list">{[...new Set(area.methods.flatMap(m=>slotsByRate(m).map(([s])=>s)))].slice(0,8).map(n=><Sprite name={n} key={n}/>)}</div></>:<span className="muted">Waiting for location</span>}</section>
       {next&&<a className="panel stack" href={pathFor('trainer',next.id)}><h2>Upcoming trainer</h2><strong>{next.name}</strong><span className="muted">{next.location}</span></a>}</div></>}
   </>;
