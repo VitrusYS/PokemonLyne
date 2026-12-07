@@ -45,4 +45,23 @@ export default defineConfig({
   server: {host: '127.0.0.1', port: 5174, strictPort: true, proxy},
   preview: {host: '127.0.0.1', port: 5174, strictPort: true, proxy},
   esbuild: {jsx: 'automatic'},
+  build: {
+    // The remaining large files are game data and the damage calculator; they load once and stay cached.
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        // Libraries change rarely, so they get their own files and stay cached between app updates.
+        manualChunks(id) {
+          if (id.endsWith('.css')) return undefined;
+          if (id.includes('/vendor/run-and-bun/')) return 'calc';
+          if (/\/src\/data\/[^/]+\.json$/.test(id) && !id.endsWith('learnsets.json')) return 'game-data';
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('@smogon/calc')) return 'calc';
+          if (id.includes('@xyflow') || id.includes('/d3-') || id.includes('zustand') || id.includes('classcat')) return 'flow';
+          if (id.includes('/react') || id.includes('/scheduler/')) return 'react';
+          return undefined;
+        },
+      },
+    },
+  },
 });

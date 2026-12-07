@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {effectiveness,familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
@@ -9,14 +9,19 @@ import {recordBattle,recordLevelUps,revive} from './runEvents';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {StatsPage} from './stats-page';
 import {TeamPage} from './team-page';
-import {PlannerPage} from './planner/PlannerPage';
 import {addLyne,appendTurns,lyneEditor,lyneForKey,lyneUpdater} from './planner/ops';
 import {planFor} from './planner/planFor';
 import {AreaIndex,Overview,RoutePage,Timeline,TrainerPage} from './run-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
 import {BattleLine,LivePage,Planner,observedEvents} from './battle-pages';
 import {Heading,pathFor,Sprite,Tags} from './shared';
+// Planner styles stay in the main stylesheet, before the app styles, so the cascade is the same as before the split.
+import '@xyflow/react/dist/style.css';
+import './planner/planner.css';
 import './style.css';
+
+// The planner canvas (React Flow, learnsets) loads only when its tab is opened.
+const PlannerPage=lazy(()=>import('./planner/PlannerPage').then(m=>({default:m.PlannerPage})));
 
 const menu=[['overview','Run overview'],['profiles','Profiles'],['timeline','Timeline'],['live','Live'],['calculator','Calculator'],['planner','Line planner'],['routes','Routes'],['team','Team & Box'],['stats','Run Stats']];
 const location=()=>{try{const [page,id]=window.location.hash.slice(2).split('/');return {page:page||'overview',id:decodeURIComponent(id||'')};}catch{return {page:'overview',id:''};}};
@@ -206,7 +211,7 @@ function Main({store}) {
   else if(page==='calculator')body=<>{targetLyne&&<p className="calc-target" role="status"><span>Editing <b>{calcTarget.title}</b> of “{targetLyne.name}”. Changes are saved to the plan.</span><a className="button" href={pathFor('planner')}>Back to planner</a></p>}
     <Calculator battle={draft} onChange={editDraft} {...{crit,setCrit,actions,setActions}}>
     <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator></>;
-  else if(page==='planner')body=<PlannerPage {...{ws,update,setUndo,planFrom,confirm}} party={alive(displayRun.party)} box={alive(displayRun.box||[])}/>;
+  else if(page==='planner')body=<Suspense fallback={<p className="muted">Loading planner…</p>}><PlannerPage {...{ws,update,setUndo,planFrom,confirm}} party={alive(displayRun.party)} box={alive(displayRun.box||[])}/></Suspense>;
   else if(page==='stats')body=<StatsPage ws={ws}/>;
   else if(page==='profiles')body=<ProfilesPage ws={ws} update={update} replace={store.replace}/>;
   else if(page==='credits')body=<Credits/>;
