@@ -1,4 +1,5 @@
 import {nextPlannedMove} from './readiness';
+import {sleepText} from './sleep';
 import {WildPanel} from './wild-panel';
 import {residualDamage,switchEntry} from './battleEffects';
 import {planLanes,planOutcome} from './battleLine';
@@ -129,7 +130,7 @@ export function liveBadges(battle,side) {
   if(!mon)return [];
   const turns=k=>battle.effectTurns?.[key+'.'+k];
   const badges=[];
-  if(mon.status==='slp')badges.push({text:mon.sleepTurnsRemaining!==undefined?`Asleep · wakes in ${mon.sleepTurnsRemaining}`:`Asleep${mon.sleepTurnsElapsed!==undefined?' · turn '+(mon.sleepTurnsElapsed+1):''}`,tone:'bad'});
+  if(mon.status==='slp')badges.push({text:sleepText(mon),tone:'bad'});
   else if(mon.status==='tox')badges.push({text:`Badly poisoned${mon.toxicCounter!==undefined?' · '+Math.min(15,mon.toxicCounter+1)+'/16':''}`,tone:'bad'});
   else if(mon.status)badges.push({text:statusText[mon.status]||mon.status,tone:'bad'});
   for(const [stat,label] of Object.entries(stageNames)){
