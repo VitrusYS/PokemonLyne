@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import {areas, claimKey, splitName, trainers} from './catalog';
+import {areas, claimKey, gen, keyOf, splitName, trainers} from './catalog';
 import {attemptsFor, computeStats} from './stats';
 import {activeProfile, currentAttempt} from './workspace';
 import {Heading, Sprite} from './shared';
@@ -9,6 +9,7 @@ export const statNames = {
   area: key => areaNames.get(key),
   trainer: id => trainers.find(t => t.id === id)?.name,
   split: splitName,
+  moveType: move => gen.moves.get(keyOf(move))?.type,
 };
 const date = time => new Date(time).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 const duration = ms => {
