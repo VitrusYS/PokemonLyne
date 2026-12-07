@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {ivTone,levelCapFor,natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
 import {computeStats} from './stats';
+import {deathLocation,fightReplays} from './fightReplay';
 import {hasOpenEncounters,methodAccess} from './access';
 import {useConfirm} from './profile-pages';
 import {MatchupPanel,useMatchups} from './matchup-panel';
@@ -9,7 +10,8 @@ import {pokemon} from './engine';
 import movePP from './data/move-pp.json';
 
 function TrainerTile({trainer,label,state,deaths=[]}) {
-  return <a href={pathFor('trainer',trainer.id)} className="tile trainer-tile" data-tone={state} aria-current={state==='current'?'step':undefined}>
+  // With deaths, the tile opens the fight on the turn the first one died.
+  return <a href={pathFor('trainer',trainer.id,deaths[0]&&'death-'+deaths[0].monId)} className="tile trainer-tile" data-tone={state} aria-current={state==='current'?'step':undefined}>
     <div><span className="muted">{label || trainer.location}</span><strong>{trainer.name}</strong>
       <span className="sprite-list">{rosterFor(trainer).map((mon,i)=><Sprite key={i} name={mon.species.trim()}/>)}</span>
       {deaths.length>0&&<DeathMarks deaths={deaths}/>}
@@ -155,7 +157,41 @@ function RouteMap({run,next,cursor}) {
     )}</ol>
   </div>;
 }
-export function TrainerPage({trainer,run,change,openCalculator}) {
+const fightDate=at=>new Date(at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+const sideName=m=>m?(m.nickname&&m.nickname!==m.species?`${m.nickname} (${m.species})`:m.species):'—';
+function ReplaySide({mon}) {
+  if(!mon)return <td>—</td>;
+  return <td><span className="replay-mon"><Sprite name={mon.species}/><span>{sideName(mon)}</span>
+    <span className="replay-hp" data-low={mon.hp<=25||undefined} data-out={mon.hp<=0||undefined}><span style={{width:mon.hp+'%'}}/></span><small>{mon.hp}%</small></span></td>;
+}
+/** The trainer's recorded fights; one opens as a turn list. `focus` = "death-<monId>" opens that death's turn. */
+function FightHistory({run,trainer,focus,openTurn}) {
+  const replays=fightReplays(run,trainer.id);
+  const target=focus?.startsWith('death-')?deathLocation(replays,focus.slice(6)):undefined;
+  const [open,setOpen]=useState(target?target.fight:-1);
+  const table=useRef(null);
+  useEffect(()=>{if(target)setOpen(target.fight);},[focus]);
+  useEffect(()=>{
+    if(!target||open!==target.fight)return;
+    table.current?.querySelector('[data-focus]')?.scrollIntoView({block:'center'});
+  },[open,focus]);
+  if(!replays.length)return null;
+  const replay=replays[open];
+  return <section className="fight-history">
+    <div className="fight-record">{replays.map(({fight:f,index})=><button type="button" key={index} data-result={f.result} aria-pressed={open===index} onClick={()=>setOpen(open===index?-1:index)}>
+      {f.result==='won'?'Won':'Lost'} · {fightDate(f.at)}{f.turns?` · ${f.turns} turn${f.turns>1?'s':''}`:''}{f.deaths!==undefined?` · ${f.deaths?f.deaths+' death'+(f.deaths>1?'s':''):'no deaths'}`:''}</button>)}</div>
+    {replay&&<div className="panel replay" ref={table}>{replay.turns.length?<table className="replay-table"><thead><tr><th>Turn</th><th>You</th><th>{trainer.name}</th><th>What happened</th><th></th></tr></thead><tbody>
+      {replay.turns.map(row=>{
+        const focused=target&&open===target.fight&&row.deaths.some(d=>'death-'+d.monId===focus);
+        return <tr key={row.node.id} data-death={row.deaths.length||undefined} data-focus={focused||undefined}>
+          <th scope="row">{row.turn?row.turn:'Start'}</th><ReplaySide mon={row.player}/><ReplaySide mon={row.foe}/>
+          <td><ul className="replay-events">{row.events.map((e,i)=><li key={i}>{e}</li>)}
+            {row.deaths.map(d=><li key={d.monId} className="replay-death">{d.nickname||d.species} fainted{d.killer?` · ${d.killer.species}${d.killer.move?' ('+d.killer.move+')':''}`:''}</li>)}</ul></td>
+          <td><button type="button" className="minimal" onClick={()=>openTurn(row.node)}>Calculator</button></td></tr>;
+      })}</tbody></table>:<p className="muted">No turns were recorded for this fight.</p>}</div>}
+  </section>;
+}
+export function TrainerPage({trainer,run,change,openCalculator,focus,openTurn}) {
   const index=trainers.indexOf(trainer);
   const team=rosterFor(trainer);
   const [selected,select]=useState(0);
@@ -170,13 +206,12 @@ export function TrainerPage({trainer,run,change,openCalculator}) {
     if(await confirm(`Mark ${trainer.name} as not beaten? The recorded fight stays in your history.`,'Undo win'))
       change(r=>{const {[trainer.id]:_,...wins}=r.wins;return {...r,wins,cursor:Math.min(r.cursor,index)};},`${trainer.name} marked as not beaten`);
   }
-  const fights=(run.events??[]).filter(e=>e.kind==='fight'&&e.trainerId===trainer.id);
   return <><Heading title={trainer.name}><button disabled={!team.length} onClick={()=>openCalculator(trainer)}>Load in calculator</button></Heading>
     <div className="row section-gap"><div className="row"><TrainerArt name={trainer.name}/>{areaFor(trainer.location)?<a href={pathFor('route',areaFor(trainer.location).id)}>{trainer.location}</a>:trainer.location}</div>
       <div className="row">{run.wins[trainer.id]?<button onClick={undoWin}>Undo win</button>:<button onClick={markWon}>Mark won</button>}
         <button onClick={()=>change(r=>({...r,cursor:Math.max(r.cursor,index+1)}),`Skipped ${trainer.name}`)}>Skip trainer</button>
         <button onClick={()=>change(r=>({...r,cursor:index}),`${trainer.name} is next`)}>Set as next</button></div></div>
-    {fights.length>0&&<div className="fight-record">{fights.map((f,i)=><span key={i} data-result={f.result}>{f.result==='won'?'Won':'Lost'} · {new Date(f.at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}{f.turns?` · ${f.turns} turn${f.turns>1?'s':''}`:''}{f.deaths!==undefined?` · ${f.deaths?f.deaths+' death'+(f.deaths>1?'s':''):'no deaths'}`:''}</span>)}</div>}
+    <FightHistory run={run} trainer={trainer} focus={focus} openTurn={openTurn}/>
     {dialog}
     <div className="team-tabs">{team.map((m,i)=><button key={i} onClick={()=>select(i)} aria-pressed={selected===i}><Sprite name={m.species.trim()}/>{m.species.trim()}<ItemArt name={m.item}/></button>)}</div>
     {mon&&<section className="panel set-details"><header><div className="row"><Sprite name={mon.species} battle/><div><h2>{mon.species}</h2><span>Lv. {mon.level}</span></div></div>

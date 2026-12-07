@@ -26,7 +26,7 @@ import './style.css';
 const PlannerPage=lazy(()=>import('./planner/PlannerPage').then(m=>({default:m.PlannerPage})));
 
 const menu=[['overview','Run overview'],['profiles','Profiles'],['timeline','Timeline'],['live','Live'],['calculator','Calculator'],['planner','Line planner'],['routes','Routes'],['team','Team & Box'],['stats','Run Stats']];
-const location=()=>{try{const [page,id]=window.location.hash.slice(2).split('/');return {page:page||'overview',id:decodeURIComponent(id||'')};}catch{return {page:'overview',id:''};}};
+const location=()=>{try{const [page,id,sub]=window.location.hash.slice(2).split('/');return {page:page||'overview',id:decodeURIComponent(id||''),sub:decodeURIComponent(sub||'')};}catch{return {page:'overview',id:'',sub:''};}};
 const go=(page,id)=>{window.location.hash=pathFor(page,id);};
 const navIndex=[...menu.map(([page,name])=>({page,name,kind:'Page'})),
   ...trainers.map(t=>({page:'trainer',name:t.name,id:t.id,kind:t.location})),
@@ -87,7 +87,7 @@ function App() {
 }
 function Main({store}) {
   const {ws,update}=store;
-  const [{page,id},setPage]=useState(location);
+  const [{page,id,sub},setPage]=useState(location);
   const attempt=currentAttempt(ws), run=attempt.run, feed=useBridge(!ws.settings.livePaused);
   const connection=useConnectionWatch(feed,!ws.settings.livePaused);
   const [undo,setUndo]=useState(null);
@@ -155,7 +155,7 @@ function Main({store}) {
         if(last&&(last.battle.liveInfo?.session!==observation.session||last.key!==key||(last.battle.turn||1)>(b.turn||1)))finish();
         else if(last&&(last.battle.turn||1)===(b.turn||1))continue;
         const {box,pc,entryReport,...snapshot}=b;
-        line=[...line,{id:'obs-'+observation.session+'-'+observation.sequence,key,battle:snapshot,events:line.length?observedEvents(line.at(-1).battle,b):[]}];
+        line=[...line,{id:'obs-'+observation.session+'-'+observation.sequence,key,at:Date.now(),battle:snapshot,events:line.length?observedEvents(line.at(-1).battle,b):[]}];
       }
       return next;
     });
@@ -208,7 +208,7 @@ function Main({store}) {
   if(page==='overview')body=<Overview run={displayRun}/>;
   else if(page==='routes')body=<AreaIndex/>;
   else if(page==='timeline')body=<Timeline run={displayRun}/>;
-  else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer}/>;
+  else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer} focus={sub} openTurn={node=>load(node,trainer.id)}/>;
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
   else if(page==='live')body=<LivePage feed={connection.feed} {...{change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} lyne={liveLyne} load={node=>load(node,liveKey)}/>;
