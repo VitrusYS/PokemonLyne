@@ -4,7 +4,7 @@ import {matchup} from '../engine';
 import {trainers} from '../catalog';
 import {ItemArt,Sprite,TrainerArt} from '../shared';
 import {TurnDetail} from './TurnDetail';
-import {markerStyle} from './sheets';
+import {markerStyle,MarkerLegend} from './sheets';
 
 /** Actions of the planner page, shared with every node on the canvas. */
 export const PlannerActions=createContext(null);
@@ -53,6 +53,7 @@ function FocusBar({data,nodeId,children}) {
   return <footer className="nodrag lyne-focusbar">
     {a.ghostCount>0 && <button className="primary" onClick={()=>a.addGhosts()}>{a.ghostCount>1?`Add ${a.ghostCount} turns`:'Add turn'}</button>}
     {a.ghostError && <span className="lyne-pick-error" role="status">{a.ghostError.replace('Choose Manual and record its effects; they are not guessed.','Set what it does in the Full calculator (Manual).')}</span>}
+    {a.ghostEffects?.length>0 && <ul className="lyne-effects" aria-label="What else happens">{a.ghostEffects.map(t=><li key={t}>{t}</li>)}</ul>}
     {!a.ghostCount && !a.ghostError && !data.lyne.readOnly && <span className="muted lyne-pick-hint">Pick a move (or switch) for each side to see the next turn.</span>}
     {!data.lyne.readOnly && <button title="Edit everything about this state in the calculator (IVs, EVs, moves, boosts, field); changes are saved to the plan" onClick={()=>a.planFrom(data.lyne,nodeId)}>Full calculator</button>}
     {children}
@@ -82,6 +83,7 @@ export const StartNode=memo(function StartNode({data}) {
     <FocusBar data={data} nodeId="start">
       {!lyne.readOnly && <button onClick={()=>setReady(ready?null:a.checkReady(lyne))} aria-pressed={!!ready}>{ready?'Hide check':'Check team'}</button>}
       {!lyne.readOnly && <button onClick={()=>a.useGameTeam(lyne.id)}>Use game team</button>}
+      <MarkerLegend/>
       {!lyne.readOnly && <button onClick={()=>a.takeStateFrom(lyne)} title="Copy your team as it is after a turn of another lyne">Take state from…</button>}
       <button onClick={()=>a.exportLyne(lyne)}>{data.copied?'Copied':'Export'}</button>
       <button className="minimal danger-text" onClick={()=>a.removeLyne(lyne)}>Delete</button>

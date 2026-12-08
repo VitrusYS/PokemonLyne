@@ -251,7 +251,7 @@ function Main({store}) {
   else if(['pokemon','item'].includes(page)&&id)body=<ReferencePage {...{page}} name={id}/>;
   else body=<Heading title="Page unavailable"><a href={pathFor('overview')}>Run overview</a></Heading>;
   return <><header className="shell"><div className="shell-left"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a></div><ProfileChip ws={ws} live={feed.label!=='Connected'||!battle?'off':following?'tracking':'elsewhere'}/></header>
-    <Navigation page={page}/><main className={page==='planner'?'full-tab':undefined}><BackButton page={page+'/'+id+'/'+sub}/><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>
+    <Navigation page={page}/><main className={page==='planner'?'full-tab':undefined}>{page!=='planner'&&<BackButton page={page+'/'+id+'/'+sub}/>}<RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>
       <ConnectionNotice watch={connection.watch} dismiss={connection.dismiss}/>
       <RuleNotices run={displayRun} change={change} active={attempt.status==='active'}/>{body}</main>
     <UndoToast undo={undo} onUndo={revert} onClose={()=>setUndo(null)}/>{confirmDialog}</>;

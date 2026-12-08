@@ -2,6 +2,7 @@ import { statusAction } from './statusActions';
 import { applyActivation } from './activation';
 import { resolveEndTurn } from './endTurn';
 import { switchEntry } from './battleEffects';
+import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
 import {
   battleSpeeds,
@@ -253,6 +254,20 @@ export function resolveTurn(
       `${name(side)} · ${source}: +${gain} HP (+${((gain / maxHP(side)) * 100).toFixed(1)}%). ${hpText(side, before, before + gain)}${gain === 0 ? ' · already at full HP' : ''}`,
     );
   };
+  const holdsItem = (side: TurnSide) =>
+    !mon(side).itemSuppressed && mon(side).ability !== 'Klutz';
+  /** Sitrus/Oran Berry: eaten as soon as the holder is at half HP or less. */
+  const pinchBerry = (side: TurnSide) => {
+    const other: TurnSide = side === 'player' ? 'foe' : 'player';
+    const item = mon(side).item;
+    if (!['Sitrus Berry', 'Oran Berry'].includes(item) || !holdsItem(side)) return;
+    if (hp(side) <= 0 || hp(side) > maxHP(side) / 2) return;
+    if (mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return;
+    mon(side).previousItem = item;
+    mon(side).item = '';
+    heal(side, item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : 10, `${item} consumed`);
+  };
+  const flinched = new Set<TurnSide>();
   try {
     b.effectTurns = { ...b.effectTurns, ...input.remaining };
     const sides: TurnSide[] = ['player', 'foe'];
@@ -260,6 +275,7 @@ export function resolveTurn(
       return fail(
         'The starting position contains a fainted Pokémon. Choose its replacement first.',
       );
+    for (const side of ['player', 'foe'] as TurnSide[]) pinchBerry(side);
     const priorities = { player: 0, foe: 0 };
     for (const side of sides) {
       const a = input[side];
@@ -393,6 +409,7 @@ export function resolveTurn(
           )
             warnings.push(`${source.ability}: any additional entry effect is not modeled.`);
         }
+        pinchBerry(side);
         continue;
       }
       if (a.outcome === 'skip') {
@@ -416,7 +433,17 @@ export function resolveTurn(
           };
         a = chosen;
       }
+      const wasFirstTurn = mon(side).firstTurn !== false;
       mon(side).firstTurn = false;
+      if (flinched.has(side)) {
+        event('action', `${name(side)} flinched and couldn't use ${a.move}.`);
+        continue;
+      }
+      if (['Fake Out', 'First Impression'].includes(a.move) && !wasFirstTurn) {
+        mon(side).previousMove = a.move;
+        event('action', `${name(side)} uses ${a.move} · it fails: it only works on the first turn out.`);
+        continue;
+      }
       if (a.activation !== undefined) {
         if (b.mode !== 'rnb') return fail('Action checks currently support Run & Bun only.');
         const activation = applyActivation(b, side, a.move, a.activation);
@@ -530,6 +557,20 @@ export function resolveTurn(
       );
       const source = mon(side);
       const data = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      if (actual > 0 && hp(target) > 0 && side === first && source.ability !== 'Sheer Force') {
+        const flinch = secondaryEffects(moveEffects(a.move)).find((e) => e.volatileStatus === 'flinch');
+        if (flinch) {
+          const chance = Math.min(100, (flinch.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
+          const blocker =
+            ['Inner Focus', 'Shield Dust'].includes(mon(target).ability) ? mon(target).ability
+            : mon(target).item === 'Covert Cloak' && holdsItem(target) ? 'Covert Cloak' : '';
+          if (blocker) event('action', `${name(target)} · ${blocker} prevents flinching.`);
+          else if (chance >= 100) {
+            flinched.add(target);
+            event('action', `${name(target)} flinches.`);
+          } else event('note', `${chance}% chance ${name(target)} flinches · not assumed.`);
+        }
+      }
       if (
         hp(target) > 0 &&
         hp(target) <= maxHP(target) / 2 &&
@@ -628,7 +669,9 @@ export function resolveTurn(
     const residual = resolveEndTurn(b);
     events.push(...residual.events);
     warnings.push(...residual.warnings);
-    const timed = residual.battle;
+    b = residual.battle;
+    for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
+    const timed = b;
     const next = advanceTurn(timed, start.turn ?? 1);
     for (const [key, label] of TIMED_EFFECTS) {
       if (!effectActive(timed, key)) continue;

@@ -232,9 +232,19 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .lyne-pick-hint{flex-basis:100%;font-size:12px}
 
 /* Line between turns: hover its dot (or the line) for the turn's steps */
-.edge-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:#7d927f;border:2px solid var(--base);pointer-events:all;cursor:help;transition:transform .15s,background .15s}
-.edge-dot:hover,.edge-dot:focus{background:#c9eebc;transform:scale(1.3);outline:none}
+.edge-dot{fill:#7d927f;stroke:var(--base);stroke-width:2;pointer-events:all;cursor:help;transition:r .12s,fill .12s}
+.edge-dot:hover,.edge-dot:focus{fill:#c9eebc;outline:none}
 .edge-steps{position:absolute;z-index:1000;width:300px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#1f2622f5;color:var(--text);font-size:12px;line-height:1.35;box-shadow:0 10px 24px #0a110b99;pointer-events:none;animation:more-in .15s ease-out}
 .edge-steps-plan{margin:0 0 6px}
 .edge-steps ol{margin:0;padding-left:18px;display:grid;gap:2px;color:#cfd8d1}
 .planner-canvas .react-flow__edgelabel-renderer{z-index:1100}
+.marker-legend{position:relative;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);color:var(--muted);font-size:12px;font-weight:700;cursor:help;align-self:center}
+.marker-legend:hover,.marker-legend:focus{color:var(--text);border-color:#7d927f;outline:none}
+.marker-legend-tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:20;width:290px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#1f2622f8;box-shadow:0 10px 24px #0a110b99;font-size:12px;font-weight:400;line-height:1.3;text-align:left;color:var(--text);flex-direction:column;gap:4px}
+.marker-legend:hover .marker-legend-tip,.marker-legend:focus .marker-legend-tip{display:flex}
+.marker-legend-tip b{margin-top:4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.marker-legend-tip b:first-child{margin-top:0}
+.marker-legend-tip span{display:flex;align-items:center;gap:8px}
+.legend-swatch{flex:none;width:26px;height:16px;border:3px solid;border-radius:4px}
+.lyne-effects{flex-basis:100%;order:-1;margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px}
+.lyne-effects li{padding:2px 8px;border-radius:999px;background:#2b3a2e;border:1px solid #3f5a44;font-size:12px}
