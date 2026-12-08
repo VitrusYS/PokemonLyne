@@ -347,7 +347,10 @@ export function trackEncounters(
       if (existing.outcome === 'Caught' && existing.species === caught.species) return rest;
       return markIllegal({ ...rest, events: [...(rest.events ?? []), { kind: 'rule', rule: 'used-area', marked: true, at: now, ...who }] }, caught, 'used-area', wild.areaKey, now);
     }
-    const dupe = isDupe?.(caught.species);
+    // Owner's rule: an illegal catch (duplicate family) leaves the area as it was; the encounter is
+    // still free. Only the Pokémon gets the Illegal tag.
+    if (isDupe?.(caught.species))
+      return markIllegal({ ...rest, events: [...(rest.events ?? []), { kind: 'rule', rule: 'dupe-catch', marked: true, at: now, ...who }] }, caught, 'dupe-catch', wild.areaKey, now);
     const claimed: RunData = {
       ...rest,
       claims: {
@@ -363,10 +366,9 @@ export function trackEncounters(
       events: [
         ...(rest.events ?? []).filter((e) => !(replaceable && e.kind === 'encounter' && e.areaKey === wild.areaKey && e.outcome === 'Failed')),
         { kind: 'encounter', at: now, areaKey: wild.areaKey, species: caught.species, outcome: 'Caught' },
-        ...(dupe ? [{ kind: 'rule' as const, rule: 'dupe-catch' as const, marked: true, at: now, ...who }] : []),
       ],
     };
-    return dupe ? markIllegal(claimed, caught, 'dupe-catch', wild.areaKey, now) : claimed;
+    return claimed;
   });
 }
 

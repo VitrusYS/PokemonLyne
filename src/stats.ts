@@ -27,7 +27,6 @@ export type RunStats = {
   /** Trainer wins per attempt, one decimal. */
   averageWins: number;
   /** Milliseconds spent in watched trainer fights (from their first to their last update). */
-  fightTime: number;
   // Kept as direct fields for the overview tile and older callers.
   killers: Count[];
   deathAreas: Count[];
@@ -92,7 +91,6 @@ const MON_FIELDS: [keyof MonStat, string, string, ('sum' | 'max')?, boolean?][] 
 
 export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'>[], names: Names = {}): RunStats {
   const furthestRuns = new Tally();
-  let fightTime = 0;
   const many = attempts.length > 1;
   const t = {
     killers: new Tally(), killerMoves: new Tally(), deathAreas: new Tally(), deathTrainers: new Tally(), runEnders: new Tally(),
@@ -159,7 +157,6 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
           if (event.result === 'won') fastestWins.push({ label: who + suffix, turns: event.turns });
         }
         if (event.taken) t.toughest.max(who + suffix, event.taken);
-        if (event.at > event.startedAt) fightTime += event.at - event.startedAt;
       } else if (event.kind === 'death') {
         s.deaths++;
         t.killers.add(event.killer?.species);
@@ -248,7 +245,6 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
   return {
     ...s,
     averageWins: attempts.length ? Math.round((s.wins / attempts.length) * 10) / 10 : 0,
-    fightTime,
     killers: t.killers.top(),
     deathAreas: t.deathAreas.top(),
     deathTrainers: t.deathTrainers.top(),
