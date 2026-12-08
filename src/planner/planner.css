@@ -209,3 +209,32 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .lyne-sticky textarea{color:var(--anno-color,#f4ecc4);font-family:var(--anno-font,inherit);font-size:var(--anno-size,13px)}
 .lyne-text input{color:var(--anno-color,var(--text));font-family:var(--anno-font,inherit);font-size:var(--anno-size,20px);background:var(--anno-bg,transparent)}
 .lyne-image img{pointer-events:none}
+
+/* Focused node: buttons; picking this turn's actions */
+.lyne-focusbar{display:flex;flex-wrap:wrap;gap:5px;padding-top:4px;border-top:1px solid var(--line)}
+.turn-detail-moves li[data-pickable]{cursor:pointer;transition:background .15s,box-shadow .15s}
+.turn-detail-moves li[data-pickable]:hover{background:#34433a}
+.turn-detail-moves li[data-picked]{background:#3d5a40;box-shadow:inset 0 0 0 2px #8fd16a}
+.turn-detail-switch{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px;font-size:11px}
+.turn-detail-switch button{min-height:0;padding:1px 3px;border-radius:6px}
+.turn-detail-switch button[aria-pressed=true]{background:#3d5a40;border-color:#8fd16a}
+/* Ghost: the next turn before you add it */
+.lyne-ghost{opacity:.5;border-style:dashed;cursor:pointer;transition:opacity .2s}
+.lyne-ghost:hover{opacity:.8}
+.planner-canvas .react-flow__edge.ghost-edge path{stroke-dasharray:6 5;opacity:.6}
+
+/* Strong calculator colours: keep names readable on top */
+.mon-chip[data-marked] .mon-chip-text,.lyne-matchup[data-marked] .lyne-side>div{text-shadow:0 1px 2px #000,0 0 3px #000}
+.mon-chip[data-marked] .mon-chip-text small{color:#e8ece9}
+.lyne-matchup[data-marked] .muted{color:#e8ece9}
+.mon-chip[data-marked] .sprite img,.lyne-matchup[data-marked] .sprite img{filter:drop-shadow(0 1px 1px #000a)}
+.lyne-pick-error{flex-basis:100%;font-size:12px;color:#ffb3a8}
+.lyne-pick-hint{flex-basis:100%;font-size:12px}
+
+/* Line between turns: hover its dot (or the line) for the turn's steps */
+.edge-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:#7d927f;border:2px solid var(--base);pointer-events:all;cursor:help;transition:transform .15s,background .15s}
+.edge-dot:hover,.edge-dot:focus{background:#c9eebc;transform:scale(1.3);outline:none}
+.edge-steps{position:absolute;z-index:1000;width:300px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:#1f2622f5;color:var(--text);font-size:12px;line-height:1.35;box-shadow:0 10px 24px #0a110b99;pointer-events:none;animation:more-in .15s ease-out}
+.edge-steps-plan{margin:0 0 6px}
+.edge-steps ol{margin:0;padding-left:18px;display:grid;gap:2px;color:#cfd8d1}
+.planner-canvas .react-flow__edgelabel-renderer{z-index:1100}

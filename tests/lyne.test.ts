@@ -154,3 +154,13 @@ test('a recorded fight becomes a read-only lyne: first state is the start, turns
   assert.equal(l.nodes[1].pos!.x > l.nodes[0].pos!.x, true);
   assert.equal(l.recordedFrom, 'obs-1');
 });
+
+test('the spot for the next child is where addTurns will put it', async () => {
+  const { childPos } = await import('../src/lyne');
+  let l = base();
+  assert.deepEqual(childPos(l, 'start'), { x: 380, y: 0 });
+  l = addTurns(l, [{ id: 'a', parent: 'start', battle }], 2);
+  assert.deepEqual(childPos(l, 'start'), l.nodes.length === 1 ? { x: 380, y: 230 } : null);
+  assert.deepEqual(childPos(l, 'a'), { x: 760, y: 0 });
+  assert.deepEqual(childPos(l, 'start', 2), [{ x: 380, y: 230 }, { x: 380, y: 460 }]);
+});

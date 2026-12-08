@@ -1,10 +1,10 @@
 import {useMemo,useState} from 'react';
 import {choices} from '../catalog';
-import {aiOdds,matchMoves,MovePicker,Result} from '../calculator';
+import {aiOdds,matchMoves,Result} from '../calculator';
 import {gen,keyOf} from '../catalog';
-import {colorStyle} from '../shared';
+import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
-import {abilitiesFor,hasLearnset,learnableMoves} from '../learnsets';
+import {abilitiesFor} from '../learnsets';
 
 const STATUSES=[['','Healthy'],['psn','Poisoned'],['tox','Badly poisoned'],['brn','Burned'],['par','Paralysed'],['slp','Asleep'],['frz','Frozen']];
 const typeOf=move=>gen.moves.get(keyOf(move))?.type||'Normal';
@@ -21,7 +21,7 @@ function DamageBar({hp,row}) {
 }
 
 /** Level 2: moves with damage and AI odds, abilities, items and status; simple edits. */
-export function TurnDetail({battle,readOnly,onChange,anyMove}) {
+export function TurnDetail({battle,readOnly,onChange,picks={},onPick}) {
   const own=battle.team[battle.active], foe=battle.foes[battle.opponent];
   const ours=useMemo(()=>{try{return matchMoves(battle,'player',false);}catch{return [];}},[battle]);
   const theirs=useMemo(()=>{try{return matchMoves(battle,'foe',false);}catch{return [];}},[battle]);
@@ -32,8 +32,6 @@ export function TurnDetail({battle,readOnly,onChange,anyMove}) {
     const key=side==='player'?'team':'foes', index=side==='player'?battle.active:battle.opponent;
     onChange({...battle,[key]:battle[key].map((m,i)=>i===index?{...m,...changes,battleStats:undefined}:m)});
   };
-  // Your moves: what the Pokémon can learn by its level (incl. earlier evolutions) unless any move is allowed.
-  const moveChoices=mon=>anyMove||!hasLearnset(mon.species)?choices.moves:[...new Set([...learnableMoves(mon.species,mon.level),...mon.moves.filter(Boolean)])].sort((a,b)=>a.localeCompare(b));
   const abilityList=mon=>{const own=abilitiesFor(mon.species);return own.length?'lyne-abilities-'+(mon.species.replace(/\W/g,'')):'lyne-abilities';};
   const column=(side,mon,rows,o)=><section className="turn-detail-side" aria-label={side==='player'?'Your Pokémon':'Their Pokémon'}>
     <h3>{mon.nickname||mon.species} <span className="muted">Lv {mon.level}</span></h3>
@@ -46,12 +44,20 @@ export function TurnDetail({battle,readOnly,onChange,anyMove}) {
     </div>
     <ul className="turn-detail-moves nodrag">{Array.from({length:4},(_,i)=>{
       const name=mon.moves[i]||'', row=rows[i], chance=o.find(x=>x.slot===i);
-      return <li key={i} style={colorStyle(typeOf(name))} onMouseEnter={()=>row&&!row.error&&row.maxPercent>0&&setHit({side,row})} onMouseLeave={()=>setHit(null)}>
+      const picked=picks[side]?.kind==='move'&&picks[side].slot===i;
+      return <li key={i} style={colorStyle(typeOf(name))} data-pickable={onPick&&name?'':undefined} data-picked={picked||undefined}
+        onClick={()=>onPick&&name&&onPick(side,picked?null:{kind:'move',slot:i})} title={onPick&&name?(picked?'Picked for this turn (click to unpick)':'Use this move this turn'):undefined} onMouseEnter={()=>row&&!row.error&&row.maxPercent>0&&setHit({side,row})} onMouseLeave={()=>setHit(null)}>
         <span className="move-name">{name||'—'}</span>
         <Result row={row}/>
         {side==='foe' && <span className="odds" title="Chance the AI picks this move">{chance?Math.round(chance.probability*100)+'%':''}</span>}
       </li>;
     })}</ul>
+    {onPick && (()=>{const list=side==='player'?battle.team:battle.foes, active=side==='player'?battle.active:battle.opponent;
+      const bench=list.map((m,i)=>[m,i]).filter(([m,i])=>i!==active&&m.hp>0);
+      return bench.length>0 && <div className="turn-detail-switch nodrag"><span className="muted">{side==='player'?'Switch to':'They switch to'}</span>
+        {bench.map(([m,i])=>{const on=picks[side]?.kind==='switch'&&picks[side].index===i;
+          return <button key={i} aria-pressed={on} title={(on?'Picked: ':'')+'Switch to '+m.species} onClick={()=>onPick(side,on?null:{kind:'switch',index:i})}><Sprite name={m.species} size={26}/></button>;})}
+      </div>;})()}
   </section>;
   if(!own||!foe)return null;
   return <div className="turn-detail">

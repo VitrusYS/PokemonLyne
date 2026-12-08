@@ -12,21 +12,22 @@ export function verdict(battle,own,foe) {
   try{return matchup(duel(battle,own,foe));}catch{return null;}
 }
 export const speedMark={fast:'▲',slow:'▼',tie:'='};
+export const speedWord={fast:'Faster',slow:'Slower',tie:'Speed tie'};
 // Markers like the R&B calculator: the border tells speed, the fill tells the OHKO verdict.
 const SPEED_BORDER={fast:'#5fc7ff',tie:'#b26bff',slow:'#111512'};
-const C=MATCHUP_COLORS;
-// Verdicts about both sides are split in two colours (yours / theirs), like the calculator's legend.
-const FILL={counter:[C.counter],wall:[C.wall],ohko:[C.ohko],maybe:[C.maybe],danger:[C.danger],dead:[C.dead],
-  both:['#5fcf45','#e05555'],bothMaybe:['#e3d951','#efa354'],winRisk:['#5fcf45','#efa354'],riskWin:['#e3d951','#e05555']};
+// Fill like the calculator's box view: left half = what you do to them (green always OHKOs,
+// yellow might, dark nothing), right half = what they do to you (red always, orange might).
+// Hard counter and walls fill the whole box in blue.
+const G='#19c21f', Y='#f2e019', O='#ff8a00', R='#e01010', NONE='#1b211d';
+const FILL={counter:['#2f9bff'],wall:['#2a2fe8'],ohko:[G,NONE],maybe:[Y,NONE],danger:[NONE,O],dead:[NONE,R],
+  both:[G,R],bothMaybe:[Y,O],winRisk:[G,O],riskWin:[Y,R],neutral:[NONE,NONE],unknown:[NONE,NONE]};
 /** Inline style for a marked Pokémon: --mark-border (speed) and --mark-fill (verdict). */
 export function markerStyle(v) {
   if(!v)return undefined;
-  const fill=FILL[v.code], tint=c=>`color-mix(in srgb, ${c} 55%, #1b211d)`;
+  const fill=FILL[v.code]||FILL.neutral;
   return {'--mark-border':SPEED_BORDER[v.speed]||'#506055',
-    '--mark-fill':!fill?'var(--surface)':fill.length===1?tint(fill[0]):`linear-gradient(90deg, ${tint(fill[0])} 50%, ${tint(fill[1])} 50%)`};
+    '--mark-fill':fill.length===1?fill[0]:`linear-gradient(90deg, ${fill[0]} 50%, ${fill[1]} 50%)`};
 }
-export const speedWord={fast:'Faster',slow:'Slower',tie:'Speed tie'};
-
 export function Hp({value,wide}) {
   const v=Math.max(0,Math.min(100,Math.round(value??100)));
   return <span className={'lyne-hp'+(wide?' wide':'')} title={v+'% HP'}><span style={{width:v+'%'}} data-tone={v>50?'high':v>20?'mid':'low'}/></span>;

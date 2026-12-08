@@ -42,20 +42,26 @@ export function createLyne(o: { id: string; name: string; trainerId?: string; ba
 const posOf = (lyne: Lyne, id: string | undefined): Pos | undefined =>
   !id || id === START ? lyne.start.pos : lyne.nodes.find((n) => n.id === id)?.pos;
 
+/** The spot right of a parent, below any child it already has. */
+function nextSpot(lyne: Lyne, nodes: LyneNode[], parentId: string | undefined): Pos {
+  const parent = posOf({ ...lyne, nodes }, parentId) ?? lyne.start.pos;
+  const siblings = nodes.filter((n) => (n.parent ?? START) === (parentId ?? START) && n.pos);
+  const lowest = siblings.reduce((y, n) => Math.max(y, n.pos!.y), -Infinity);
+  return { x: parent.x + STEP_X, y: siblings.length ? lowest + STEP_Y : parent.y };
+}
 /** Places turns without a position right of their parent, below any sibling already there. */
 function place(lyne: Lyne, nodes: LyneNode[]): LyneNode[] {
   const out = [...lyne.nodes];
-  for (const node of nodes) {
-    let pos = node.pos;
-    if (!pos) {
-      const parent = posOf({ ...lyne, nodes: out }, node.parent) ?? lyne.start.pos;
-      const siblings = out.filter((n) => (n.parent ?? START) === (node.parent ?? START) && n.pos);
-      const lowest = siblings.reduce((y, n) => Math.max(y, n.pos!.y), -Infinity);
-      pos = { x: parent.x + STEP_X, y: siblings.length ? lowest + STEP_Y : parent.y };
-    }
-    out.push({ ...node, pos });
-  }
+  for (const node of nodes) out.push({ ...node, pos: node.pos ?? nextSpot(lyne, out, node.parent) });
   return out;
+}
+/** Where the next child (or the next `count` children) of a node will go: used for ghost turns. */
+export function childPos(lyne: Lyne, parentId: string): Pos;
+export function childPos(lyne: Lyne, parentId: string, count: number): Pos[];
+export function childPos(lyne: Lyne, parentId: string, count?: number): Pos | Pos[] {
+  const placed = place(lyne, Array.from({ length: count ?? 1 }, (_, i) => ({ id: '\u0000ghost' + i, parent: parentId, battle: lyne.start.battle })));
+  const spots = placed.slice(lyne.nodes.length).map((n) => n.pos!);
+  return count === undefined ? spots[0] : spots;
 }
 
 export const addTurns = (lyne: Lyne, turns: LyneNode[], now: number): Lyne => ({ ...lyne, nodes: place(lyne, turns), updatedAt: now });

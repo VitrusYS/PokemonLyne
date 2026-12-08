@@ -5,13 +5,16 @@ import './planner.css';
 import {activeProfile,currentAttempt,setLoaded,setPlannerSettings,updateLynes} from '../workspace';
 import {readiness} from '../readiness';
 import {LibraryPanel} from './LibraryPanel';
-import {applyToTeam,recordedToLyne,exportLibrary,exportLyne,freeSpot,importLibrary,importLyne,moveItem,nodeBattle,removeAnnotation,removeTurns,setNodeBattle,shiftLyne,snap,teamChanges,upsertAnnotation} from '../lyne';
+import {addTurns,childPos,applyToTeam,recordedToLyne,exportLibrary,exportLyne,freeSpot,importLibrary,importLyne,moveItem,nodeBattle,removeAnnotation,removeTurns,setNodeBattle,shiftLyne,snap,teamChanges,upsertAnnotation} from '../lyne';
 import {TeamDrawer} from './TeamDrawer';
 import {EnemyColumn} from './EnemyColumn';
 import {PlannerActions,nodeTypes} from './nodes';
+import {edgeTypes} from './StepsEdge';
 import {TrainerPicker} from './TrainerPicker';
 import {addLyne,lyneUpdater} from './ops';
 import {planFor} from './planFor';
+import {planTurn} from '../battle-pages';
+import {aiOdds} from '../calculator';
 import {openDatabase} from '../storage';
 import {chooseFolder,folderHandle,pictureSupport,pictureUrl,savePicture} from '../pictures';
 
@@ -36,7 +39,7 @@ const overlaps=(a1,a2,b1,b2)=>a1<b2&&b1<a2;
  * Canvas nodes for all lynes. An expanded (level 2) node grows; nodes to its right and below
  * move out of its way on screen only, their saved positions stay.
  */
-function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded) {
+function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded,ghosts=[]) {
   const nodes=[],edges=[];
   for(const l of lynes){
     const sel=l.id===focus?.lyneId, isExp=id=>expanded&&expanded.lyneId===l.id&&expanded.nodeId===id;
@@ -45,10 +48,16 @@ function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded) {
     for(const n of l.nodes){
       const id=flowId(l,'turn',n.id), parent=n.parent&&ids.has(n.parent)?flowId(l,'turn',n.parent):flowId(l,'start','start');
       nodes.push({id,type:'turn',position:n.pos??{x:l.start.pos.x+380,y:l.start.pos.y},data:{lyne:l,node:n,selected:sel,expanded:isExp(n.id)}});
-      edges.push({id:parent+'>'+id,source:parent,target:id,className:n.tag?'tag-'+n.tag:undefined});
+      edges.push({id:parent+'>'+id,source:parent,target:id,type:'steps',data:{plan:n.plan,steps:n.events},className:n.tag?'tag-'+n.tag:undefined});
     }
     for(const a of l.annotations)nodes.push({id:flowId(l,'note',a.id),type:a.kind,position:a.pos,data:{lyne:l,annotation:a}});
   }
+  // See-through next turns of the focused node, from the actions picked in it.
+  ghosts.forEach((g,i)=>{
+    const id='ghost|'+i, parent=g.parentId==='start'?flowId({id:g.lyneId},'start','start'):flowId({id:g.lyneId},'turn',g.parentId);
+    nodes.push({id,type:'ghost',position:g.pos,data:{node:g.node,index:i},draggable:false,selectable:false});
+    edges.push({id:parent+'>'+id,source:parent,target:id,type:'steps',data:{plan:g.node.plan,steps:g.node.events},className:'ghost-edge',animated:true});
+  });
   const ex=expanded&&nodes.find(n=>n.id===flowId({id:expanded.lyneId},expanded.nodeId==='start'?'start':'turn',expanded.nodeId));
   if(ex&&grow.base&&(grow.dw>0||grow.dh>0)){
     const {x,y}=ex.position, {w,h}=grow.base;
@@ -82,7 +91,17 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const measured=expandedFlowId&&nodes.find(n=>n.id===expandedFlowId)?.measured;
   const dw=measured&&base.current?Math.max(0,Math.round(measured.width-base.current.w)):0, dh=measured&&base.current?Math.max(0,Math.round(measured.height-base.current.h)):0;
   for(const n of nodes)if(n.measured&&n.id!==expandedFlowId)sizes.current.set(n.id,{w:n.measured.width,h:n.measured.height});
-  const flow=useMemo(()=>buildFlow(shown,focus,copied,expanded,{dw,dh,base:base.current},sizes.current,loaded),[shown,focus,copied,expanded,dw,dh,loaded]);
+  // Actions picked in the focused node, one per side; together they make the ghost next turn(s).
+  const [picks,setPicks]=useState({});
+  const ghostSource=expanded&&lynes.find(l=>l.id===expanded.lyneId);
+  const {ghosts,ghostError}=useMemo(()=>{
+    if(!ghostSource||ghostSource.readOnly||!picks.player||!picks.foe)return {ghosts:[],ghostError:''};
+    const turn=planTurn(nodeBattle(ghostSource,expanded.nodeId),picks,false);
+    if(!turn.result.length)return {ghosts:[],ghostError:turn.error};
+    const spots=childPos(ghostSource,expanded.nodeId,turn.result.length);
+    return {ghostError:'',ghosts:turn.result.map((node,i)=>({lyneId:ghostSource.id,parentId:expanded.nodeId,node,pos:snap(spots[i],GRID,grid)}))};
+  },[ghostSource,expanded,picks,grid]);
+  const flow=useMemo(()=>buildFlow(shown,focus,copied,expanded,{dw,dh,base:base.current},sizes.current,loaded,ghosts),[shown,focus,copied,expanded,dw,dh,loaded,ghosts]);
   const rf=useReactFlow(), wrapper=useRef(), fileInput=useRef();
   const [folder,setFolder]=useState(null),[folderVersion,setFolderVersion]=useState(0);
   useEffect(()=>{if(pictureSupport())db().then(d=>folderHandle(d,false)).then(h=>h&&setFolder(h)).catch(()=>{});},[]);
@@ -102,11 +121,22 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     saveAnnotation:(lyneId,a)=>updateLyne(lyneId,l=>upsertAnnotation(l,a,now())),
     removeAnnotation:(lyneId,id)=>updateLyne(lyneId,l=>removeAnnotation(l,id,now()),'Note removed'),
     editBattle:(lyneId,nodeId,battle)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,battle,now())),
+    picks,ghostCount:ghosts.length,ghostError,
+    pick:(side,action)=>setPicks(p=>({...p,[side]:action||undefined})),
+    addGhosts:()=>{
+      if(!ghosts.length)return;
+      const {lyneId,parentId}=ghosts[0];
+      updateLyne(lyneId,l=>addTurns(l,ghosts.map(g=>({...g.node,id:crypto.randomUUID(),parent:parentId,pos:g.pos})),now()));
+      setPicks(p=>({foe:p.foe}));
+    },
     expand:(lyneId,nodeId)=>{
       const id=lyneId+'|'+(nodeId==='start'?'start':'turn')+'|'+nodeId, m=nodes.find(n=>n.id===id)?.measured;
       base.current=m?{w:m.width,h:m.height}:{w:300,h:200};
       snapshot.current=structuredClone(nodeBattle(lynes.find(l=>l.id===lyneId),nodeId));
       setExpanded({lyneId,nodeId});setFocus({lyneId,nodeId});
+      // Their action starts on the AI's most likely move; yours is up to you.
+      const best=aiOdds(snapshot.current).reduce((top,o)=>!top||o.probability>top.probability?o:top,null);
+      setPicks(best&&best.slot!==undefined?{foe:{kind:'move',slot:best.slot}}:{});
       // Bring the grown card fully into view once it has opened.
       setTimeout(()=>rf.fitView({nodes:[{id}],padding:{top:0.25,bottom:0.3,left:0.1,right:0.1},maxZoom:1,duration:400}),320);
     },
@@ -224,8 +254,19 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
         onAdd={mon=>focusBattle.team.length>=6?setMessage('The team is full. Move one Pokémon to the box first (↓).'):editFocus(b=>({...b,team:[...b.team,structuredClone(mon)]}))}
         onRemove={i=>editFocus(b=>{const team=b.team.filter((_,j)=>j!==i);return {...b,team,box:[...(b.box||[]).filter(m=>m.id!==b.team[i].id),b.team[i]],active:Math.min(b.active>i?b.active-1:b.active,team.length-1)};})}
         onGameTeam={()=>actions.useGameTeam(focusLyne.id)}/>
-      <ReactFlow nodes={nodes} edges={flow.edges} nodeTypes={nodeTypes} onNodesChange={onNodesChange} onNodeDragStop={onDragStop}
-        onNodeClick={(_,n)=>{const {lyneId,kind,item}=parseId(n.id);if(takeInto&&(kind==='turn'||kind==='start')){takeState(lyneId,kind==='start'?'start':item);return;}if(kind==='start'||kind==='turn')setFocus({lyneId,nodeId:kind==='start'?'start':item});else setSelectedLyne(lyneId);}} snapToGrid={grid} snapGrid={[GRID,GRID]}
+      <ReactFlow nodes={nodes} edges={flow.edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onNodeDragStop={onDragStop}
+        onNodeClick={(_,n)=>{
+          if(n.type==='ghost'){actions.addGhosts();return;}
+          const {lyneId,kind,item}=parseId(n.id);
+          if(takeInto&&(kind==='turn'||kind==='start')){takeState(lyneId,kind==='start'?'start':item);return;}
+          if(kind==='start'||kind==='turn'){
+            // Clicking a node focuses it and opens its details; the previously focused one closes.
+            const nodeId=kind==='start'?'start':item;
+            if(expanded?.lyneId===lyneId&&expanded?.nodeId===nodeId)return;
+            if(expanded){const prev=lynes.find(l=>l.id===expanded.lyneId);if(prev)actions.collapse(prev,expanded.nodeId);}
+            actions.expand(lyneId,nodeId);
+          }else setSelectedLyne(lyneId);}}
+        onPaneClick={()=>{if(expanded){const prev=lynes.find(l=>l.id===expanded.lyneId);if(prev)actions.collapse(prev,expanded.nodeId);}}} snapToGrid={grid} snapGrid={[GRID,GRID]}
         nodesConnectable={false} minZoom={0.15} maxZoom={2} fitView fitViewOptions={{padding:0.2,maxZoom:1}} className="dark" proOptions={{hideAttribution:false}}
         deleteKeyCode={null}>
         <Background variant={grid?BackgroundVariant.Dots:BackgroundVariant.Lines} gap={GRID} size={1.4} color={grid?'#4a554d':'#2b322d'}/>
