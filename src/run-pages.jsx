@@ -157,7 +157,7 @@ function LeagueAsk({run,change}) {
   return <div className="notice league-ask" role="status"><span>You've reached the Pokémon League. Will you fight the Elite Four in singles or doubles? Their teams differ.</span><LeagueChoice run={run} change={change}/></div>;
 }
 export function Timeline({run,change,compact=false}) {
-  if(!compact)return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2><span className="muted">Drag to move · mouse wheel to zoom · click the line above to jump</span>{change&&<LeagueChoice run={run} change={change}/>}</header><LeagueAsk run={run} change={change}/><TimelineView run={run}/></section>;
+  if(!compact)return <section className="timeline" aria-label="Timelyne"><header className="row"><h2>Timelyne</h2><span className="muted">Drag to move · mouse wheel to zoom · click the line above to jump</span>{change&&<LeagueChoice run={run} change={change}/>}</header><LeagueAsk run={run} change={change}/><TimelineView run={run}/></section>;
   return <CompactTimeline run={run}/>;
 }
 function CompactTimeline({run}) {
@@ -192,9 +192,9 @@ function CompactTimeline({run}) {
     track.addEventListener('scroll',onScroll,{passive:true});
     return()=>{track.removeEventListener('scroll',onScroll);clearTimeout(timer);};
   },[next?.id]);
-  return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2>
+  return <section className="timeline" aria-label="Timelyne"><header className="row"><h2>Timelyne</h2>
     <span className="row">{away!==0&&next&&<button className="timeline-current-cue" onClick={()=>centerCurrent(true)}>{away<0?'← ':''}Back to {next.name}{away>0?' →':''}</button>}
-    <a className="button" href={pathFor('timeline')}>Open timeline</a></span></header>
+    <a className="button" href={pathFor('timeline')}>Open Timelyne</a></span></header>
     {<div ref={scroll} className={'timeline-scroll'+(next?' timeline-centered':'')} tabIndex={0} aria-label="Scroll through trainer progression">{withEncounterAreas(shown).map((item,i,list)=>{
       if(item.area){
         const area=item.area, claim=run.claims[claimKey(area)], here=deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area));

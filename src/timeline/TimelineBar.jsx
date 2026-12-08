@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {trainers} from '../catalog';
 import {TrainerArt} from '../shared';
 
@@ -7,7 +7,8 @@ import {TrainerArt} from '../shared';
  * split marks (hover for picture and level cap) that grow in as the view gets near them, and a
  * handle for the part you're looking at. Click or drag anywhere on the line to move.
  */
-export function TimelineBar({marks,progress,total,view,onGo,next}) {
+export function TimelineBar({marks,progress,total,store,onGo,next}) {
+  const view=useSyncExternalStore(store.subscribe,store.get);
   const track=useRef(), [hover,setHover]=useState(null), drag=useRef(null), [width,setWidth]=useState(1000);
   useEffect(()=>{const o=new ResizeObserver(([e])=>setWidth(e.contentRect.width));o.observe(track.current);return()=>o.disconnect();},[]);
   const pct=x=>`${Math.max(0,Math.min(100,x/Math.max(1,total)*100))}%`;

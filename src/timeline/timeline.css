@@ -5,6 +5,9 @@
 .tl-canvas .react-flow__pane.dragging{cursor:grabbing}
 .tl-canvas .react-flow__node{cursor:default}
 .tl-card .tile{margin:0}
+/* Solid backing so the line behind never shows through a faded card. */
+.tl-card,.tl-medium{background-color:var(--base);border-radius:9px}
+.tl-card{display:block}
 
 /* Medium zoom: bigger name, trainer and team fill the card */
 .tl-medium{box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px 12px;overflow:hidden}
@@ -25,9 +28,11 @@
 .tl-far .trainer-art{--art-size:calc(40 * var(--u))}
 .tl-far .sprite{--sprite-size:calc(36 * var(--u))}
 .tl-ball{width:calc(20 * var(--u));height:calc(20 * var(--u));border-radius:50%;background:linear-gradient(#e66e70 0 44%,#1b211d 44% 56%,#f2f2f2 56%);border:calc(2 * var(--u)) solid #1b211d}
-.tl-canvas[data-crowded] .tl-far:not([data-tone=current]) .tl-far-inner{display:none}
-.tl-canvas[data-crowded] .tl-far:not([data-tone=current])::before{content:'';width:calc(8 * var(--u));height:calc(8 * var(--u));border-radius:50%;background:#6f7f72}
-.tl-canvas[data-crowded] .tl-far[data-tone=won]::before{background:#8fd16a}
+.tl-dot::before{content:'';width:calc(8 * var(--u));height:calc(8 * var(--u));border-radius:50%;background:#6f7f72}
+.tl-dot[data-tone=won]::before{background:#8fd16a}
+.tl-dot[data-tone=current]::before{background:var(--focus)}
+/* Each card is self-contained: changes inside one don't make the browser re-check the others. */
+.tl-canvas .react-flow__node-entry{contain:layout style paint}
 
 /* Split lines across the canvas; bolder further out */
 .tl-split{--u:calc(1px * var(--inv-zoom));width:calc(2 * var(--u));height:100%;background:#8fd16a;opacity:.8;position:relative;translate:-50% 0}
@@ -60,3 +65,7 @@
 
 /* Shown when your current trainer is out of view */
 .tl-current-cue{position:absolute;z-index:6;top:10px;left:50%;translate:-50% 0;border-radius:16px;background:#2f4232;border-color:#6d9a5c;color:var(--sage);box-shadow:0 6px 16px #0a110b80;animation:back-in .2s ease-out}
+
+/* The line linking all cards, coloured up to your progress */
+.tl-rail{width:100%;height:100%;border-radius:3px;background:linear-gradient(90deg,#8fd16a 0 var(--done),#3c4840 var(--done) 100%);--u:calc(1px * var(--inv-zoom));box-shadow:0 0 0 calc(1 * var(--u)) #0000}
+.tl-canvas[data-level=far] .tl-rail{transform:scaleY(calc(min(var(--inv-zoom),12) * .6))}
