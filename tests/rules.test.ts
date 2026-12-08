@@ -58,7 +58,10 @@ test('a catch in a used area or a duplicate catch is tagged Illegal and marked d
   ws = withTeam(free, [mon('Treecko', 'p1'), mon('Grovyle', 'g1')]);
   ws = trackEncounters(ws, id, free, after([mon('Treecko', 'p1'), mon('Grovyle', 'g1')]), undefined, T + 2, () => true);
   run = currentAttempt(ws).run;
-  assert.equal(run.claims.route102.outcome, 'Caught');
+  // Owner's rule: an illegal catch changes nothing about the area; it stays free.
+  assert.equal(run.claims.route102, undefined);
+  assert.equal((run.events ?? []).filter((e) => e.kind === 'encounter').length, 0);
+  assert.equal(run.lastWild, undefined);
   assert.equal(run.illegal?.g1?.rule, 'dupe-catch');
   assert.equal(run.deaths?.g1?.illegal, 'dupe-catch');
 

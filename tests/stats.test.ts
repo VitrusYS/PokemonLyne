@@ -113,7 +113,7 @@ test('attempt length: wins per attempt, furthest attempts and time in trainer fi
   ] as any[];
   const stats = computeStats(attempts);
   assert.equal(stats.averageWins, 2);
-  assert.equal(stats.fightTime, 180_000);
+  assert.equal('fightTime' in stats, false, 'owner: no time-based stats');
   const furthest = stats.groups.flatMap((g) => g.rankings).find((r) => r.id === 'furthest-runs');
   assert.deepEqual(furthest?.items, [{ label: 'Attempt 1', count: 3 }, { label: 'Attempt 2 (current)', count: 1 }]);
   // One attempt: no "furthest attempts" ranking.

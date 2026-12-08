@@ -12,10 +12,6 @@ export const statNames = {
   moveType: move => gen.moves.get(keyOf(move))?.type,
 };
 const date = time => new Date(time).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
-const duration = ms => {
-  const minutes = Math.round(ms / 60000), hours = Math.floor(minutes / 60);
-  return hours ? `${hours}:${String(minutes % 60).padStart(2, '0')} h` : `${minutes} min`;
-};
 
 function RankingCard({ranking}) {
   const max = Math.max(1, ...ranking.items.map(i => i.count));
@@ -79,7 +75,6 @@ export function StatsPage({ws}) {
     stats.bagUses > 0 && ['Healed from the bag ≈', stats.bagUses],
     stats.revives > 0 && ['Revives', stats.revives],
     stats.ruleBreaks > 0 && ['Rule breaks', stats.ruleBreaks],
-    stats.fightTime >= 60000 && ['Time in trainer fights', duration(stats.fightTime)],
   ].filter(Boolean);
   const empty = stats.groups.flatMap(g => g.rankings).filter(r => !r.items.length);
   return <>
