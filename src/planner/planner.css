@@ -194,3 +194,18 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .damage-maybe{background:repeating-linear-gradient(135deg,#e66e7088 0 4px,#e66e7044 4px 8px)}
 .damage-sure{background:#e66e70cc}
 .damage-text{left:0;right:0;z-index:1;text-align:center;font-size:10px;line-height:12px;color:#fff;text-shadow:0 1px 2px #000}
+
+/* R&B-calculator markers: border = speed, fill = verdict */
+.mon-chip[data-marked] .mon-chip-main,.lyne-matchup[data-marked]{border:3px solid var(--mark-border);background:var(--mark-fill)}
+.mon-chip[data-marked][data-active] .mon-chip-main{box-shadow:0 0 0 2px var(--focus)}
+.lyne-matchup[data-marked] .lyne-verdict{color:#f2f6f2;text-shadow:0 1px 2px #000a}
+.enemy-slots button{border-color:var(--line)}
+
+/* Notes and text: drag from anywhere, double-click to type */
+.lyne-annotation:not([data-editing]) :is(textarea,input){pointer-events:none;cursor:inherit;user-select:none}
+.lyne-annotation:not([data-editing]){cursor:grab}
+.lyne-annotation[data-editing] :is(textarea,input){outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+.lyne-sticky{background:var(--anno-bg,#4a4527)}
+.lyne-sticky textarea{color:var(--anno-color,#f4ecc4);font-family:var(--anno-font,inherit);font-size:var(--anno-size,13px)}
+.lyne-text input{color:var(--anno-color,var(--text));font-family:var(--anno-font,inherit);font-size:var(--anno-size,20px);background:var(--anno-bg,transparent)}
+.lyne-image img{pointer-events:none}

@@ -4,6 +4,7 @@ import {matchup} from '../engine';
 import {trainers} from '../catalog';
 import {ItemArt,Sprite,TrainerArt} from '../shared';
 import {TurnDetail} from './TurnDetail';
+import {markerStyle} from './sheets';
 
 /** Actions of the planner page, shared with every node on the canvas. */
 export const PlannerActions=createContext(null);
@@ -28,7 +29,7 @@ function useVerdict(battle) {
 const speedText={fast:'You move first',slow:'They move first',tie:'Speed tie'};
 function Matchup({battle,children}) {
   const verdict=useVerdict(battle);
-  return <div className="lyne-matchup" style={verdict?{'--verdict':verdict.color}:undefined}>
+  return <div className="lyne-matchup" style={markerStyle(verdict)} data-marked={verdict?'':undefined}>
     <Side mon={battle.team[battle.active]}/>
     <span className="lyne-vs" data-speed={verdict?.speed} title={verdict?speedText[verdict.speed]:''}>{verdict?.speed==='fast'?'▶':verdict?.speed==='slow'?'◀':'='}</span>
     <Side mon={battle.foes[battle.opponent]} foe/>
@@ -106,22 +107,30 @@ function useAnnotation(data) {
   const a=useActions();
   return {...data,save:patch=>a.saveAnnotation(data.lyne.id,{...data.annotation,...patch}),remove:()=>a.removeAnnotation(data.lyne.id,data.annotation.id)};
 }
+/** Typing only after a double-click, so a note or text can be dragged from anywhere on it. */
+function useEditing() {
+  const [editing,setEditing]=useState(false);
+  return {editing,start:e=>{const el=e.currentTarget;setEditing(true);requestAnimationFrame(()=>{const f=el.querySelector('textarea,input');f?.focus();f?.setSelectionRange?.(f.value.length,f.value.length);});},stop:()=>setEditing(false)};
+}
 export const NoteNode=memo(function NoteNode({data,selected}) {
-  const {annotation,save,remove}=useAnnotation(data);
-  return <div className="lyne-annotation lyne-sticky" style={{width:annotation.size?.w??220,height:annotation.size?.h??140}}>
+  const {annotation,save,remove}=useAnnotation(data), edit=useEditing();
+  return <div className="lyne-annotation lyne-sticky" data-editing={edit.editing||undefined} onDoubleClick={edit.start} style={{width:annotation.size?.w??220,height:annotation.size?.h??140,...textStyle(annotation)}}>
     <NodeResizer isVisible={selected} minWidth={140} minHeight={80} onResizeEnd={(_,s)=>save({size:{w:Math.round(s.width),h:Math.round(s.height)}})}/>
-    <textarea className="nodrag" aria-label="Note" defaultValue={annotation.text} placeholder="Note" onBlur={e=>e.target.value!==annotation.text&&save({text:e.target.value})}/>
+    <textarea className={edit.editing?'nodrag nowheel':''} readOnly={!edit.editing} aria-label="Note (double-click to edit)" defaultValue={annotation.text} placeholder="Double-click to write"
+      onBlur={e=>{edit.stop();if(e.target.value!==annotation.text)save({text:e.target.value});}}/>
     <button className="minimal lyne-remove nodrag" aria-label="Remove note" onClick={remove}>✕</button>
   </div>;
 });
 export const TextNode=memo(function TextNode({data}) {
-  const {annotation,save,remove}=useAnnotation(data);
-  return <div className="lyne-annotation lyne-text">
-    <input className="nodrag" aria-label="Text" defaultValue={annotation.text} placeholder="Text" size={Math.max(6,(annotation.text||'').length)}
-      onBlur={e=>e.target.value!==annotation.text&&save({text:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>
+  const {annotation,save,remove}=useAnnotation(data), edit=useEditing();
+  return <div className="lyne-annotation lyne-text" data-editing={edit.editing||undefined} onDoubleClick={edit.start} style={textStyle(annotation)}>
+    <input className={edit.editing?'nodrag':''} readOnly={!edit.editing} aria-label="Text (double-click to edit)" defaultValue={annotation.text} placeholder="Double-click to write" size={Math.max(6,(annotation.text||'').length)}
+      onBlur={e=>{edit.stop();if(e.target.value!==annotation.text)save({text:e.target.value});}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>
     <button className="minimal lyne-remove nodrag" aria-label="Remove text" onClick={remove}>✕</button>
   </div>;
 });
+/** Colour, font and size chosen in the right-click menu. */
+export const textStyle=a=>({...(a.color?{'--anno-color':a.color}:{}),...(a.bg?{'--anno-bg':a.bg}:{}),...(a.font?{'--anno-font':a.font}:{}),...(a.fontSize?{'--anno-size':a.fontSize+'px'}:{})});
 
 export const ImageNode=memo(function ImageNode({data,selected}) {
   const {annotation,save,remove}=useAnnotation(data), a=useActions();
