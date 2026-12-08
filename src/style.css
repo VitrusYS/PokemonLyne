@@ -114,6 +114,12 @@ kbd{font-size:11px;color:var(--muted)}
 .trainer-box .trainer-art{--art-size:96px}
 .team-slots{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
 .team-slots .tile-box[data-empty]{border-style:dashed;background:transparent;opacity:.45}
+/* Type-coloured box: a soft seam between two types, light from above, a solid darker rim. */
+.tile-box.typed{border:1px solid color-mix(in srgb,var(--t1) 45%,#0b0f0c);background:
+  linear-gradient(180deg,#ffffff1f,#ffffff00 45%,#00000026),
+  linear-gradient(135deg,var(--t1) 0 46%,var(--t2) 54% 100%);
+  background-clip:padding-box;box-shadow:inset 0 1px 0 #ffffff26,0 1px 2px #0000004d}
+.tile-box.typed .sprite{filter:drop-shadow(0 1px 1px #00000059)}
 .encounter-done{width:260px;display:flex;align-items:center;gap:12px}
 .encounter-name{flex:1;min-width:0;display:grid;gap:2px;align-content:center}
 .encounter-name strong{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
