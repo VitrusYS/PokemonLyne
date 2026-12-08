@@ -4,7 +4,7 @@ import '@xyflow/react/dist/style.css';
 import './timeline.css';
 import {areaFor,claimKey,leagueHidden,nextTrainer,rosterFor,speciesFor,trainers} from '../catalog';
 import progression from '../data/progression.json';
-import {EncounterNode,TrainerTile,encounterGroups,isDupe,typeBackground,withEncounterAreas} from '../run-pages';
+import {METHOD_ICONS,EncounterNode,TrainerTile,encounterGroups,isDupe,typeBackground,withEncounterAreas} from '../run-pages';
 import {Sprite,TrainerArt} from '../shared';
 import {layoutEntries,progressX,splitMarks,totalWidth} from '../timelineLayout';
 import {TimelineBar} from './TimelineBar';
@@ -69,7 +69,7 @@ function MediumEncounter({entry,run}) {
   return <a className="tl-medium tile" data-tone={claim?.outcome==='Failed'?'failed':claim?.species?'won':'open'} href={'#/route/'+encodeURIComponent(area.id)} style={{width:entry.width,height:HEIGHT}}>
     <b>{claim?.species?claim.nickname||claim.species:area.name}</b>
     {claim?.species?<span className="tile-box tl-medium-caught"><Sprite name={claim.species} battle size={110}/></span>
-      :<span className="tl-medium-groups">{encounterGroups(area,run).map(g=><span key={g.id} className="encounter-group" data-kind={g.id} data-locked={g.locked||undefined}>{g.species.slice(0,8).map(n=><span key={n} className={isDupe(run,n)?'dupe':''}><Sprite name={n} size={34}/></span>)}</span>)}</span>}
+      :<span className="tl-medium-groups">{encounterGroups(area,run).map(g=><span key={g.id} className="encounter-group" data-kind={g.id} data-locked={g.locked||undefined}>{g.species.slice(0,8).map(n=><span key={n} className={isDupe(run,n)?'dupe':''}><Sprite name={n} size={34}/></span>)}<span className="method-icon">{METHOD_ICONS[g.id]}</span></span>)}</span>}
   </a>;
 }
 /** Far out: sprite and name only, kept readable by scaling against the zoom. */
