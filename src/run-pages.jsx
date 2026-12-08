@@ -7,8 +7,16 @@ import {useConfirm} from './profile-pages';
 import {MatchupPanel,useMatchups} from './matchup-panel';
 import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
 import {pokemon} from './engine';
+import {TYPE_COLORS} from './typeColors';
 import movePP from './data/move-pp.json';
 
+/** Box background in the Pokémon's type colours: one colour, or split diagonally for two types. */
+function typeBackground(species) {
+  const types=speciesFor(species)?.types||[];
+  const tint=t=>`color-mix(in srgb, ${TYPE_COLORS[t]||TYPE_COLORS.Normal} 72%, #1b211d)`;
+  if(!types.length)return undefined;
+  return {background:types[1]?`linear-gradient(135deg, ${tint(types[0])} 50%, ${tint(types[1])} 50%)`:tint(types[0])};
+}
 function TrainerTile({trainer,label,state,deaths=[]}) {
   // With deaths, the tile opens the fight on the turn the first one died.
   const team=rosterFor(trainer);
@@ -17,7 +25,7 @@ function TrainerTile({trainer,label,state,deaths=[]}) {
     <div className="trainer-tile-body">
       <span className="tile-box trainer-box"><TrainerArt name={trainer.name}/></span>
       {/* Always six slots, filled left to right, top to bottom. */}
-      <span className="team-slots">{Array.from({length:6},(_,i)=><span className="tile-box" key={i} data-empty={!team[i]||undefined}>{team[i]&&<Sprite name={team[i].species.trim()} size={36}/>}</span>)}</span>
+      <span className="team-slots">{Array.from({length:6},(_,i)=><span className="tile-box" key={i} data-empty={!team[i]||undefined} style={team[i]?typeBackground(team[i].species.trim()):undefined} title={team[i]?team[i].species.trim()+' · '+(speciesFor(team[i].species.trim())?.types||[]).join(' / '):undefined}>{team[i]&&<Sprite name={team[i].species.trim()} size={36}/>}</span>)}</span>
     </div>
     {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
