@@ -12,6 +12,19 @@ export function verdict(battle,own,foe) {
   try{return matchup(duel(battle,own,foe));}catch{return null;}
 }
 export const speedMark={fast:'▲',slow:'▼',tie:'='};
+// Markers like the R&B calculator: the border tells speed, the fill tells the OHKO verdict.
+const SPEED_BORDER={fast:'#5fc7ff',tie:'#b26bff',slow:'#111512'};
+const C=MATCHUP_COLORS;
+// Verdicts about both sides are split in two colours (yours / theirs), like the calculator's legend.
+const FILL={counter:[C.counter],wall:[C.wall],ohko:[C.ohko],maybe:[C.maybe],danger:[C.danger],dead:[C.dead],
+  both:['#5fcf45','#e05555'],bothMaybe:['#e3d951','#efa354'],winRisk:['#5fcf45','#efa354'],riskWin:['#e3d951','#e05555']};
+/** Inline style for a marked Pokémon: --mark-border (speed) and --mark-fill (verdict). */
+export function markerStyle(v) {
+  if(!v)return undefined;
+  const fill=FILL[v.code], tint=c=>`color-mix(in srgb, ${c} 55%, #1b211d)`;
+  return {'--mark-border':SPEED_BORDER[v.speed]||'#506055',
+    '--mark-fill':!fill?'var(--surface)':fill.length===1?tint(fill[0]):`linear-gradient(90deg, ${tint(fill[0])} 50%, ${tint(fill[1])} 50%)`};
+}
 export const speedWord={fast:'Faster',slow:'Slower',tie:'Speed tie'};
 
 export function Hp({value,wide}) {
@@ -22,13 +35,13 @@ export function Hp({value,wide}) {
 /** Small card for a Pokémon with its marker colour against the current enemy. */
 export function MonChip({mon,v,active,onClick,children,label,compact}) {
   const hint=[`${mon.nickname||mon.species} · Lv ${mon.level}`,mon.item,v&&`${v.label} · ${speedWord[v.speed]}`].filter(Boolean).join('\n');
-  if(compact)return <div className="mon-chip compact" style={v?{'--verdict':v.color}:undefined} title={hint}>
+  if(compact)return <div className="mon-chip compact" style={markerStyle(v)} data-marked={v?'':undefined} title={hint}>
     <button className="mon-chip-main" onClick={onClick} aria-label={label||mon.species}>
       <Sprite name={mon.species} size={36}/>
       {mon.item && <span className="mon-chip-item"><ItemArt name={mon.item}/></span>}
     </button>{children}
   </div>;
-  return <div className="mon-chip" data-active={active||undefined} style={v?{'--verdict':v.color}:undefined} title={hint}>
+  return <div className="mon-chip" data-active={active||undefined} style={markerStyle(v)} data-marked={v?'':undefined} title={hint}>
     <button className="mon-chip-main" onClick={onClick} aria-label={label||mon.species}>
       <Sprite name={mon.species} size={40}/>
       <span className="mon-chip-text"><b>{mon.nickname||mon.species}</b><small>Lv {mon.level}{v&&<> · <span data-speed={v.speed}>{speedMark[v.speed]}</span></>}</small><Hp value={mon.hp}/></span>

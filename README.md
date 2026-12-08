@@ -13,9 +13,9 @@ Runs are organised in **profiles** (for example Streaming, Private and Testing).
 
 The overview starts with a new run. Add Pokémon in **Team & Box** or use the live feed. Profiles, attempts and planned battle states are saved in this browser (IndexedDB). Keep the same address and port to reopen them, and use **Profiles → Export backup** to move them to another browser or computer. Data from the earlier single-run version is copied into the profile “Main” on first start.
 
-## Line planner
+## Lyne planner
 
-The **Line planner** is a canvas for fight plans ("lynes"). Each lyne starts at a start node: **New start node** lists trainers in the order you meet them, and the lyne keeps its own team, so two plans against the same trainer can use different Pokémon (**Use game team** copies your current team and box, **Take state from…** copies your team as it is after a turn of another lyne).
+The **Lyne planner** is a canvas for fight plans ("lynes"). Each lyne starts at a start node: **New start node** lists trainers in the order you meet them, and the lyne keeps its own team, so two plans against the same trainer can use different Pokémon (**Use game team** copies your current team and box, **Take state from…** copies your team as it is after a turn of another lyne).
 
 - **Your Pokémon** (drawer at the top) shows the selected turn's team and the box, coloured by how each one does against the enemy Pokémon in that turn. The **enemy column** shows the trainer's six Pokémon with items; click one to send it out, hover for its full sheet.
 - Turn cards show both Pokémon, HP, items and who moves first. **Details** opens the turn in place: moves with damage and AI odds (hover a move to see it on the HP bar), abilities, items and status. Move lists only offer what the Pokémon can learn by its level (Run & Bun learnsets, earlier evolutions included) unless **More → Allow any move** is on. **Full calculator** edits everything; changes are saved to the plan.

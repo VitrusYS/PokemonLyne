@@ -47,7 +47,7 @@ function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded) {
       nodes.push({id,type:'turn',position:n.pos??{x:l.start.pos.x+380,y:l.start.pos.y},data:{lyne:l,node:n,selected:sel,expanded:isExp(n.id)}});
       edges.push({id:parent+'>'+id,source:parent,target:id,className:n.tag?'tag-'+n.tag:undefined});
     }
-    for(const a of l.annotations)nodes.push({id:flowId(l,'note',a.id),type:a.kind,position:a.pos,data:{lyne:l,annotation:a},dragHandle:a.kind==='note'?'.lyne-sticky':undefined});
+    for(const a of l.annotations)nodes.push({id:flowId(l,'note',a.id),type:a.kind,position:a.pos,data:{lyne:l,annotation:a}});
   }
   const ex=expanded&&nodes.find(n=>n.id===flowId({id:expanded.lyneId},expanded.nodeId==='start'?'start':'turn',expanded.nodeId));
   if(ex&&grow.base&&(grow.dw>0||grow.dh>0)){

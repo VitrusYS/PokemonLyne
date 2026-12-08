@@ -11,12 +11,14 @@ export function EnemyColumn({lyne,battle,readOnly,onPick}) {
   if(!lyne||!battle)return <aside className="enemy-column"><p className="muted">Select a start node or turn.</p></aside>;
   const own=battle.team[battle.active];
   const slots=Array.from({length:6},(_,i)=>battle.foes[i]);
-  const shown=hover!==null&&battle.foes[hover];
-  const sheetBattle=shown&&{...battle,opponent:hover};
+  // The sheet shows the Pokémon you hover, otherwise the one sent out (clicked) in this turn.
+  const sheetIndex=hover!==null&&battle.foes[hover]?hover:battle.opponent;
+  const shown=battle.foes[sheetIndex];
+  const sheetBattle=shown&&{...battle,opponent:sheetIndex};
   return <aside className="enemy-column" onMouseLeave={()=>setHover(null)}>
     <header>{trainer&&<TrainerArt name={trainer.name}/>}<div><b>{battle.trainerName||lyne.name}</b>{trainer?.location&&<span className="muted">{trainer.location}</span>}</div></header>
     <ol className="enemy-slots">{slots.map((m,i)=><li key={i}>
-      {m ? <button data-active={i===battle.opponent||undefined} data-fainted={m.hp<=0||undefined} style={(()=>{const v=verdict(battle,own,m);return v?{'--verdict':v.color}:undefined;})()}
+      {m ? <button data-active={i===battle.opponent||undefined} data-fainted={m.hp<=0||undefined}
           onClick={()=>!readOnly&&onPick(i)} onMouseEnter={()=>setHover(i)} onFocus={()=>setHover(i)} aria-label={'Send out '+m.species}>
           <Sprite name={m.species} size={40}/>
           <span className="enemy-text"><b>{m.species}</b><small>Lv {m.level}</small><Hp value={m.hp}/></span>
@@ -25,7 +27,7 @@ export function EnemyColumn({lyne,battle,readOnly,onPick}) {
       : <span className="enemy-empty" aria-label="Empty slot"/>}
     </li>)}</ol>
     <div className="enemy-sheet" data-open={shown||undefined}>
-      {shown && <MonSheet battle={sheetBattle} mon={battle.foes[hover]} side="foe" odds={hover===battle.opponent?aiOdds(battle):[]}/>}
+      {shown && <MonSheet battle={sheetBattle} mon={shown} side="foe" odds={sheetIndex===battle.opponent?aiOdds(battle):[]}/>}
     </div>
   </aside>;
 }

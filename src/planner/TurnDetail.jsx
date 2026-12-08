@@ -47,8 +47,7 @@ export function TurnDetail({battle,readOnly,onChange,anyMove}) {
     <ul className="turn-detail-moves nodrag">{Array.from({length:4},(_,i)=>{
       const name=mon.moves[i]||'', row=rows[i], chance=o.find(x=>x.slot===i);
       return <li key={i} style={colorStyle(typeOf(name))} onMouseEnter={()=>row&&!row.error&&row.maxPercent>0&&setHit({side,row})} onMouseLeave={()=>setHit(null)}>
-        {readOnly||side==='foe' ? <span className="move-name">{name||'—'}</span>
-          : <MovePicker label={'Move '+(i+1)} value={name} items={['',...moveChoices(mon)]} onPick={m=>{const moves=Array.from({length:4},(_,j)=>mon.moves[j]||'');moves[i]=m;patch(side,{moves});}}/>}
+        <span className="move-name">{name||'—'}</span>
         <Result row={row}/>
         {side==='foe' && <span className="odds" title="Chance the AI picks this move">{chance?Math.round(chance.probability*100)+'%':''}</span>}
       </li>;

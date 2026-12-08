@@ -27,7 +27,7 @@ import './style.css';
 const PlannerPage=lazy(()=>import('./planner/PlannerPage').then(m=>({default:m.PlannerPage})));
 
 // Menu groups (shown with space between them, no headings): the run, battles, your Pokémon and results, profiles.
-const menuGroups=[[['overview','Run overview'],['timeline','Timelyne'],['routes','Routes']],[['live','Live'],['calculator','Calculator'],['planner','Line planner']],[['team','Team & Box'],['stats','Run Stats']],[['profiles','Profiles']]];
+const menuGroups=[[['overview','Run overview'],['timeline','Timelyne'],['routes','Routes']],[['live','Live'],['calculator','Calculator'],['planner','Lyne planner']],[['team','Team & Box'],['stats','Run Stats']],[['profiles','Profiles']]];
 const menu=menuGroups.flat();
 const location=()=>{try{const [page,id,sub]=window.location.hash.slice(2).split('/');return {page:page||'overview',id:decodeURIComponent(id||''),sub:decodeURIComponent(sub||'')};}catch{return {page:'overview',id:'',sub:''};}};
 const go=(page,id)=>{window.location.hash=pathFor(page,id);};
