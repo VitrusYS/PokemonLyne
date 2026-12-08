@@ -71,7 +71,8 @@ kbd{font-size:11px;color:var(--muted)}
 .sprite{--sprite-size:28px;width:var(--sprite-size);height:var(--sprite-size);display:inline-grid;place-items:center;flex:none;vertical-align:middle;color:var(--muted);font-size:11px}
 .sprite img{width:var(--sprite-size);height:var(--sprite-size);object-fit:contain;image-rendering:pixelated}
 .sprite.portrait{--sprite-size:58px}
-.trainer-art{width:44px;height:55px;object-fit:contain;image-rendering:pixelated}
+.trainer-art{--art-size:52px;width:var(--art-size);height:var(--art-size);flex:none;display:inline-grid;place-items:center}
+.trainer-art img{width:var(--art-size);height:var(--art-size);object-fit:contain;image-rendering:pixelated}
 .item-art{width:19px;height:19px;object-fit:contain;vertical-align:middle;image-rendering:pixelated}
 .sprite-list{display:flex;flex-wrap:wrap;align-items:center;gap:2px;min-width:0}
 .dupe,[data-fainted],[data-collected]{filter:grayscale(1);opacity:.65}
@@ -102,12 +103,14 @@ kbd{font-size:11px;color:var(--muted)}
 .event-group small{min-height:18px}
 .route-start{border-left:1px dotted #68786a;padding-left:8px}
 .event-row{display:flex;align-items:stretch;gap:6px}
-.event-row .tile{width:174px}
-.event-row .trainer-art{width:27px;height:36px}
-.event-row .sprite{--sprite-size:22px}
+.event-row .tile{width:auto;min-height:118px;padding:12px 14px;gap:12px}
+.event-row .trainer-art{--art-size:76px}
+/* Room for a full team of six, evenly spaced, in every timeline card. */
+.event-row .sprite-list{display:grid;grid-template-columns:repeat(6,36px);gap:8px;margin-top:4px}
+.event-row .sprite{--sprite-size:36px}
 .event-group.optional .event-row{margin-top:20px;border-top:1px dashed #839084;padding-top:5px}
 .route-index,.fact-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px}
-.section-gap .trainer-art{height:42px}
+.section-gap .trainer-art{--art-size:48px}
 .team-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
 .team-tabs button{display:inline-flex;align-items:center;gap:3px}
 .set-details{margin-top:8px}
