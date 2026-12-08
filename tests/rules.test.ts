@@ -141,3 +141,16 @@ test('a wild Pokémon that got away is forgotten once the player moves on, so a 
   ws = trackEncounters(ws, id, failed, outside([mon('Treecko', 'p1')]), undefined, T + 5);
   assert.equal(currentAttempt(ws).run.lastWild?.species, 'Wurmple');
 });
+
+test('the Elite Four version an attempt does not use is hidden; singles stands in until chosen', async () => {
+  const { trainers, nextTrainer, leagueHidden } = await import('../src/catalog.js');
+  const sidney = trainers.findIndex((t: any) => t.id === 'league::elitefoursidney');
+  const singles = trainers[sidney], doubles = trainers[sidney + 1];
+  const run = (league?: string) => ({ cursor: sidney, wins: {}, league }) as any;
+  assert.equal(nextTrainer(run()).id, singles.id);
+  assert.equal(leagueHidden(doubles, run()), false, 'nothing hidden before choosing');
+  assert.equal(leagueHidden(doubles, run('singles')), true);
+  assert.equal(leagueHidden(singles, run('doubles')), true);
+  assert.equal(nextTrainer(run('doubles')).id, doubles.id);
+  assert.equal(nextTrainer({ ...run('singles'), cursor: sidney + 1 }).name, 'Elite Four Phoebe');
+});

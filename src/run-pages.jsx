@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {ivTone,levelCapFor,natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
+import {isEliteFour,leagueHidden,ivTone,levelCapFor,natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
 import {computeStats} from './stats';
 import {deathLocation,fightReplays} from './fightReplay';
 import {hasOpenEncounters,methodAccess} from './access';
@@ -64,7 +64,7 @@ function BestPicks({trainer,run}) {
   const best=data?.ranked.filter(r=>r.wins>0).slice(0,2);
   return best?.length?<a className="best-picks" href={pathFor('trainer',trainer.id)}>Best picks: {best.map(r=>`${r.mon.nickname||r.mon.species} (${r.wins}/${data.foes.length})`).join(', ')}</a>:null;
 }
-export function Overview({run}) {
+export function Overview({run,change}) {
   const next=nextTrainer(run);
   const last=trainers.find(t=>t.id===Object.entries(run.wins).sort((a,b)=>b[1]-a[1])[0]?.[0]);
   const cap=levelCapFor(run);
@@ -82,7 +82,7 @@ export function Overview({run}) {
     </a></div>
     <aside className="stack"><section className="panel"><header><a href={pathFor('routes')}><h2>Available Encounters</h2></a></header>
       <div className="encounter-scroll">{available.length?available.map(area=><a key={area.id} href={pathFor('route',area.id)}><strong>{area.name}</strong><EncounterSprites area={area} run={run} limit={8}/></a>):<a href={pathFor('routes')} className="muted">Browse routes</a>}</div>
-    </section><Stats run={run}/></aside></div><Timeline run={run} compact/></>;
+    </section><Stats run={run}/></aside></div><LeagueAsk run={run} change={change}/><Timeline run={run} change={change} compact/></>;
 }
 /** Areas with wild encounters but no trainers in the progression (e.g. Route 101). */
 const encounterOnlyAreas=areas.filter(a=>(a.methods.length||a.specials.length)&&!trainers.some(t=>areaFor(t.location)?.id===a.id));
@@ -133,8 +133,22 @@ export function EncounterNode({area,run,claim,deaths,muted,named=false}) {
     {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
 }
-export function Timeline({run,compact=false}) {
-  if(!compact)return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2><span className="muted">Drag to move · mouse wheel to zoom · click the line above to jump</span></header><TimelineView run={run}/></section>;
+/** Elite Four in singles or doubles for this attempt; changeable any time. */
+export function LeagueChoice({run,change}) {
+  const set=league=>change(r=>({...r,league}),'Elite Four: '+league);
+  return <span className="segmented league-choice" role="group" aria-label="Elite Four battles">
+    <span className="muted">Elite Four</span>
+    {['singles','doubles'].map(v=><button key={v} aria-pressed={run.league===v} onClick={()=>set(v)}>{v==='singles'?'Singles':'Doubles'}</button>)}
+  </span>;
+}
+/** Asked once you reach the League and haven't chosen yet. */
+function LeagueAsk({run,change}) {
+  const next=nextTrainer(run);
+  if(run.league||!next||!isEliteFour(next))return null;
+  return <div className="notice league-ask" role="status"><span>You've reached the Pokémon League. Will you fight the Elite Four in singles or doubles? Their teams differ.</span><LeagueChoice run={run} change={change}/></div>;
+}
+export function Timeline({run,change,compact=false}) {
+  if(!compact)return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2><span className="muted">Drag to move · mouse wheel to zoom · click the line above to jump</span>{change&&<LeagueChoice run={run} change={change}/>}</header><LeagueAsk run={run} change={change}/><TimelineView run={run}/></section>;
   return <CompactTimeline run={run}/>;
 }
 function CompactTimeline({run}) {
@@ -142,7 +156,7 @@ function CompactTimeline({run}) {
   const next=nextTrainer(run), nextIndex=trainers.indexOf(next);
   const scroll=useRef(null);
   const cursor=nextIndex<0?trainers.length:nextIndex;
-  const shown=compact?trainers.slice(Math.max(0,cursor-2),cursor+5).filter(t=>!t.optional):trainers;
+  const shown=(compact?trainers.slice(Math.max(0,cursor-2),cursor+5).filter(t=>!t.optional):trainers).filter(t=>!leagueHidden(t,run));
   const seen=new Set();
   const deaths=Object.values(run.deaths??{}).filter(d=>!d.illegal);
   const lost=new Set((run.events??[]).filter(e=>e.kind==='fight'&&e.result==='lost').map(e=>e.trainerId));
