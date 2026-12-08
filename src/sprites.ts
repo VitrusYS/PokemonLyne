@@ -68,7 +68,18 @@ export function storageSpriteId(name: string): number | undefined {
         morpeko: 'morpeko-full-belly',
         urshifu: 'urshifu-single-strike',
         basculegion: 'basculegion-male',
+        // Spellings used in the Run & Bun trainer data.
+        rowlett: 'rowlet',
+        cyndaquill: 'cyndaquil',
+        'hakomo-o': 'hakamo-o',
+        'basculin-bs': 'basculin-blue-striped',
       } as Record<string, string>
     )[slug] ?? slug;
-  return (spriteIds as Record<string, number>)[slug];
+  const ids = spriteIds as Record<string, number>;
+  if (ids[slug]) return ids[slug];
+  // Names without the default form the sprite list uses (Frillish → frillish-male, Tornadus →
+  // tornadus-incarnate, Darmanitan-Galar → darmanitan-galar-standard, Meowstic-F → meowstic-female).
+  const female = slug.replace(/-f$/, '-female');
+  for (const s of [female, slug + '-male', slug + '-incarnate', slug + '-standard', slug + '-normal']) if (ids[s]) return ids[s];
+  return undefined;
 }

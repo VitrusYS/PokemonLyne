@@ -11,6 +11,14 @@ const spriteBase='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprit
 /** Image candidates in order; the next one is tried when an image fails to load. */
 export function spriteCandidates(name,battle=false) {
   const id=storageSpriteId(name), list=[];
+  // Cosmetic forms without an icon of their own (e.g. Shellos-East): the form's icon, then the base Pokémon's.
+  const dash=name.indexOf('-'), baseId=!id&&dash>0?storageSpriteId(name.slice(0,dash)):undefined;
+  if(baseId&&!battle){
+    const form=name.slice(dash+1).toLowerCase().replace(/[^a-z0-9-]/g,'');
+    list.push(spriteBase+'pokemon/versions/generation-vii/icons/'+baseId+'-'+form+'.png');
+    list.push(spriteBase+'pokemon/versions/generation-vii/icons/'+baseId+'.png');
+  }
+  if(baseId&&battle)list.push(spriteBase+'pokemon/'+baseId+'.png');
   if(id){
     if(!battle){
       if(id<=809||id>=10000)list.push(spriteBase+'pokemon/versions/generation-vii/icons/'+id+'.png');
