@@ -125,7 +125,7 @@ kbd{font-size:11px;color:var(--muted)}
 .encounter-group[data-kind=fish]{background:#3f7f9c}
 .encounter-group[data-kind=surf]{background:#23406e}
 .encounter-group[data-kind=special]{background:#555b57}
-.encounter-group .method-lock{color:#e3ece5;margin:0;padding:4px}
+.encounter-group[data-locked] .sprite{opacity:.65}
 .event-row .death-marks{position:absolute;left:12px;right:12px;bottom:6px;margin:0;background:inherit}
 .event-row .death-marks .sprite{--sprite-size:22px}
 .event-group.optional .event-row{margin-top:20px;border-top:1px dashed #839084;padding-top:5px}
