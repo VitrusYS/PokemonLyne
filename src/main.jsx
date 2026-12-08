@@ -25,7 +25,9 @@ import './style.css';
 // The planner canvas (React Flow, learnsets) loads only when its tab is opened.
 const PlannerPage=lazy(()=>import('./planner/PlannerPage').then(m=>({default:m.PlannerPage})));
 
-const menu=[['overview','Run overview'],['profiles','Profiles'],['timeline','Timeline'],['live','Live'],['calculator','Calculator'],['planner','Line planner'],['routes','Routes'],['team','Team & Box'],['stats','Run Stats']];
+// Menu groups (shown with space between them, no headings): the run, battles, your Pokémon and results, profiles.
+const menuGroups=[[['overview','Run overview'],['timeline','Timeline'],['routes','Routes']],[['live','Live'],['calculator','Calculator'],['planner','Line planner']],[['team','Team & Box'],['stats','Run Stats']],[['profiles','Profiles']]];
+const menu=menuGroups.flat();
 const location=()=>{try{const [page,id,sub]=window.location.hash.slice(2).split('/');return {page:page||'overview',id:decodeURIComponent(id||''),sub:decodeURIComponent(sub||'')};}catch{return {page:'overview',id:'',sub:''};}};
 const go=(page,id)=>{window.location.hash=pathFor(page,id);};
 const navIndex=[...menu.map(([page,name])=>({page,name,kind:'Page'})),
@@ -50,14 +52,16 @@ function Navigation({page}) {
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(palette.current.open)palette.current.close();else search();}
       if(e.key==='Escape'&&open){setOpen(false);handle.current.focus();}
     };
-    const outside=e=>{if(!drawer.current.contains(e.target)&&!handle.current.contains(e.target))setOpen(false);};
-    document.addEventListener('keydown',keyboard);document.addEventListener('pointerdown',outside);
-    return()=>{document.removeEventListener('keydown',keyboard);document.removeEventListener('pointerdown',outside);};
+    document.addEventListener('keydown',keyboard);
+    return()=>document.removeEventListener('keydown',keyboard);
   },[open]);
+  // The drawer takes the left side of the window and pushes the page to the right.
+  useEffect(()=>{document.body.toggleAttribute('data-nav-open',open);},[open]);
   function pick(result){if(result){palette.current.close();go(result.page,result.id);}}
   return <><button type="button" className="shelf-handle" ref={handle} aria-expanded={open} aria-label={open?'Close navigation':'Open navigation'} onClick={()=>setOpen(v=>!v)}><span aria-hidden="true">☰</span></button>
     <aside className="drawer" data-open={open||undefined} inert={!open} ref={drawer}><nav aria-label="Main navigation">
-      <button onClick={search}>Search <kbd>Ctrl K</kbd></button>{menu.map(([key,label])=><a key={key} href={pathFor(key)} aria-current={key===page?'page':undefined} onClick={()=>setOpen(false)}>{label}</a>)}
+      <button className="drawer-search" onClick={search}>Search <kbd>Ctrl K</kbd></button>
+      {menuGroups.map((group,i)=><div className="drawer-group" key={i}>{group.map(([key,label])=><a key={key} href={pathFor(key)} aria-current={key===page?'page':undefined} onClick={()=>setOpen(false)}>{label}</a>)}</div>)}
       <a href={pathFor('credits')} className="drawer-credits" onClick={()=>setOpen(false)}>Credits</a></nav></aside>
     <dialog ref={palette} aria-label="Search Pokémon Lyne" className="palette" onClick={e=>{if(e.currentTarget===e.target)e.currentTarget.close();}}>
       <div><input type="search" ref={input} placeholder="Search anything" aria-label="Search anything" value={query} onChange={e=>{setQuery(e.target.value);setActive(0);}}
