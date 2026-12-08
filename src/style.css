@@ -516,3 +516,7 @@ h2 .level-cap{font-weight:500;margin-left:8px}
 .league-choice .muted{margin-right:4px;font-size:13px}
 .league-choice button[aria-pressed=true]{background:#3d5a40;border-color:#8fd16a;color:#e6f5dc}
 .league-ask{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:12px 0;padding:10px 14px;border:1px solid #6d9a5c;border-left-width:4px;border-radius:8px;background:#2c3a2f}
+.encounter-group{position:relative;padding-right:30px!important}
+.method-icon{position:absolute;right:7px;top:50%;translate:0 -50%;width:20px;height:20px;color:#ffffffcc;filter:drop-shadow(0 1px 1px #0006)}
+.method-icon svg{width:100%;height:100%;display:block}
+.encounter-group[data-locked] .method-icon{opacity:.6}

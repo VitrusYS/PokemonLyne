@@ -101,8 +101,16 @@ export function withEncounterAreas(list) {
   }
   return out;
 }
+// Symbols for the ways to meet Pokémon, shown at the right of each coloured box.
+const METHOD_ICONS={
+  walk:<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 14.5c0-3 .6-6 2-9M5.5 14.5c0-2.5 1-6.5 3-11M9 14.5c.3-2.5 1.5-5 4-7.5M12 14.5c.4-1.5 1.2-3 2.5-4M1 14.5h14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>,
+  fish:<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 14.5 12.5 2.5M12.5 2.5v8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/><path d="M12.5 10.5v1.6a1.6 1.6 0 1 1-3.2 0" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/><circle cx="4" cy="11.8" r="1.3" fill="currentColor"/></svg>,
+  surf:<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 7c2 0 2-2 3.5-2S6 7 8 7s2-2 3.5-2S13 7 15 7M1 12c2 0 2-2 3.5-2S6 12 8 12s2-2 3.5-2S13 12 15 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>,
+  special:<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.5 1.9 4 4.4.5-3.3 3 .9 4.4L8 11.2l-3.9 2.2.9-4.4-3.3-3 4.4-.5z" fill="currentColor"/></svg>,
+};
 // Ways to meet Pokémon in an area, each with its own colour on the timeline.
 const ENCOUNTER_GROUPS=[['walk','Walking (grass, caves, rocks)',['land','rock-smash']],['fish','Fishing',['fishing']],['surf','Surfing',['surf']]];
+export {METHOD_ICONS};
 export function encounterGroups(area,run) {
   const groups=ENCOUNTER_GROUPS.map(([id,title,methods])=>{
     const list=area.methods.filter(m=>methods.includes(m.id));
@@ -129,6 +137,7 @@ export function EncounterNode({area,run,claim,deaths,muted,named=false}) {
     <strong>{named?area.name:claim?.outcome==='Failed'?'Failed':'Encounter'}</strong>
     <span className="encounter-groups">{groups.map(g=><span key={g.id} className="encounter-group" data-kind={g.id} data-locked={g.locked||undefined} title={g.title}>
       {g.species.map(name=><span className={isDupe(run,name)?'dupe':''} key={name}><Sprite name={name} size={icon}/></span>)}
+      <span className="method-icon">{METHOD_ICONS[g.id]}</span>
     </span>)}</span>
     {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
