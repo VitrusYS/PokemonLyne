@@ -33,9 +33,9 @@ export const lyneEditor=(updateLyne,lyneId)=>({
 });
 
 /** Adds a new lyne to the active profile, below the others, loaded into the current attempt. */
-export function addLyne(w,{name,trainerId,battle,id=crypto.randomUUID()}) {
+export function addLyne(w,{name,trainerId,battle,id=crypto.randomUUID(),pos}) {
   const profile=activeProfile(w), attempt=currentAttempt(w);
-  const lyne=createLyne({id,name,trainerId,battle,pos:freeSpot(profile.lynes??[]),now:Date.now()});
+  const lyne=createLyne({id,name,trainerId,battle,pos:pos??freeSpot(profile.lynes??[]),now:Date.now()});
   let next=updateLynes(w,profile.id,ls=>[...ls,lyne]);
   next={...next,profiles:next.profiles.map(p=>p.id!==profile.id?p:{...p,attempts:p.attempts.map(a=>a.id!==attempt.id?a:{...a,run:{...a.run,loadedLynes:[...(a.run.loadedLynes??[]),lyne.id]}})})};
   return {ws:next,lyne};
