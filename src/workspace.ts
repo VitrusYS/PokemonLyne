@@ -38,6 +38,8 @@ export type RunData = {
   dismissedWarnings?: Record<string, number>;
   /** Illegal tag on Pokémon caught against the rules, by Pokémon id. The player can remove it. */
   illegal?: Record<string, { rule: 'used-area' | 'dupe-catch'; at: number }>;
+  /** Which Elite Four this attempt fights: Run & Bun offers singles or doubles. */
+  league?: 'singles' | 'doubles';
   /** Lynes from the profile library loaded into this attempt. */
   loadedLynes?: string[];
 };

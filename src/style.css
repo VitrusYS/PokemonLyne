@@ -512,3 +512,7 @@ h2 .level-cap{font-weight:500;margin-left:8px}
 .connection-notice{border-color:#b7746b;background:#3b2a28}
 .connection-notice span{color:#f1cfc8}
 .timeline-current-cue{border-radius:16px;background:#2f4232;border-color:#6d9a5c;color:var(--sage);animation:back-in .2s ease-out}
+.league-choice{display:inline-flex;align-items:center;gap:4px}
+.league-choice .muted{margin-right:4px;font-size:13px}
+.league-choice button[aria-pressed=true]{background:#3d5a40;border-color:#8fd16a;color:#e6f5dc}
+.league-ask{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:12px 0;padding:10px 14px;border:1px solid #6d9a5c;border-left-width:4px;border-radius:8px;background:#2c3a2f}

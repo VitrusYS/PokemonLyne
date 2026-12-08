@@ -44,8 +44,14 @@ export const rosterMon = set => {
   const ivs = Object.fromEntries(fields.map((field,index) => [field, set.ivs?.[field] ?? set.ivs?.[['hp','at','df','sa','sd','sp'][index]] ?? 31]));
   return makeMon(set.species.trim(), 'rnb', {...set, species:set.species.trim(), ivs, evs:statTable(0), boosts:statTable(0)});
 };
+// Run & Bun lets you fight the Elite Four in singles or in doubles; each attempt picks one.
+export const isEliteFour = trainer => trainer.id.startsWith('league::elitefour');
+const isDoublesLeague = trainer => isEliteFour(trainer) && trainer.id.endsWith(':double');
+/** True for the Elite Four version this attempt doesn't use (none hidden until it's chosen). */
+export const leagueHidden = (trainer, run) => isEliteFour(trainer) && !!run.league && (run.league === 'doubles') !== isDoublesLeague(trainer);
 export function nextTrainer(run) {
-  return trainers.slice(run.cursor).find(trainer => !trainer.optional && rosterFor(trainer).length);
+  // Until singles or doubles is chosen, the singles Elite Four stands in as "next".
+  return trainers.slice(run.cursor).find(trainer => !trainer.optional && rosterFor(trainer).length && !leagueHidden(trainer, run) && !(!run.league && isDoublesLeague(trainer)));
 }
 export function slotsByRate(method) {
   const slots = new Map();

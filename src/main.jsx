@@ -234,9 +234,9 @@ function Main({store}) {
   const editDraft=b=>{setDraft(b);if(calcTarget)updateLyne(calcTarget.lyneId,l=>l.readOnly?l:setNodeBattle(l,calcTarget.nodeId,b,Date.now()));};
   const targetLyne=calcTarget&&lyneForKey(ws,calcTarget.lyneId);
   let body;
-  if(page==='overview')body=<Overview run={displayRun}/>;
+  if(page==='overview')body=<Overview run={displayRun} change={change}/>;
   else if(page==='routes')body=<AreaIndex/>;
-  else if(page==='timeline')body=<Timeline run={displayRun}/>;
+  else if(page==='timeline')body=<Timeline run={displayRun} change={change}/>;
   else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer} focus={sub} openTurn={node=>load(node,trainer.id)}/>;
   else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;

@@ -2,7 +2,7 @@ import {createContext,memo,useCallback,useContext,useEffect,useMemo,useRef,useSt
 import {ReactFlow,ReactFlowProvider,useReactFlow} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './timeline.css';
-import {areaFor,claimKey,nextTrainer,rosterFor,speciesFor,trainers} from '../catalog';
+import {areaFor,claimKey,leagueHidden,nextTrainer,rosterFor,speciesFor,trainers} from '../catalog';
 import progression from '../data/progression.json';
 import {EncounterNode,TrainerTile,encounterGroups,isDupe,typeBackground,withEncounterAreas} from '../run-pages';
 import {Sprite,TrainerArt} from '../shared';
@@ -22,7 +22,7 @@ function buildEntries(run) {
   const next=nextTrainer(run), seen=new Set(), out=[];
   const deaths=Object.values(run.deaths??{}).filter(d=>!d.illegal);
   const lost=new Set((run.events??[]).filter(e=>e.kind==='fight'&&e.result==='lost').map(e=>e.trainerId));
-  const list=withEncounterAreas(trainers);
+  const list=withEncounterAreas(trainers.filter(t=>!leagueHidden(t,run)));
   list.forEach((item,i)=>{
     const encounter=(area,muted)=>{
       const claim=run.claims[claimKey(area)];
