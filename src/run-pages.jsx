@@ -97,9 +97,9 @@ function encounterGroups(area,run) {
   const groups=ENCOUNTER_GROUPS.map(([id,title,methods])=>{
     const list=area.methods.filter(m=>methods.includes(m.id));
     if(!list.length)return null;
-    const locked=list.map(m=>accessOf(m,run)).find(a=>!a.open);
-    const open=list.filter(m=>accessOf(m,run).open);
-    return {id,title,locked:!open.length&&locked,species:[...new Set(open.flatMap(m=>slotsByRate(m).map(([name])=>name)))]};
+    // Pokémon you can't reach yet (e.g. Surf before Norman) are still shown, just faded.
+    const open=list.filter(m=>accessOf(m,run).open), after=list.map(m=>accessOf(m,run)).find(a=>!a.open)?.after;
+    return {id,title:open.length?title:`${title} · after ${after}`,locked:!open.length,species:[...new Set(list.flatMap(m=>slotsByRate(m).map(([name])=>name)))]};
   }).filter(Boolean);
   if(area.specials.length)groups.push({id:'special',title:'Special encounters',species:[...new Set(area.specials.map(s=>s.species))]});
   return groups;
@@ -117,9 +117,8 @@ function EncounterNode({area,run,claim,deaths,muted}) {
   const icon=Math.max(22,Math.min(40,Math.floor((128-(groups.length-1)*5)/Math.max(1,rows))-6));
   return <a className="tile encounter-node encounter-open" href={href} data-muted={muted||undefined} data-tone={claim?.outcome==='Failed'?'failed':'open'}>
     <strong>{claim?.outcome==='Failed'?'Failed':'Encounter'}</strong>
-    <span className="encounter-groups">{groups.map(g=><span key={g.id} className="encounter-group" data-kind={g.id} title={g.title}>
-      {g.locked?<span className="method-lock"><LockIcon/>After {g.locked.after}</span>
-        :g.species.map(name=><span className={isDupe(run,name)?'dupe':''} key={name}><Sprite name={name} size={icon}/></span>)}
+    <span className="encounter-groups">{groups.map(g=><span key={g.id} className="encounter-group" data-kind={g.id} data-locked={g.locked||undefined} title={g.title}>
+      {g.species.map(name=><span className={isDupe(run,name)?'dupe':''} key={name}><Sprite name={name} size={icon}/></span>)}
     </span>)}</span>
     {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
