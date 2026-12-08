@@ -1,4 +1,5 @@
-import { statusAction } from './statusActions';
+import { statusAction, statusBlocked, inflict, applyBoosts, STATUS_NAMES } from './statusActions';
+import { wakeTurns } from './sleep';
 import { applyActivation } from './activation';
 import { resolveEndTurn } from './endTurn';
 import { switchEntry } from './battleEffects';
@@ -268,6 +269,7 @@ export function resolveTurn(
     heal(side, item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : 10, `${item} consumed`);
   };
   const flinched = new Set<TurnSide>();
+  const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
   try {
     b.effectTurns = { ...b.effectTurns, ...input.remaining };
     const sides: TurnSide[] = ['player', 'foe'];
@@ -444,6 +446,30 @@ export function resolveTurn(
         event('action', `${name(side)} uses ${a.move} · it fails: it only works on the first turn out.`);
         continue;
       }
+      if (a.activation === undefined) {
+        const m = mon(side);
+        if (m.status === 'slp' && !['Sleep Talk', 'Snore'].includes(a.move)) {
+          const wake = wakeTurns(m);
+          if (wake === 1) {
+            m.status = '';
+            delete m.sleepTurnsRemaining;
+            event('action', `${name(side)} wakes up.`);
+          } else {
+            if (m.sleepTurnsRemaining !== undefined)
+              m.sleepTurnsRemaining = Math.max(0, m.sleepTurnsRemaining - (m.ability === 'Early Bird' ? 2 : 1));
+            m.sleepTurnsElapsed = (m.sleepTurnsElapsed ?? 0) + 1;
+            event('action', wake !== undefined
+              ? `${name(side)} is asleep and can't move · wakes in ${wake - 1} turn${wake - 1 === 1 ? '' : 's'}.`
+              : `${name(side)} is asleep and can't move · assumed; it may wake up (wake turn unknown).`);
+            continue;
+          }
+        }
+        if (m.status === 'frz' && !THAW_MOVES.includes(a.move)) {
+          event('action', `${name(side)} is frozen and can't move · assumed; 20% chance to thaw.`);
+          continue;
+        }
+        if (m.status === 'par') event('note', `${name(side)} is paralyzed · 25% chance it can't move, not assumed.`);
+      }
       if (a.activation !== undefined) {
         if (b.mode !== 'rnb') return fail('Action checks currently support Run & Bun only.');
         const activation = applyActivation(b, side, a.move, a.activation);
@@ -501,7 +527,11 @@ export function resolveTurn(
             continue;
           }
         }
-        if (r.category === 'Status' || r.category === 'Manual')
+        if (r.category === 'Status') {
+          event('action', `${name(side)} uses ${a.move} · its effect isn't simulated yet; set it in the Full calculator if it matters.`);
+          continue;
+        }
+        if (r.category === 'Manual')
           return fail(
             `${a.move} needs a manual outcome. Choose Manual and record its effects; they are not guessed.`,
           );
@@ -569,6 +599,32 @@ export function resolveTurn(
             flinched.add(target);
             event('action', `${name(target)} flinches.`);
           } else event('note', `${chance}% chance ${name(target)} flinches · not assumed.`);
+        }
+      }
+      if (actual > 0) {
+        const fx = moveEffects(a.move);
+        const sheer = source.ability === 'Sheer Force';
+        if (fx?.self?.boosts) applyBoosts(b, source, source, fx.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+        if (!sheer && hp(target) > 0) {
+          const shielded = mon(target).ability === 'Shield Dust' || (mon(target).item === 'Covert Cloak' && holdsItem(target));
+          for (const sec of secondaryEffects(fx)) {
+            if (sec.volatileStatus === 'flinch') continue;
+            const chance = Math.min(100, (sec.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
+            const onSelf = !!sec.self;
+            if (!onSelf && shielded) continue;
+            const what = sec.status ? `${name(target)} gets ${STATUS_NAMES[sec.status]}`
+              : sec.boosts ? `${name(target)}'s ${Object.entries(sec.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
+              : sec.self?.boosts ? `${name(side)}'s ${Object.entries(sec.self.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
+              : sec.volatileStatus ? `${name(target)} gets ${sec.volatileStatus}` : '';
+            if (!what) continue;
+            if (chance < 100) { event('note', `${chance}% chance ${what} · not assumed.`); continue; }
+            if (sec.status) {
+              const why = statusBlocked(b, source, mon(target), sec.status, a.move);
+              if (!why) { inflict(mon(target), sec.status); event('action', `${name(target)} is ${STATUS_NAMES[sec.status]}.`); }
+            } else if (sec.boosts) applyBoosts(b, mon(target), source, sec.boosts, true, target === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+            else if (sec.self?.boosts) applyBoosts(b, source, source, sec.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+            else event('note', `${what} · not simulated yet.`);
+          }
         }
       }
       if (
@@ -671,6 +727,18 @@ export function resolveTurn(
     warnings.push(...residual.warnings);
     b = residual.battle;
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
+    // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.
+    for (const side of ['player', 'foe'] as TurnSide[]) {
+      if (hp(side) > 0) continue;
+      const roster = side === 'player' ? b.team : b.foes;
+      const index = side === 'player' ? b.active : b.opponent;
+      const left = roster.filter((m, i) => i !== index && m.hp > 0).length;
+      if (left) {
+        if (side === 'player') b.emptyPlayer = true;
+        else b.emptyFoe = true;
+        event('note', `${name(side)} fainted · choose who comes in next.`);
+      } else event('note', side === 'player' ? 'You have no Pokémon left · the battle is lost.' : 'They have no Pokémon left · you win.');
+    }
     const timed = b;
     const next = advanceTurn(timed, start.turn ?? 1);
     for (const [key, label] of TIMED_EFFECTS) {

@@ -5,7 +5,7 @@ import './planner.css';
 import {activeProfile,currentAttempt,setLoaded,setPlannerSettings,updateLynes} from '../workspace';
 import {readiness} from '../readiness';
 import {LibraryPanel} from './LibraryPanel';
-import {addTurns,childPos,applyToTeam,recordedToLyne,exportLibrary,exportLyne,freeSpot,importLibrary,importLyne,moveItem,nodeBattle,removeAnnotation,removeTurns,setNodeBattle,shiftLyne,snap,teamChanges,upsertAnnotation} from '../lyne';
+import {addTurns,childPos,applyToTeam,recordedToLyne,exportLibrary,exportLyne,freeSpot,importLibrary,importLyne,moveItem,nodeBattle,sendIn,removeAnnotation,removeTurns,setNodeBattle,shiftLyne,snap,teamChanges,upsertAnnotation} from '../lyne';
 import {TeamDrawer} from './TeamDrawer';
 import {EnemyColumn} from './EnemyColumn';
 import {PlannerActions,nodeTypes} from './nodes';
@@ -96,6 +96,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const ghostSource=expanded&&lynes.find(l=>l.id===expanded.lyneId);
   const {ghosts,ghostError}=useMemo(()=>{
     if(!ghostSource||ghostSource.readOnly||!picks.player||!picks.foe)return {ghosts:[],ghostError:''};
+    {const nb=nodeBattle(ghostSource,expanded.nodeId);if(nb?.emptyPlayer||nb?.emptyFoe)return {ghosts:[],ghostError:''};}
     const turn=planTurn(nodeBattle(ghostSource,expanded.nodeId),picks,false);
     if(!turn.result.length)return {ghosts:[],ghostError:turn.error};
     const spots=childPos(ghostSource,expanded.nodeId,turn.result.length);
@@ -121,8 +122,9 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     saveAnnotation:(lyneId,a)=>updateLyne(lyneId,l=>upsertAnnotation(l,a,now())),
     removeAnnotation:(lyneId,id)=>updateLyne(lyneId,l=>removeAnnotation(l,id,now()),'Note removed'),
     editBattle:(lyneId,nodeId,battle)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,battle,now())),
+    sendIn:(lyneId,nodeId,side,i)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,sendIn(nodeBattle(l,nodeId),side,i),now())),
     picks,ghostCount:ghosts.length,ghostError,
-    ghostEffects:[...new Set(ghosts.flatMap(g=>g.node.events.filter(t=>/flinch|Berry|fails|Focus Sash|Sturdy/.test(t)).map(t=>t.replace(/\s*\d+ → \d+ \/ \d+ HP \([\d.]+%\)\.?/,''))))],
+    ghostEffects:[...new Set(ghosts.flatMap(g=>g.node.events.filter(t=>/flinch|Berry|fails|Focus Sash|Sturdy|chance|paralyzed|burned|poisoned|asleep|frozen|lowered|\(now [+-]|simulated|wakes|Defiant|Competitive/.test(t)).map(t=>t.replace(/\s*\d+ → \d+ \/ \d+ HP \([\d.]+%\)\.?/,''))))],
     pick:(side,action)=>setPicks(p=>({...p,[side]:action||undefined})),
     addGhosts:()=>{
       if(!ghosts.length)return;
@@ -251,7 +253,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     <div className="planner-layout" data-drawer={drawer||undefined}>
     <div className="planner-canvas" ref={wrapper} data-taking={takeInto||undefined}>
       <TeamDrawer open={drawer} setOpen={setDrawer} lyne={focusLyne} battle={focusBattle} isStart={focus?.nodeId==='start'} readOnly={focusLyne?.readOnly}
-        onActive={i=>editFocus(b=>({...b,active:i}))}
+        onActive={i=>editFocus(b=>sendIn(b,'player',i))}
         onAdd={mon=>focusBattle.team.length>=6?setMessage('The team is full. Move one Pokémon to the box first (↓).'):editFocus(b=>({...b,team:[...b.team,structuredClone(mon)]}))}
         onRemove={i=>editFocus(b=>{const team=b.team.filter((_,j)=>j!==i);return {...b,team,box:[...(b.box||[]).filter(m=>m.id!==b.team[i].id),b.team[i]],active:Math.min(b.active>i?b.active-1:b.active,team.length-1)};})}
         onGameTeam={()=>actions.useGameTeam(focusLyne.id)}/>
@@ -307,7 +309,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
       <TrainerPicker run={run} open={picker} onPick={pick} onClose={()=>setPicker(false)}/>
       <LibraryPanel open={library} onClose={()=>setLibrary(false)} lynes={lynes} loaded={loaded} attempt={attempt} onShow={show} onToggle={toggleLoaded} recorded={recorded} onOpenRecorded={openRecorded}/>
     </div>
-    <EnemyColumn lyne={focusLyne} battle={focusBattle} readOnly={focusLyne?.readOnly} onPick={i=>editFocus(b=>({...b,opponent:i}))}/>
+    <EnemyColumn lyne={focusLyne} battle={focusBattle} readOnly={focusLyne?.readOnly} onPick={i=>editFocus(b=>sendIn(b,'foe',i))}/>
     </div>
   </PlannerActions.Provider>;
 }

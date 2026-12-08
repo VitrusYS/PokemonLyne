@@ -15,11 +15,13 @@ function Hp({value}) {
   const v=Math.max(0,Math.min(100,Math.round(value??100)));
   return <span className="lyne-hp" title={v+'% HP'}><span style={{width:v+'%'}} data-tone={v>50?'high':v>20?'mid':'low'}/></span>;
 }
-function Side({mon,foe}) {
+const STATUS_TAG={par:'PAR',brn:'BRN',psn:'PSN',tox:'TOX',slp:'SLP',frz:'FRZ'};
+function Side({mon,foe,empty}) {
+  if(empty)return <div className={'lyne-side lyne-side-empty'+(foe?' foe':'')}><span className="lyne-empty-ball" aria-hidden>?</span><div><b>Choose next</b><span className="muted">{monName(mon)} fainted</span></div></div>;
   return <div className={'lyne-side'+(foe?' foe':'')}>
-    <Sprite name={mon?.species||'?'} size={34}/>
-    <div><b>{monName(mon)}</b><span className="muted">Lv {mon?.level}</span><Hp value={mon?.hp}/></div>
-    {mon?.item && <span className="lyne-item" title={mon.item}><ItemArt name={mon.item}/></span>}
+    <span className="lyne-sprite"><Sprite name={mon?.species||'?'} size={34}/>
+      {mon?.item && <span className="lyne-item" title={mon.item}><ItemArt name={mon.item}/></span>}</span>
+    <div><b>{monName(mon)}</b><span className="muted">Lv {mon?.level}{mon?.status&&<span className="status-tag" data-status={mon.status}>{STATUS_TAG[mon.status]||mon.status}</span>}</span><Hp value={mon?.hp}/></div>
   </div>;
 }
 /** Speed and OHKO verdict for the active pair, like the R&B calculator's markers. */
@@ -28,11 +30,11 @@ function useVerdict(battle) {
 }
 const speedText={fast:'You move first',slow:'They move first',tie:'Speed tie'};
 function Matchup({battle,children}) {
-  const verdict=useVerdict(battle);
+  const found=useVerdict(battle), verdict=battle.emptyPlayer||battle.emptyFoe?null:found;
   return <div className="lyne-matchup" style={markerStyle(verdict)} data-marked={verdict?'':undefined}>
-    <Side mon={battle.team[battle.active]}/>
-    <span className="lyne-vs" data-speed={verdict?.speed} title={verdict?speedText[verdict.speed]:''}>{verdict?.speed==='fast'?'▶':verdict?.speed==='slow'?'◀':'='}</span>
-    <Side mon={battle.foes[battle.opponent]} foe/>
+    <Side mon={battle.team[battle.active]} empty={battle.emptyPlayer}/>
+    {verdict?<span className="lyne-vs" data-speed={verdict?.speed} title={verdict?speedText[verdict.speed]:''}>{verdict?.speed==='fast'?'▶':verdict?.speed==='slow'?'◀':'='}</span>:<span/>}
+    <Side mon={battle.foes[battle.opponent]} foe empty={battle.emptyFoe}/>
     {verdict && <span className="lyne-verdict">{verdict.label}</span>}
     {children}
   </div>;
@@ -43,18 +45,21 @@ function Expandable({data,nodeId,battle}) {
   const a=useActions();
   return <div className="lyne-expand" data-open={data.expanded||undefined}>
     <div className="lyne-expand-inner nodrag nowheel">{data.expanded && <TurnDetail battle={battle} readOnly={data.lyne.readOnly}
-      picks={a.picks} onPick={data.lyne.readOnly?undefined:a.pick} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}/>}</div>
+      picks={a.picks} onPick={data.lyne.readOnly||battle.emptyPlayer||battle.emptyFoe?undefined:a.pick} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}
+      onSendIn={(side,i)=>a.sendIn(data.lyne.id,nodeId,side,i)}/>}</div>
   </div>;
 }
 /** Buttons of a focused node. Turns are made by picking one action per side above; the ghost shows the result. */
-function FocusBar({data,nodeId,children}) {
+function FocusBar({data,nodeId,battle,children}) {
   const a=useActions();
   if(!data.expanded)return null;
+  const empty=battle?.emptyPlayer||battle?.emptyFoe;
   return <footer className="nodrag lyne-focusbar">
-    {a.ghostCount>0 && <button className="primary" onClick={()=>a.addGhosts()}>{a.ghostCount>1?`Add ${a.ghostCount} turns`:'Add turn'}</button>}
-    {a.ghostError && <span className="lyne-pick-error" role="status">{a.ghostError.replace('Choose Manual and record its effects; they are not guessed.','Set what it does in the Full calculator (Manual).')}</span>}
+    {a.ghostCount>0 && !empty && <button className="primary" onClick={()=>a.addGhosts()}>{a.ghostCount>1?`Add ${a.ghostCount} turns`:'Add turn'}</button>}
+    {a.ghostError && !empty && <span className="lyne-pick-error" role="status">{a.ghostError.replace('Choose Manual and record its effects; they are not guessed.','Set what it does in the Full calculator (Manual).')}</span>}
     {a.ghostEffects?.length>0 && <ul className="lyne-effects" aria-label="What else happens">{a.ghostEffects.map(t=><li key={t}>{t}</li>)}</ul>}
-    {!a.ghostCount && !a.ghostError && !data.lyne.readOnly && <span className="muted lyne-pick-hint">Pick a move (or switch) for each side to see the next turn.</span>}
+    {empty && <span className="muted lyne-pick-hint">Choose who comes in first (here, on the right, or in Your Pokémon).</span>}
+    {!a.ghostCount && !a.ghostError && !data.lyne.readOnly && !empty && <span className="muted lyne-pick-hint">Pick a move (or switch) for each side to see the next turn.</span>}
     {!data.lyne.readOnly && <button title="Edit everything about this state in the calculator (IVs, EVs, moves, boosts, field); changes are saved to the plan" onClick={()=>a.planFrom(data.lyne,nodeId)}>Full calculator</button>}
     {children}
     <button onClick={()=>a.collapse(data.lyne,nodeId)}>Close</button>
@@ -80,7 +85,7 @@ export const StartNode=memo(function StartNode({data}) {
     <Matchup battle={battle}/>
     <Expandable data={data} nodeId="start" battle={battle}/>
     {ready && data.expanded && <div className="nodrag">{ready.length?<ul className="ready-list" aria-label="Differences to your game team">{ready.map((d,i)=><li key={i}>{d.text}</li>)}</ul>:<p className="ready-ok">Your team matches this plan.</p>}</div>}
-    <FocusBar data={data} nodeId="start">
+    <FocusBar data={data} nodeId="start" battle={battle}>
       {!lyne.readOnly && <button onClick={()=>setReady(ready?null:a.checkReady(lyne))} aria-pressed={!!ready}>{ready?'Hide check':'Check team'}</button>}
       {!lyne.readOnly && <button onClick={()=>a.useGameTeam(lyne.id)}>Use game team</button>}
       <MarkerLegend/>
@@ -101,7 +106,7 @@ export const TurnNode=memo(function TurnNode({data}) {
     <Matchup battle={node.battle}/>
     {node.note && <p className="lyne-note muted">{node.note}</p>}
     <Expandable data={data} nodeId={node.id} battle={node.battle}/>
-    <FocusBar data={data} nodeId={node.id}>
+    <FocusBar data={data} nodeId={node.id} battle={node.battle}>
       {lyne.readOnly && <button className="primary" onClick={()=>a.planFrom(lyne,node.id)}>Plan from here</button>}
       {!lyne.readOnly && <button className="minimal danger-text" onClick={()=>a.removeTurn(lyne.id,node.id)}>Delete</button>}
     </FocusBar>

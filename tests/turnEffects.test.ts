@@ -44,3 +44,47 @@ test('a holder already at half HP eats its Sitrus Berry at the start of the turn
   assert.ok(r.events.some(e=>/Sitrus/.test(e.text)),(r.error||'')+r.events.map(e=>e.text).join('\n'));
   assert.ok(r.battle.foes[0].hp>40);
 });
+
+test('Tickle lowers Attack and Defense without a manual outcome',()=>{
+  const b=battle(makeMon('Pachirisu','rnb',{level:32,moves:['Tickle']}),makeMon('Lapras','rnb',{level:30,moves:['Body Press']}));
+  const r=resolveTurn(b,{player:move('Tickle'),foe:move('Body Press'),first:'auto',remaining:{}});
+  assert.equal(r.error,undefined,r.error);
+  assert.equal(r.battle.foes[0].boosts.atk,-1);
+  assert.equal(r.battle.foes[0].boosts.def,-1);
+});
+
+test('Clear Body stops Tickle',()=>{
+  const b=battle(makeMon('Pachirisu','rnb',{level:32,moves:['Tickle']}),makeMon('Metang','rnb',{level:30,moves:['Tackle'],ability:'Clear Body'}));
+  const r=resolveTurn(b,{player:move('Tickle'),foe:move('Tackle'),first:'auto',remaining:{}});
+  assert.equal(r.battle.foes[0].boosts.atk,0);
+});
+
+test('Nuzzle paralyzes, Spark only notes its chance',()=>{
+  const b=battle(makeMon('Pachirisu','rnb',{level:32,moves:['Nuzzle','Spark']}),makeMon('Lapras','rnb',{level:40,moves:['Body Press']}));
+  let r=resolveTurn(b,{player:move('Nuzzle'),foe:move('Body Press'),first:'auto',remaining:{}});
+  assert.equal(r.battle.foes[0].status,'par');
+  r=resolveTurn(b,{player:move('Spark'),foe:move('Body Press'),first:'auto',remaining:{}});
+  assert.equal(r.battle.foes[0].status,'');
+  assert.ok(r.events.some(e=>/30% chance/.test(e.text)));
+});
+
+test('Close Combat lowers the user, a sleeping target cannot move',()=>{
+  const foe=makeMon('Lapras','rnb',{level:40,moves:['Body Press']});foe.status='slp';
+  const b=battle(makeMon('Machoke','rnb',{level:32,moves:['Close Combat']}),foe);
+  const r=resolveTurn(b,{player:move('Close Combat'),foe:move('Body Press'),first:'auto',remaining:{}});
+  assert.equal(r.battle.team[0].boosts.def,-1);
+  assert.equal(r.battle.team[0].hp,100);
+});
+
+test('a fainted Pokémon leaves an empty slot; only a living one can be sent in',async()=>{
+  const {sendIn}=await import('../src/lyne');
+  const foes=[makeMon('Lapras','rnb',{level:5,moves:['Growl']}),makeMon('Rhydon','rnb',{level:30,moves:['Tackle']}),makeMon('Togekiss','rnb',{level:30,moves:['Tackle']})];
+  foes[2].hp=0;
+  const b={...battle(makeMon('Machamp','rnb',{level:60,moves:['Close Combat']}),foes[0]),foes} as Battle;
+  const r=resolveTurn(b,{player:move('Close Combat'),foe:move('Growl'),first:'auto',remaining:{}});
+  assert.equal(r.battle.emptyFoe,true);
+  assert.equal(sendIn(r.battle,'foe',2),r.battle);
+  const next=sendIn(r.battle,'foe',1);
+  assert.equal(next.opponent,1);
+  assert.equal(next.emptyFoe,false);
+});

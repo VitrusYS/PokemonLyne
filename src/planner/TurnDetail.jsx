@@ -21,7 +21,7 @@ function DamageBar({hp,row}) {
 }
 
 /** Level 2: moves with damage and AI odds, abilities, items and status; simple edits. */
-export function TurnDetail({battle,readOnly,onChange,picks={},onPick}) {
+export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn}) {
   const own=battle.team[battle.active], foe=battle.foes[battle.opponent];
   const ours=useMemo(()=>{try{return matchMoves(battle,'player',false);}catch{return [];}},[battle]);
   const theirs=useMemo(()=>{try{return matchMoves(battle,'foe',false);}catch{return [];}},[battle]);
@@ -59,10 +59,18 @@ export function TurnDetail({battle,readOnly,onChange,picks={},onPick}) {
           return <button key={i} aria-pressed={on} title={(on?'Picked: ':'')+'Switch to '+m.species} onClick={()=>onPick(side,on?null:{kind:'switch',index:i})}><Sprite name={m.species} size={26}/></button>;})}
       </div>;})()}
   </section>;
+  // After a faint the slot is empty until someone is chosen to come in.
+  const chooser=side=>{const list=side==='player'?battle.team:battle.foes, out=side==='player'?battle.active:battle.opponent;
+    return <section className="turn-detail-side turn-detail-empty" aria-label={side==='player'?'Your next Pokémon':'Their next Pokémon'}>
+      <h3>{side==='player'?'Who do you send in?':'Who do they send in?'}</h3>
+      <p className="muted">{(list[out]?.nickname||list[out]?.species)+' fainted.'}{side==='foe'?' Pick who you think comes next.':''}</p>
+      <div className="turn-detail-switch nodrag">{list.map((m,i)=>i!==out&&<button key={i} disabled={readOnly||m.hp<=0} title={m.hp<=0?m.species+' has fainted':'Send in '+m.species}
+        onClick={()=>onSendIn?.(side,i)}><Sprite name={m.species} size={30}/></button>)}</div>
+    </section>;};
   if(!own||!foe)return null;
   return <div className="turn-detail">
-    {column('player',own,ours,[])}
-    {column('foe',foe,theirs,odds)}
+    {battle.emptyPlayer?chooser('player'):column('player',own,battle.emptyFoe?[]:ours,[])}
+    {battle.emptyFoe?chooser('foe'):column('foe',foe,battle.emptyPlayer?[]:theirs,battle.emptyPlayer?[]:odds)}
     <datalist id="lyne-items">{choices.items.map(i=><option key={i} value={i}/>)}</datalist>
     <datalist id="lyne-abilities">{choices.abilities.map(i=><option key={i} value={i}/>)}</datalist>
     {[own,foe].map(m=>abilitiesFor(m.species).length>0&&<datalist key={m.species} id={'lyne-abilities-'+m.species.replace(/\W/g,'')}>{abilitiesFor(m.species).map(i=><option key={i} value={i}/>)}</datalist>)}

@@ -1,5 +1,83 @@
 import { type Battle, type Mon, pokemon } from './engine';
 import { grounded } from './battleEffects';
+import { moveEffects } from './moveEffects';
+
+export const STATUS_NAMES: Record<string, string> = { par: 'paralyzed', brn: 'burned', psn: 'poisoned', tox: 'badly poisoned', slp: 'asleep', frz: 'frozen' };
+const name = (m: Mon) => m.nickname || m.species;
+const STAT_NAMES: Record<string, string> = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', accuracy: 'accuracy', evasion: 'evasion' };
+
+/** Why a status can't land on the target, or '' when it can. */
+export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, move: string): string {
+  const types = pokemon(target, b.mode).types;
+  const powder = ['Poison Powder', 'Sleep Powder', 'Spore', 'Stun Spore'].includes(move);
+  if (target.status) return 'it already has a status';
+  if (target.ability === 'Comatose') return 'Comatose';
+  if (grounded(b, target) && b.terrain === 'Misty') return 'Misty Terrain';
+  if (target.ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) return 'Leaf Guard';
+  if (['tox', 'psn'].includes(status)) {
+    if (types.some((t: string) => ['Poison', 'Steel'].includes(t)) && own.ability !== 'Corrosion') return 'Poison and Steel types can\'t be poisoned';
+    if (['Immunity', 'Pastel Veil'].includes(target.ability)) return target.ability;
+  }
+  if (status === 'brn' && types.includes('Fire')) return 'Fire types can\'t be burned';
+  if (status === 'brn' && ['Water Veil', 'Water Bubble'].includes(target.ability)) return target.ability;
+  if (status === 'par' && types.includes('Electric')) return 'Electric types can\'t be paralyzed';
+  if (status === 'par' && target.ability === 'Limber') return 'Limber';
+  if (status === 'frz' && types.includes('Ice')) return 'Ice types can\'t be frozen';
+  if (status === 'frz' && target.ability === 'Magma Armor') return 'Magma Armor';
+  if (status === 'slp' && ['Insomnia', 'Vital Spirit', 'Sweet Veil'].includes(target.ability)) return target.ability;
+  if (status === 'slp' && grounded(b, target) && b.terrain === 'Electric') return 'Electric Terrain';
+  const effect = moveEffects(move);
+  if (effect?.category === 'Status') {
+    if (own.ability === 'Prankster' && types.includes('Dark')) return 'Dark types ignore Prankster moves';
+    if (effect.flags?.sound && target.ability === 'Soundproof') return 'Soundproof';
+    if (move === 'Thunder Wave' && (types.includes('Ground') || ['Volt Absorb', 'Lightning Rod', 'Motor Drive'].includes(target.ability))) return types.includes('Ground') ? 'Ground types are immune' : target.ability;
+    if (powder && (types.includes('Grass') || target.ability === 'Overcoat' || (target.item === 'Safety Goggles' && !target.itemSuppressed && target.ability !== 'Klutz'))) return 'immune to powder';
+  }
+  return '';
+}
+export function inflict(target: Mon, status: string) {
+  target.status = status as Mon['status'];
+  if (status === 'tox') target.toxicCounter = 0;
+  if (status === 'slp') {
+    delete target.sleepTurnsRemaining; // Duration is random; it isn't guessed.
+    target.sleepTurnsElapsed = 0;
+  }
+}
+/** Stat stage changes with the usual ability checks. `byFoe` is true when the opponent causes them. */
+export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<string, number>, byFoe: boolean, targetSide: 'playerSide' | 'foeSide'): string[] {
+  const events: string[] = [];
+  let dropped = false;
+  for (const [stat, raw] of Object.entries(boosts)) {
+    let n = raw * (target.ability === 'Contrary' ? -1 : 1) * (target.ability === 'Simple' ? 2 : 1);
+    if (n < 0 && byFoe) {
+      const guard = ['Clear Body', 'White Smoke', 'Full Metal Body'].includes(target.ability) ? target.ability
+        : target.ability === 'Hyper Cutter' && stat === 'atk' ? 'Hyper Cutter'
+        : target.ability === 'Big Pecks' && stat === 'def' ? 'Big Pecks'
+        : target.ability === 'Keen Eye' && stat === 'accuracy' ? 'Keen Eye'
+        : (b as any)[targetSide]?.isMist ? 'Mist' : '';
+      if (guard) { events.push(`${name(target)}'s ${STAT_NAMES[stat]} isn't lowered (${guard})`); continue; }
+      if (target.ability === 'Mirror Armor') { events.push(`Mirror Armor reflects the ${STAT_NAMES[stat]} drop · not simulated`); continue; }
+    }
+    const key = stat as keyof Mon['boosts'];
+    const before = stat === 'accuracy' || stat === 'evasion' ? ((target as any)[stat] || 0) : target.boosts[key] || 0;
+    const after = Math.max(-6, Math.min(6, before + n));
+    if (stat === 'accuracy' || stat === 'evasion') (target as any)[stat] = after;
+    else target.boosts[key] = after;
+    if (after === before) events.push(`${name(target)}'s ${STAT_NAMES[stat]} won't go any ${n > 0 ? 'higher' : 'lower'}`);
+    else {
+      events.push(`${name(target)}'s ${STAT_NAMES[stat]} ${n > 0 ? '+' : ''}${after - before} (now ${after > 0 ? '+' : ''}${after})`);
+      if (after < before) dropped = true;
+    }
+  }
+  if (dropped && byFoe && ['Defiant', 'Competitive'].includes(target.ability)) {
+    const stat = target.ability === 'Defiant' ? 'atk' : 'spa';
+    const before = target.boosts[stat];
+    target.boosts[stat] = Math.min(6, before + 2);
+    events.push(`${target.ability}: ${name(target)}'s ${STAT_NAMES[stat]} +${target.boosts[stat] - before}`);
+  }
+  void source;
+  return events;
+}
 
 type Side = 'player' | 'foe';
 /** Explicit supported effects. Hit/accuracy is chosen by the turn branch, not guessed here. */
@@ -46,41 +124,10 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
   };
   if (statuses[move]) {
     const status = statuses[move];
-    const powder = ['Poison Powder', 'Sleep Powder', 'Spore'].includes(move);
-    const immune =
-      !!target.status ||
-      target.ability === 'Comatose' ||
-      (own.ability === 'Prankster' && types.includes('Dark')) ||
-      (grounded(b, target) && b.terrain === 'Misty') ||
-      (target.ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) ||
-      (['tox', 'psn'].includes(status) &&
-        ((types.some((t: string) => ['Poison', 'Steel'].includes(t)) &&
-          own.ability !== 'Corrosion') ||
-          ['Immunity', 'Pastel Veil'].includes(target.ability))) ||
-      (status === 'brn' &&
-        (types.includes('Fire') || ['Water Veil', 'Water Bubble'].includes(target.ability))) ||
-      (status === 'par' && (types.includes('Electric') || target.ability === 'Limber')) ||
-      (status === 'slp' &&
-        (['Insomnia', 'Vital Spirit', 'Sweet Veil'].includes(target.ability) ||
-          (grounded(b, target) && b.terrain === 'Electric'))) ||
-      (['Sing', 'Grass Whistle'].includes(move) && target.ability === 'Soundproof') ||
-      (move === 'Thunder Wave' &&
-        (types.includes('Ground') ||
-          ['Volt Absorb', 'Lightning Rod', 'Motor Drive'].includes(target.ability))) ||
-      (powder &&
-        (types.includes('Grass') ||
-          target.ability === 'Overcoat' ||
-          (target.item === 'Safety Goggles' &&
-            !target.itemSuppressed &&
-            target.ability !== 'Klutz')));
-    if (immune) return ['Status failed: existing status, terrain or immunity'];
-    target.status = status;
-    if (status === 'tox') target.toxicCounter = 0;
-    if (status === 'slp') {
-      delete target.sleepTurnsRemaining; // Duration is random; a later branch must supply evidence.
-      target.sleepTurnsElapsed = 0;
-    }
-    return [`${target.species}: ${status}`];
+    const why = statusBlocked(b, own, target, status, move);
+    if (why) return [`Status failed: ${why}`];
+    inflict(target, status);
+    return [`${name(target)}: ${STATUS_NAMES[status]}`];
   }
   if (move === 'Leech Seed') {
     if (types.includes('Grass') || b[targetSide].isSeeded) return ['Leech Seed failed'];
@@ -174,6 +221,32 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
         ),
       );
     return events;
+  }
+  const effect = moveEffects(move);
+  if (effect && effect.category === 'Status') {
+    const hitsTarget = effect.target !== 'self' && !String(effect.target).startsWith('ally');
+    if (hitsTarget && effect.flags?.reflectable && target.ability === 'Magic Bounce') return undefined;
+    if (hitsTarget && effect.flags?.protect && b[targetSide].isProtected) return ['Blocked by Protect'];
+    if (hitsTarget && b[targetSide].isSubstitute && !effect.flags?.bypasssub) return ['Blocked by Substitute'];
+    let handled = false;
+    if (effect.status) {
+      handled = true;
+      const why = statusBlocked(b, own, target, effect.status, move);
+      events.push(why ? `Status failed: ${why}` : (inflict(target, effect.status), `${name(target)}: ${STATUS_NAMES[effect.status]}`));
+    }
+    if (effect.boosts) {
+      handled = true;
+      events.push(...applyBoosts(b, effect.target === 'self' ? own : target, own, effect.boosts, effect.target !== 'self', side === 'player' ? (effect.target === 'self' ? 'playerSide' : 'foeSide') : effect.target === 'self' ? 'foeSide' : 'playerSide'));
+    }
+    if (effect.self?.boosts) {
+      handled = true;
+      events.push(...applyBoosts(b, own, own, effect.self.boosts, false, ownSide));
+    }
+    if (effect.volatileStatus) {
+      handled = true;
+      events.push(`${effect.volatileStatus === 'confusion' ? 'Confusion' : effect.volatileStatus} isn't simulated yet`);
+    }
+    if (handled) return events;
   }
   return undefined;
 }
