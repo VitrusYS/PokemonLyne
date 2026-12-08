@@ -1,0 +1,34 @@
+// Positions for the timeline canvas: entries left to right in story order, split lines after the
+// trainer that ends each level-cap section, and where the player is now. Pure, so it can be tested.
+export type Entry = { key: string; kind: 'trainer' | 'encounter'; width: number; trainerIndex?: number };
+export type Placed = { entry: Entry; x: number };
+export type Split = { trainerIndex: number; name: string; cap: number; trainerName: string };
+
+export function layoutEntries(entries: Entry[], gap: number): Placed[] {
+  let x = 0;
+  return entries.map((entry) => {
+    const placed = { entry, x };
+    x += entry.width + gap;
+    return placed;
+  });
+}
+export const totalWidth = (placed: Placed[]) => (placed.length ? placed[placed.length - 1].x + placed[placed.length - 1].entry.width : 0);
+
+/** One mark per split; a split listed twice (e.g. Elite Four rounds) keeps its last position. */
+export function splitMarks(placed: Placed[], splits: Split[], gap = 0): (Split & { x: number })[] {
+  const byTrainer = new Map(placed.filter((p) => p.entry.trainerIndex !== undefined).map((p) => [p.entry.trainerIndex!, p]));
+  const out = new Map<string, Split & { x: number }>();
+  for (const s of splits) {
+    const p = byTrainer.get(s.trainerIndex);
+    if (!p) continue;
+    const key = s.trainerName + '|' + s.cap;
+    out.delete(key);
+    out.set(key, { ...s, x: p.x + p.entry.width + gap / 2 });
+  }
+  return [...out.values()].sort((a, b) => a.x - b.x);
+}
+
+export function progressX(placed: Placed[], nextTrainerIndex: number): number {
+  const p = nextTrainerIndex < 0 ? undefined : placed.find((q) => q.entry.trainerIndex === nextTrainerIndex);
+  return p ? p.x + p.entry.width / 2 : totalWidth(placed);
+}

@@ -7,17 +7,18 @@ import {useConfirm} from './profile-pages';
 import {MatchupPanel,useMatchups} from './matchup-panel';
 import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
 import {pokemon} from './engine';
+import {TimelineView} from './timeline/TimelineView';
 import {TYPE_COLORS} from './typeColors';
 import movePP from './data/move-pp.json';
 
 /** Type colours for a Pokémon's box: --t1 and --t2 (same as --t1 for a single type). */
-function typeBackground(species) {
+export function typeBackground(species) {
   const types=speciesFor(species)?.types||[];
   if(!types.length)return undefined;
   const tint=t=>`color-mix(in srgb, ${TYPE_COLORS[t]||TYPE_COLORS.Normal} 72%, #1b211d)`;
   return {'--t1':tint(types[0]),'--t2':tint(types[1]||types[0])};
 }
-function TrainerTile({trainer,label,state,deaths=[]}) {
+export function TrainerTile({trainer,label,state,deaths=[]}) {
   // With deaths, the tile opens the fight on the turn the first one died.
   const team=rosterFor(trainer);
   return <a href={pathFor('trainer',trainer.id,deaths[0]&&'death-'+deaths[0].monId)} className="tile trainer-tile" data-tone={state} aria-current={state==='current'?'step':undefined}>
@@ -34,7 +35,7 @@ function DeathMarks({deaths}) {
   return <span className="death-marks">{deaths.map(d=><span key={d.monId} title={`${d.nickname||d.species} died${d.killer?` to ${d.killer.species}${d.killer.move?' ('+d.killer.move+')':''}`:''}`}>
     <Sprite name={d.species}/></span>)}</span>;
 }
-function isDupe(run,name) {
+export function isDupe(run,name) {
   return [...run.party,...run.box,...Object.values(run.claims).filter(v=>v.outcome==='Caught')].some(mon=>familyFor(mon.species)===familyFor(name));
 }
 const trainerOrder=trainers.map(t=>t.id);
@@ -85,7 +86,7 @@ export function Overview({run}) {
 /** Areas with wild encounters but no trainers in the progression (e.g. Route 101). */
 const encounterOnlyAreas=areas.filter(a=>(a.methods.length||a.specials.length)&&!trainers.some(t=>areaFor(t.location)?.id===a.id));
 /** Inserts encounter-only areas, in route order, between the trainers whose areas surround them. */
-function withEncounterAreas(list) {
+export function withEncounterAreas(list) {
   const out=[], placed=new Set(), start=trainers.indexOf(list[0]);
   let floor=start>0?areaFor(trainers[start-1].location)?.order??-1:-1;
   for(const trainer of list){
@@ -101,7 +102,7 @@ function withEncounterAreas(list) {
 }
 // Ways to meet Pokémon in an area, each with its own colour on the timeline.
 const ENCOUNTER_GROUPS=[['walk','Walking (grass, caves, rocks)',['land','rock-smash']],['fish','Fishing',['fishing']],['surf','Surfing',['surf']]];
-function encounterGroups(area,run) {
+export function encounterGroups(area,run) {
   const groups=ENCOUNTER_GROUPS.map(([id,title,methods])=>{
     const list=area.methods.filter(m=>methods.includes(m.id));
     if(!list.length)return null;
@@ -112,10 +113,10 @@ function encounterGroups(area,run) {
   if(area.specials.length)groups.push({id:'special',title:'Special encounters',species:[...new Set(area.specials.map(s=>s.species))]});
   return groups;
 }
-function EncounterNode({area,run,claim,deaths,muted}) {
+export function EncounterNode({area,run,claim,deaths,muted,named=false}) {
   const href=pathFor('route',area.id);
   if(claim?.species)return <a className="tile encounter-node encounter-done" href={href} data-muted={muted||undefined} data-tone={claim.outcome==='Failed'?'failed':'won'}>
-    <span className="encounter-name"><small className="muted">{claim.outcome==='Failed'?'Failed':'Caught'}</small><strong>{claim.nickname||claim.species}</strong>{claim.nickname&&<small className="muted">{claim.species}</small>}</span>
+    <span className="encounter-name"><small className="muted">{claim.outcome==='Failed'?'Failed':'Caught'}{named?' · '+area.name:''}</small><strong>{claim.nickname||claim.species}</strong>{claim.nickname&&<small className="muted">{claim.species}</small>}</span>
     <span className="tile-box encounter-box"><Sprite name={claim.species} battle size={96}/></span>
     {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
@@ -124,7 +125,7 @@ function EncounterNode({area,run,claim,deaths,muted}) {
   const rows=groups.reduce((n,g)=>n+Math.max(1,Math.ceil(g.species.length*40/372)),0);
   const icon=Math.max(22,Math.min(40,Math.floor((128-(groups.length-1)*5)/Math.max(1,rows))-6));
   return <a className="tile encounter-node encounter-open" href={href} data-muted={muted||undefined} data-tone={claim?.outcome==='Failed'?'failed':'open'}>
-    <strong>{claim?.outcome==='Failed'?'Failed':'Encounter'}</strong>
+    <strong>{named?area.name:claim?.outcome==='Failed'?'Failed':'Encounter'}</strong>
     <span className="encounter-groups">{groups.map(g=><span key={g.id} className="encounter-group" data-kind={g.id} data-locked={g.locked||undefined} title={g.title}>
       {g.species.map(name=><span className={isDupe(run,name)?'dupe':''} key={name}><Sprite name={name} size={icon}/></span>)}
     </span>)}</span>
@@ -132,9 +133,13 @@ function EncounterNode({area,run,claim,deaths,muted}) {
   </a>;
 }
 export function Timeline({run,compact=false}) {
+  if(!compact)return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2><span className="muted">Drag to move · mouse wheel to zoom · click the line above to jump</span></header><TimelineView run={run}/></section>;
+  return <CompactTimeline run={run}/>;
+}
+function CompactTimeline({run}) {
+  const compact=true;
   const next=nextTrainer(run), nextIndex=trainers.indexOf(next);
   const scroll=useRef(null);
-  const [fullRoute,setFullRoute]=useState(false);
   const cursor=nextIndex<0?trainers.length:nextIndex;
   const shown=compact?trainers.slice(Math.max(0,cursor-2),cursor+5).filter(t=>!t.optional):trainers;
   const seen=new Set();
@@ -151,11 +156,10 @@ export function Timeline({run,compact=false}) {
     const observer=new ResizeObserver(center);
     observer.observe(track);
     return()=>observer.disconnect();
-  },[next?.id,fullRoute]);
+  },[next?.id]);
   return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2>
-    {compact?<a className="button" href={pathFor('timeline')}>Open timeline</a>:
-      <button onClick={()=>setFullRoute(v=>!v)}>{fullRoute?'Back to next trainer':'Full route'}</button>}</header>
-    {fullRoute?<RouteMap run={run} next={next} cursor={cursor}/>:<div ref={scroll} className={'timeline-scroll'+(next?' timeline-centered':'')} tabIndex={0} aria-label="Scroll through trainer progression">{withEncounterAreas(shown).map((item,i,list)=>{
+    <a className="button" href={pathFor('timeline')}>Open timeline</a></header>
+    {<div ref={scroll} className={'timeline-scroll'+(next?' timeline-centered':'')} tabIndex={0} aria-label="Scroll through trainer progression">{withEncounterAreas(shown).map((item,i,list)=>{
       if(item.area){
         const area=item.area, claim=run.claims[claimKey(area)], here=deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area));
         return <div className="event-group route-start" key={'area-'+area.id}><small>{area.name}</small><div className="event-row">
@@ -176,22 +180,6 @@ export function Timeline({run,compact=false}) {
       </div>;
     })}</div>}
   </section>;
-}
-const milestones=trainers.map((trainer,index)=>({trainer,index})).filter(({trainer,index})=>
-  index===0 || index===trainers.length-1 || /^(Leader |Elite Four |Champion )/.test(trainer.name));
-function RouteMap({run,next,cursor}) {
-  const progress=cursor/(trainers.length-1)*100;
-  return <div className="route-map" aria-label="Full route overview">
-    <div className="route-map-labels"><span>Start</span><span>Finish</span></div>
-    <div className="route-map-track" aria-hidden="true">
-      {milestones.map(({trainer,index})=><span key={trainer.id} style={{left:index/(trainers.length-1)*100+'%'}}/>)}
-      <b style={{left:Math.min(100,progress)+'%'}}/>
-    </div>
-    {next&&<a className="route-map-current" href={pathFor('trainer',next.id)} aria-current="step">{next.name} · {next.location}</a>}
-    <ol className="route-map-milestones" aria-label="Major fights">{milestones.map(({trainer})=>
-      <li key={trainer.id}><a className="tile" data-tone={run.wins[trainer.id]?'won':'future'} href={pathFor('trainer',trainer.id)}>{trainer.name}</a></li>
-    )}</ol>
-  </div>;
 }
 const fightDate=at=>new Date(at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
 const sideName=m=>m?(m.nickname&&m.nickname!==m.species?`${m.nickname} (${m.species})`:m.species):'—';
