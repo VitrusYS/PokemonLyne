@@ -77,19 +77,33 @@ export function useBridge(enabled) {
     if (!enabled) {setFeed({label:'Disconnected',state:null});return;}
     setFeed({label:'Connecting',state:null});
     journal.current=new LiveObservationQueue();
-    const events=new EventSource('/bridge/v1/events');
-    events.addEventListener('state',event=>{
-      try {
-        const envelope=JSON.parse(event.data);
-        if (envelope.apiVersion !== 1) throw new Error('Unsupported bridge response');
-        if(envelope.connection==='live') journal.current.push(envelope.snapshot);
-        else if(envelope.observationSnapshot) journal.current.push(envelope.observationSnapshot);
-        setFeed({label:envelope.connection==='live'?'Connected':envelope.connection,
-          state:envelope.connection==='live'?importLiveSnapshot(envelope.snapshot):null});
-      } catch {setFeed({label:'Invalid bridge response',state:null});}
-    });
-    events.onerror=()=>setFeed({label:'Bridge unavailable',state:null});
-    return ()=>events.close();
+    let events, retry, stopped=false, wait=1000;
+    // Browsers give up on an event stream for good when the first answer is an error (e.g. the
+    // bridge is still starting), so the connection is reopened by hand, a little slower each time.
+    const open=()=>{
+      events=new EventSource('/bridge/v1/events');
+      events.addEventListener('state',event=>{
+        wait=1000;
+        try {
+          const envelope=JSON.parse(event.data);
+          if (envelope.apiVersion !== 1) throw new Error('Unsupported bridge response');
+          if(envelope.connection==='live') journal.current.push(envelope.snapshot);
+          else if(envelope.observationSnapshot) journal.current.push(envelope.observationSnapshot);
+          setFeed({label:envelope.connection==='live'?'Connected':envelope.connection,
+            state:envelope.connection==='live'?importLiveSnapshot(envelope.snapshot):null});
+        } catch {setFeed({label:'Invalid bridge response',state:null});}
+      });
+      events.onerror=()=>{
+        setFeed({label:'Bridge unavailable',state:null});
+        if(events.readyState===EventSource.CLOSED&&!stopped){
+          clearTimeout(retry);
+          retry=setTimeout(open,wait);
+          wait=Math.min(wait*2,15000);
+        }
+      };
+    };
+    open();
+    return ()=>{stopped=true;clearTimeout(retry);events?.close();};
   },[enabled]);
   return {...feed,drainObservations:()=>journal.current?.drain()||[]};
 }
