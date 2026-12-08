@@ -38,19 +38,26 @@ function Matchup({battle,children}) {
   </div>;
 }
 
-/** Level 2 opens inside the card; the card grows and its neighbours make room. */
+/** Level 2 opens inside the card when the node is focused (clicked); the card grows and its neighbours make room. */
 function Expandable({data,nodeId,battle}) {
   const a=useActions();
   return <div className="lyne-expand" data-open={data.expanded||undefined}>
-    <div className="lyne-expand-inner nodrag nowheel">{data.expanded && <TurnDetail battle={battle} anyMove={a.anyMove} readOnly={data.lyne.readOnly} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}/>}</div>
+    <div className="lyne-expand-inner nodrag nowheel">{data.expanded && <TurnDetail battle={battle} readOnly={data.lyne.readOnly}
+      picks={a.picks} onPick={data.lyne.readOnly?undefined:a.pick} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}/>}</div>
   </div>;
 }
-function DetailsButton({data,nodeId}) {
+/** Buttons of a focused node. Turns are made by picking one action per side above; the ghost shows the result. */
+function FocusBar({data,nodeId,children}) {
   const a=useActions();
-  return <>
-    <button aria-expanded={!!data.expanded} onClick={()=>data.expanded?a.collapse(data.lyne,nodeId):a.expand(data.lyne.id,nodeId)}>{data.expanded?'Close details':'Details'}</button>
-    {data.expanded && !data.lyne.readOnly && <button title="Edit everything about this state in the calculator (IVs, EVs, boosts, field); changes are saved to the plan" onClick={()=>a.planFrom(data.lyne,nodeId)}>Full calculator</button>}
-  </>;
+  if(!data.expanded)return null;
+  return <footer className="nodrag lyne-focusbar">
+    {a.ghostCount>0 && <button className="primary" onClick={()=>a.addGhosts()}>{a.ghostCount>1?`Add ${a.ghostCount} turns`:'Add turn'}</button>}
+    {a.ghostError && <span className="lyne-pick-error" role="status">{a.ghostError.replace('Choose Manual and record its effects; they are not guessed.','Set what it does in the Full calculator (Manual).')}</span>}
+    {!a.ghostCount && !a.ghostError && !data.lyne.readOnly && <span className="muted lyne-pick-hint">Pick a move (or switch) for each side to see the next turn.</span>}
+    {!data.lyne.readOnly && <button title="Edit everything about this state in the calculator (IVs, EVs, moves, boosts, field); changes are saved to the plan" onClick={()=>a.planFrom(data.lyne,nodeId)}>Full calculator</button>}
+    {children}
+    <button onClick={()=>a.collapse(data.lyne,nodeId)}>Close</button>
+  </footer>;
 }
 
 export const StartNode=memo(function StartNode({data}) {
@@ -71,16 +78,14 @@ export const StartNode=memo(function StartNode({data}) {
     </div>
     <Matchup battle={battle}/>
     <Expandable data={data} nodeId="start" battle={battle}/>
-    {ready && <div className="nodrag">{ready.length?<ul className="ready-list" aria-label="Differences to your game team">{ready.map((d,i)=><li key={i}>{d.text}</li>)}</ul>:<p className="ready-ok">Your team matches this plan.</p>}</div>}
-    <footer className="nodrag">
-      <DetailsButton data={data} nodeId="start"/>
+    {ready && data.expanded && <div className="nodrag">{ready.length?<ul className="ready-list" aria-label="Differences to your game team">{ready.map((d,i)=><li key={i}>{d.text}</li>)}</ul>:<p className="ready-ok">Your team matches this plan.</p>}</div>}
+    <FocusBar data={data} nodeId="start">
       {!lyne.readOnly && <button onClick={()=>setReady(ready?null:a.checkReady(lyne))} aria-pressed={!!ready}>{ready?'Hide check':'Check team'}</button>}
       {!lyne.readOnly && <button onClick={()=>a.useGameTeam(lyne.id)}>Use game team</button>}
       {!lyne.readOnly && <button onClick={()=>a.takeStateFrom(lyne)} title="Copy your team as it is after a turn of another lyne">Take state from…</button>}
-      <button className="primary" onClick={()=>a.planFrom(lyne,'start')}>Plan first turn</button>
       <button onClick={()=>a.exportLyne(lyne)}>{data.copied?'Copied':'Export'}</button>
       <button className="minimal danger-text" onClick={()=>a.removeLyne(lyne)}>Delete</button>
-    </footer>
+    </FocusBar>
     <Handle type="source" position={Position.Right}/>
   </article>;
 });
@@ -94,11 +99,10 @@ export const TurnNode=memo(function TurnNode({data}) {
     <Matchup battle={node.battle}/>
     {node.note && <p className="lyne-note muted">{node.note}</p>}
     <Expandable data={data} nodeId={node.id} battle={node.battle}/>
-    <footer className="nodrag">
-      <DetailsButton data={data} nodeId={node.id}/>
-      <button className="primary" onClick={()=>a.planFrom(lyne,node.id)}>{lyne.readOnly?'Plan from here':'Next turn'}</button>
+    <FocusBar data={data} nodeId={node.id}>
+      {lyne.readOnly && <button className="primary" onClick={()=>a.planFrom(lyne,node.id)}>Plan from here</button>}
       {!lyne.readOnly && <button className="minimal danger-text" onClick={()=>a.removeTurn(lyne.id,node.id)}>Delete</button>}
-    </footer>
+    </FocusBar>
     <Handle type="source" position={Position.Right}/>
   </article>;
 });
@@ -149,4 +153,15 @@ export const ImageNode=memo(function ImageNode({data,selected}) {
   </div>;
 });
 
-export const nodeTypes={start:StartNode,turn:TurnNode,note:NoteNode,text:TextNode,image:ImageNode};
+/** The next turn as it would start: see-through until you add it (click it or "Add turn"). */
+export const GhostNode=memo(function GhostNode({data}) {
+  const {node}=data;
+  return <article className="lyne-node lyne-turn lyne-ghost" title="Click to add this turn">
+    <Handle type="target" position={Position.Left}/>
+    <header><b>Next turn</b><span className="tag">Click to add</span></header>
+    {node.plan && <p className="lyne-plan"><span>You: {node.plan.player}</span><span>Them: {node.plan.foe}</span></p>}
+    <Matchup battle={node.battle}/>
+    <Handle type="source" position={Position.Right}/>
+  </article>;
+});
+export const nodeTypes={start:StartNode,turn:TurnNode,note:NoteNode,text:TextNode,image:ImageNode,ghost:GhostNode};
