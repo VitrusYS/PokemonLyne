@@ -1,5 +1,6 @@
+import {createPortal} from 'react-dom';
 // Information pieces shared by the drawer, the enemy column and the expanded turn view.
-import {useMemo} from 'react';
+import {useMemo,useState} from 'react';
 import {damage,matchup,MATCHUP_COLORS} from '../engine';
 import {gen,keyOf} from '../catalog';
 import {safePokemon} from '../calculator';
@@ -73,9 +74,13 @@ export {MATCHUP_COLORS};
 const half=(l,r)=>({background:`linear-gradient(90deg,${l} 0 50%,${r} 50% 100%)`});
 /** A small "?" that explains what the marker borders and fills mean on hover or focus. */
 export function MarkerLegend() {
+  const [at,setAt]=useState(null);
+  const show=e=>{const r=e.currentTarget.getBoundingClientRect(), below=r.top<480;
+    setAt({left:Math.min(window.innerWidth-310,Math.max(10,r.left+r.width/2-150)),...(below?{top:r.bottom+8}:{bottom:window.innerHeight-r.top+8})});};
   const sw=(style,border='#3a463d')=><i className="legend-swatch" style={{...style,borderColor:border}}/>;
-  return <span className="marker-legend nodrag" tabIndex={0} aria-label="What the marker colours mean">?
-    <span className="marker-legend-tip" role="tooltip">
+  return <span className="marker-legend nodrag" tabIndex={0} aria-label="What the marker colours mean"
+    onMouseEnter={show} onFocus={show} onMouseLeave={()=>setAt(null)} onBlur={()=>setAt(null)}>?
+    {at && createPortal(<span className="marker-legend-tip" role="tooltip" style={at}>
       <b>Border: speed</b>
       <span>{sw({background:NONE},SPEED_BORDER.fast)} You move first</span>
       <span>{sw({background:NONE},SPEED_BORDER.tie)} Speed tie</span>
@@ -91,6 +96,6 @@ export function MarkerLegend() {
       <b>Whole box</b>
       <span>{sw({background:FILL.counter[0]})} Hard counter: they need 3+ hits, you OHKO</span>
       <span>{sw({background:FILL.wall[0]})} Walls: they need 3+ hits, you win the trade</span>
-    </span>
+    </span>,document.body)}
   </span>;
 }

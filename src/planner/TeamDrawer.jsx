@@ -1,4 +1,4 @@
-import {MonChip,verdict} from './sheets';
+import {MonChip,verdict,MarkerLegend} from './sheets';
 
 /**
  * Your Pokémon for the selected turn: the team in that turn and the lyne's box, each marked
@@ -11,7 +11,7 @@ export function TeamDrawer({open,setOpen,lyne,battle,isStart,readOnly,onActive,o
     <div className="team-drawer-slide"><div><div className="team-drawer-body" inert={!open||undefined}>
       {!lyne ? <p className="muted">Select a start node or turn to see its team.</p> : <>
         <header><b>Your Pokémon</b><span className="muted">{isStart?'Start of '+lyne.name:'This turn of '+lyne.name}{foe?' · markers against '+(foe.nickname||foe.species):''}</span>
-          {!readOnly && <button onClick={onGameTeam} title="Replace this lyne's team and box with the game's current ones">Use game team</button>}</header>
+          <MarkerLegend/>{!readOnly && <button onClick={onGameTeam} title="Replace this lyne's team and box with the game's current ones">Use game team</button>}</header>
         <div className="team-drawer-rows">
           <div className="team-row" role="list" aria-label="Team">{battle.team.map((m,i)=><MonChip key={m.id||i} mon={m} v={verdict(battle,m,foe)} active={i===battle.active} label={'Send out '+(m.nickname||m.species)}
             onClick={()=>!readOnly&&onActive(i)}>{isStart&&!readOnly&&battle.team.length>1&&<button className="minimal chip-x" aria-label={'Move '+m.species+' to the box'} onClick={()=>onRemove(i)}>↓</button>}</MonChip>)}</div>

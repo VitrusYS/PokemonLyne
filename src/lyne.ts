@@ -4,6 +4,7 @@
 // All functions are pure.
 import type { Battle } from './engine';
 import { branchIds, importLine, type PlanNode } from './lines';
+import { switchEntry } from './battleEffects';
 
 export type Pos = { x: number; y: number };
 export type Annotation = {
@@ -247,3 +248,19 @@ export function recordedToLyne(
   }));
   return { ...addTurns(lyne, turns, o.now), readOnly: true, recordedFrom: rec[0].id };
 }
+
+/**
+ * Choose which Pokémon is out on a side. A fainted one can't be chosen. When the slot is empty
+ * after a faint, the newcomer enters properly (entry hazards and effects); otherwise this just
+ * changes who is out, like picking the lead on a start node.
+ */
+export function sendIn(b: Battle, side: 'player' | 'foe', index: number): Battle {
+  const list = side === 'player' ? b.team : b.foes;
+  const mon = list[index];
+  if (!mon || mon.hp <= 0) return b;
+  const empty = side === 'player' ? b.emptyPlayer : b.emptyFoe;
+  if (empty) return switchEntry(b, side, index).battle;
+  return side === 'player' ? { ...b, active: index } : { ...b, opponent: index };
+}
+/** True when that side's slot waits for a replacement. */
+export const isEmpty = (b: Battle, side: 'player' | 'foe') => !!(side === 'player' ? b.emptyPlayer : b.emptyFoe);

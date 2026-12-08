@@ -19,7 +19,7 @@ export function EnemyColumn({lyne,battle,readOnly,onPick}) {
     <header>{trainer&&<TrainerArt name={trainer.name}/>}<div><b>{battle.trainerName||lyne.name}</b>{trainer?.location&&<span className="muted">{trainer.location}</span>}</div></header>
     <ol className="enemy-slots">{slots.map((m,i)=><li key={i}>
       {m ? <button data-active={i===battle.opponent||undefined} data-fainted={m.hp<=0||undefined}
-          onClick={()=>!readOnly&&onPick(i)} onMouseEnter={()=>setHover(i)} onFocus={()=>setHover(i)} aria-label={'Send out '+m.species}>
+          aria-disabled={m.hp<=0||undefined} title={m.hp<=0?m.species+" has fainted":undefined} onClick={()=>!readOnly&&m.hp>0&&onPick(i)} onMouseEnter={()=>setHover(i)} onFocus={()=>setHover(i)} aria-label={'Send out '+m.species}>
           <Sprite name={m.species} size={40}/>
           <span className="enemy-text"><b>{m.species}</b><small>Lv {m.level}</small><Hp value={m.hp}/></span>
           {m.item?<span className="mon-chip-item" title={m.item}><ItemArt name={m.item}/></span>:<span/>}
