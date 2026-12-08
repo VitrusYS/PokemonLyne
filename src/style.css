@@ -103,11 +103,31 @@ kbd{font-size:11px;color:var(--muted)}
 .event-group small{min-height:18px}
 .route-start{border-left:1px dotted #68786a;padding-left:8px}
 .event-row{display:flex;align-items:stretch;gap:6px}
-.event-row .tile{width:auto;min-height:118px;padding:12px 14px;gap:12px}
-.event-row .trainer-art{--art-size:76px}
-/* Room for a full team of six, evenly spaced, in every timeline card. */
-.event-row .sprite-list{display:grid;grid-template-columns:repeat(6,36px);gap:8px;margin-top:4px}
-.event-row .sprite{--sprite-size:36px}
+/* Timeline cards: every kind has one fixed size, all the same height. */
+.event-row .tile{position:relative;box-sizing:border-box;height:186px;padding:10px 12px;overflow:hidden}
+.tile-box{display:grid;place-items:center;border:1px solid #ffffff1f;border-radius:8px;background:#0d120f40}
+.trainer-tile{width:312px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:8px}
+.trainer-tile header{display:grid;gap:1px;line-height:1.2;min-width:0}
+.trainer-tile header strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trainer-tile .trainer-tile-body{display:flex;gap:10px;align-items:flex-start}
+.trainer-box{width:110px;height:110px;flex:none}
+.trainer-box .trainer-art{--art-size:96px}
+.team-slots{display:grid;grid-template-columns:repeat(3,52px);grid-template-rows:repeat(2,52px);gap:6px}
+.team-slots .tile-box[data-empty]{border-style:dashed;background:transparent;opacity:.45}
+.encounter-done{width:260px;display:flex;align-items:center;gap:12px}
+.encounter-name{flex:1;min-width:0;display:grid;gap:2px;align-content:center}
+.encounter-name strong{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.encounter-box{width:110px;height:110px;flex:none}
+.encounter-open{width:400px;display:flex;flex-direction:column;gap:8px}
+.encounter-groups{flex:1;min-height:0;display:flex;flex-direction:column;gap:5px;overflow:hidden}
+.encounter-group{flex:1 1 0;min-height:0;display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:2px 4px;padding:3px 8px;border-radius:7px;border:1px solid #ffffff22;box-sizing:border-box;overflow:hidden}
+.encounter-group[data-kind=walk]{background:#2f5a34}
+.encounter-group[data-kind=fish]{background:#3f7f9c}
+.encounter-group[data-kind=surf]{background:#23406e}
+.encounter-group[data-kind=special]{background:#555b57}
+.encounter-group .method-lock{color:#e3ece5;margin:0;padding:4px}
+.event-row .death-marks{position:absolute;left:12px;right:12px;bottom:6px;margin:0;background:inherit}
+.event-row .death-marks .sprite{--sprite-size:22px}
 .event-group.optional .event-row{margin-top:20px;border-top:1px dashed #839084;padding-top:5px}
 .route-index,.fact-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px}
 .section-gap .trainer-art{--art-size:48px}

@@ -11,14 +11,17 @@ import movePP from './data/move-pp.json';
 
 function TrainerTile({trainer,label,state,deaths=[]}) {
   // With deaths, the tile opens the fight on the turn the first one died.
+  const team=rosterFor(trainer);
   return <a href={pathFor('trainer',trainer.id,deaths[0]&&'death-'+deaths[0].monId)} className="tile trainer-tile" data-tone={state} aria-current={state==='current'?'step':undefined}>
-    <div><span className="muted">{label || trainer.location}</span><strong>{trainer.name}</strong>
-      <span className="sprite-list">{rosterFor(trainer).map((mon,i)=><Sprite key={i} name={mon.species.trim()}/>)}</span>
-      {deaths.length>0&&<DeathMarks deaths={deaths}/>}
-    </div><TrainerArt name={trainer.name}/>
+    <header><span className="muted">{label || trainer.location}</span><strong>{trainer.name}</strong></header>
+    <div className="trainer-tile-body">
+      <span className="tile-box trainer-box"><TrainerArt name={trainer.name}/></span>
+      {/* Always six slots, filled left to right, top to bottom. */}
+      <span className="team-slots">{Array.from({length:6},(_,i)=><span className="tile-box" key={i} data-empty={!team[i]||undefined}>{team[i]&&<Sprite name={team[i].species.trim()} size={36}/>}</span>)}</span>
+    </div>
+    {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
 }
-/** Greyed portraits of the Pokémon that died here; hover shows who and how. */
 function DeathMarks({deaths}) {
   return <span className="death-marks">{deaths.map(d=><span key={d.monId} title={`${d.nickname||d.species} died${d.killer?` to ${d.killer.species}${d.killer.move?' ('+d.killer.move+')':''}`:''}`}>
     <Sprite name={d.species}/></span>)}</span>;
@@ -88,10 +91,36 @@ function withEncounterAreas(list) {
   }
   return out;
 }
+// Ways to meet Pokémon in an area, each with its own colour on the timeline.
+const ENCOUNTER_GROUPS=[['walk','Walking (grass, caves, rocks)',['land','rock-smash']],['fish','Fishing',['fishing']],['surf','Surfing',['surf']]];
+function encounterGroups(area,run) {
+  const groups=ENCOUNTER_GROUPS.map(([id,title,methods])=>{
+    const list=area.methods.filter(m=>methods.includes(m.id));
+    if(!list.length)return null;
+    const locked=list.map(m=>accessOf(m,run)).find(a=>!a.open);
+    const open=list.filter(m=>accessOf(m,run).open);
+    return {id,title,locked:!open.length&&locked,species:[...new Set(open.flatMap(m=>slotsByRate(m).map(([name])=>name)))]};
+  }).filter(Boolean);
+  if(area.specials.length)groups.push({id:'special',title:'Special encounters',species:[...new Set(area.specials.map(s=>s.species))]});
+  return groups;
+}
 function EncounterNode({area,run,claim,deaths,muted}) {
-  const locked=!claim&&!hasOpenEncounters(area,run,trainerOrder)&&area.methods.map(m=>accessOf(m,run)).find(a=>!a.open);
-  return <a className="tile encounter-node" href={pathFor('route',area.id)} data-muted={muted||undefined} data-locked={locked||undefined} data-tone={claim?.outcome==='Failed'?'failed':claim?.outcome==='Caught'?'won':'open'}>
-    <strong>{claim?.nickname || claim?.species || 'Encounter'}</strong>{claim?.species?<Sprite name={claim.species}/>:locked?<span className="method-lock"><LockIcon/>After {locked.after}</span>:<EncounterSprites area={area} run={run} limit={5}/>}
+  const href=pathFor('route',area.id);
+  if(claim?.species)return <a className="tile encounter-node encounter-done" href={href} data-muted={muted||undefined} data-tone={claim.outcome==='Failed'?'failed':'won'}>
+    <span className="encounter-name"><small className="muted">{claim.outcome==='Failed'?'Failed':'Caught'}</small><strong>{claim.nickname||claim.species}</strong>{claim.nickname&&<small className="muted">{claim.species}</small>}</span>
+    <span className="tile-box encounter-box"><Sprite name={claim.species} battle size={96}/></span>
+    {deaths.length>0&&<DeathMarks deaths={deaths}/>}
+  </a>;
+  const groups=encounterGroups(area,run), total=groups.reduce((n,g)=>n+g.species.length,0);
+  // Icons as large as the card allows: one row per way of meeting Pokémon, wrapping when long.
+  const rows=groups.reduce((n,g)=>n+Math.max(1,Math.ceil(g.species.length*40/372)),0);
+  const icon=Math.max(22,Math.min(40,Math.floor((128-(groups.length-1)*5)/Math.max(1,rows))-6));
+  return <a className="tile encounter-node encounter-open" href={href} data-muted={muted||undefined} data-tone={claim?.outcome==='Failed'?'failed':'open'}>
+    <strong>{claim?.outcome==='Failed'?'Failed':'Encounter'}</strong>
+    <span className="encounter-groups">{groups.map(g=><span key={g.id} className="encounter-group" data-kind={g.id} title={g.title}>
+      {g.locked?<span className="method-lock"><LockIcon/>After {g.locked.after}</span>
+        :g.species.map(name=><span className={isDupe(run,name)?'dupe':''} key={name}><Sprite name={name} size={icon}/></span>)}
+    </span>)}</span>
     {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
 }
