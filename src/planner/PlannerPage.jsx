@@ -122,6 +122,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     removeAnnotation:(lyneId,id)=>updateLyne(lyneId,l=>removeAnnotation(l,id,now()),'Note removed'),
     editBattle:(lyneId,nodeId,battle)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,battle,now())),
     picks,ghostCount:ghosts.length,ghostError,
+    ghostEffects:[...new Set(ghosts.flatMap(g=>g.node.events.filter(t=>/flinch|Berry|fails|Focus Sash|Sturdy/.test(t)).map(t=>t.replace(/\s*\d+ → \d+ \/ \d+ HP \([\d.]+%\)\.?/,''))))],
     pick:(side,action)=>setPicks(p=>({...p,[side]:action||undefined})),
     addGhosts:()=>{
       if(!ghosts.length)return;

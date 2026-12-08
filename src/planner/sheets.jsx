@@ -69,3 +69,28 @@ export function MonSheet({battle,mon,side,odds=[]}) {
   </div>;
 }
 export {MATCHUP_COLORS};
+
+const half=(l,r)=>({background:`linear-gradient(90deg,${l} 0 50%,${r} 50% 100%)`});
+/** A small "?" that explains what the marker borders and fills mean on hover or focus. */
+export function MarkerLegend() {
+  const sw=(style,border='#3a463d')=><i className="legend-swatch" style={{...style,borderColor:border}}/>;
+  return <span className="marker-legend nodrag" tabIndex={0} aria-label="What the marker colours mean">?
+    <span className="marker-legend-tip" role="tooltip">
+      <b>Border: speed</b>
+      <span>{sw({background:NONE},SPEED_BORDER.fast)} You move first</span>
+      <span>{sw({background:NONE},SPEED_BORDER.tie)} Speed tie</span>
+      <span>{sw({background:NONE},'#000')} They move first</span>
+      <b>Left half: what you do to them</b>
+      <span>{sw(half(G,NONE))} You always OHKO</span>
+      <span>{sw(half(Y,NONE))} You might OHKO (high rolls)</span>
+      <span>{sw(half(NONE,NONE))} No OHKO</span>
+      <b>Right half: what they do to you</b>
+      <span>{sw(half(NONE,R))} They always OHKO you</span>
+      <span>{sw(half(NONE,O))} They might OHKO you</span>
+      <span>{sw(half(NONE,NONE))} No OHKO</span>
+      <b>Whole box</b>
+      <span>{sw({background:FILL.counter[0]})} Hard counter: they need 3+ hits, you OHKO</span>
+      <span>{sw({background:FILL.wall[0]})} Walls: they need 3+ hits, you win the trade</span>
+    </span>
+  </span>;
+}
