@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Background,BackgroundVariant,Controls,MiniMap,Panel,ReactFlow,ReactFlowProvider,useNodesState,useReactFlow} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './planner.css';
@@ -9,6 +9,7 @@ import {addTurns,childPos,applyToTeam,recordedToLyne,exportLibrary,exportLyne,fr
 import {TeamDrawer} from './TeamDrawer';
 import {EnemyColumn} from './EnemyColumn';
 import {PlannerActions,nodeTypes} from './nodes';
+import {ContextMenu,Swatches,TEXT_COLORS,NOTE_COLORS,FONTS,SIZES} from './ContextMenu';
 import {edgeTypes} from './StepsEdge';
 import {TrainerPicker} from './TrainerPicker';
 import {addLyne,lyneUpdater} from './ops';
@@ -39,7 +40,7 @@ const overlaps=(a1,a2,b1,b2)=>a1<b2&&b1<a2;
  * Canvas nodes for all lynes. An expanded (level 2) node grows; nodes to its right and below
  * move out of its way on screen only, their saved positions stay.
  */
-function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded,ghosts=[]) {
+function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded,ghosts=[],editing=null) {
   const nodes=[],edges=[];
   for(const l of lynes){
     const sel=l.id===focus?.lyneId, isExp=id=>expanded&&expanded.lyneId===l.id&&expanded.nodeId===id;
@@ -50,7 +51,7 @@ function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded,ghosts=[]) {
       nodes.push({id,type:'turn',position:n.pos??{x:l.start.pos.x+380,y:l.start.pos.y},data:{lyne:l,node:n,selected:sel,expanded:isExp(n.id)}});
       edges.push({id:parent+'>'+id,source:parent,target:id,type:'steps',data:{plan:n.plan,steps:n.events},className:n.tag?'tag-'+n.tag:undefined});
     }
-    for(const a of l.annotations)nodes.push({id:flowId(l,'note',a.id),type:a.kind,position:a.pos,data:{lyne:l,annotation:a}});
+    for(const a of l.annotations)nodes.push({id:flowId(l,'note',a.id),type:a.kind,position:a.pos,zIndex:a.z??0,data:{lyne:l,annotation:a,editing:editing===a.id}});
   }
   // See-through next turns of the focused node, from the actions picked in it.
   ghosts.forEach((g,i)=>{
@@ -93,6 +94,8 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   for(const n of nodes)if(n.measured&&n.id!==expandedFlowId)sizes.current.set(n.id,{w:n.measured.width,h:n.measured.height});
   // Actions picked in the focused node, one per side; together they make the ghost next turn(s).
   const [picks,setPicks]=useState({});
+  const [menu,setMenu]=useState(null),[editing,setEditing]=useState(null);
+  const placeAt=useRef(null);
   const ghostSource=expanded&&lynes.find(l=>l.id===expanded.lyneId);
   const {ghosts,ghostError}=useMemo(()=>{
     if(!ghostSource||ghostSource.readOnly||!picks.player||!picks.foe)return {ghosts:[],ghostError:''};
@@ -102,7 +105,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     const spots=childPos(ghostSource,expanded.nodeId,turn.result.length);
     return {ghostError:'',ghosts:turn.result.map((node,i)=>({lyneId:ghostSource.id,parentId:expanded.nodeId,node,pos:snap(spots[i],GRID,grid)}))};
   },[ghostSource,expanded,picks,grid]);
-  const flow=useMemo(()=>buildFlow(shown,focus,copied,expanded,{dw,dh,base:base.current},sizes.current,loaded,ghosts),[shown,focus,copied,expanded,dw,dh,loaded,ghosts]);
+  const flow=useMemo(()=>buildFlow(shown,focus,copied,expanded,{dw,dh,base:base.current},sizes.current,loaded,ghosts,editing),[shown,focus,copied,expanded,dw,dh,loaded,ghosts,editing]);
   const rf=useReactFlow(), wrapper=useRef(), fileInput=useRef();
   const [folder,setFolder]=useState(null),[folderVersion,setFolderVersion]=useState(0);
   useEffect(()=>{if(pictureSupport())db().then(d=>folderHandle(d,false)).then(h=>h&&setFolder(h)).catch(()=>{});},[]);
@@ -123,6 +126,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     removeAnnotation:(lyneId,id)=>updateLyne(lyneId,l=>removeAnnotation(l,id,now()),'Note removed'),
     editBattle:(lyneId,nodeId,battle)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,battle,now())),
     sendIn:(lyneId,nodeId,side,i)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,sendIn(nodeBattle(l,nodeId),side,i),now())),
+    doneEditing:()=>setEditing(null),
     picks,ghostCount:ghosts.length,ghostError,
     ghostEffects:[...new Set(ghosts.flatMap(g=>g.node.events.filter(t=>/flinch|Berry|fails|Focus Sash|Sturdy|chance|paralyzed|burned|poisoned|asleep|frozen|lowered|\(now [+-]|simulated|wakes|Defiant|Competitive/.test(t)).map(t=>t.replace(/\s*\d+ → \d+ \/ \d+ HP \([\d.]+%\)\.?/,''))))],
     pick:(side,action)=>setPicks(p=>({...p,[side]:action||undefined})),
@@ -199,7 +203,8 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     if(!pictureSupport()){setMessage('Pictures need Chrome or Edge (folder access).');return undefined;}
     try{const h=await chooseFolder(await db());setFolder(h);setFolderVersion(v=>v+1);return h;}catch{return undefined;}
   }
-  async function addPicture(file) {
+  async function addPicture(file,at=placeAt.current) {
+    placeAt.current=null;
     const id=targetLyne();
     if(!id){setMessage('Create a start node first; pictures belong to a lyne.');return;}
     let h=folder??await folderHandle(await db(),true);
@@ -208,22 +213,70 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     setFolder(h);
     try{
       const [name,size]=await Promise.all([savePicture(h,file),imageSize(file)]);
-      const c=center();
+      const c=at??center();
       updateLyne(id,l=>upsertAnnotation(l,{id:crypto.randomUUID(),kind:'image',pos:snap({x:c.x-size.w/2,y:c.y-size.h/2},GRID,grid),size,file:name,text:file.name},now()));
     }catch{setMessage('The picture could not be saved in the folder.');}
   }
-  function addAnnotation(kind) {
+  function addAnnotation(kind,at) {
     const id=targetLyne();
     if(!id){setMessage('Create a start node first; notes belong to a lyne.');return;}
     // Each new note lands a little below the previous one so they never cover each other.
     const n=lynes.find(l=>l.id===id).annotations.length, c=center();
-    updateLyne(id,l=>upsertAnnotation(l,{id:crypto.randomUUID(),kind,pos:snap({x:c.x+(n%4)*40,y:c.y+(n%4)*110},GRID,grid),text:''},now()));
+    const created={id:crypto.randomUUID(),kind,pos:snap(at??{x:c.x+(n%4)*40,y:c.y+(n%4)*110},GRID,grid),text:''};
+    updateLyne(id,l=>upsertAnnotation(l,created,now()));
+    if(at)setEditing(created.id);
+  }
+  // Right-click menus: one for the empty canvas, one for notes, text and pictures.
+  const closeMenu=useCallback(()=>setMenu(null),[]);
+  function canvasMenu(e) {
+    e.preventDefault();
+    const at=rf.screenToFlowPosition({x:e.clientX,y:e.clientY});
+    setMenu({x:e.clientX,y:e.clientY,items:[
+      {label:'New start node here',onSelect:()=>{placeAt.current=snap(at,GRID,grid);setPicker(true);}},
+      'divider',
+      {label:'Add note here',onSelect:()=>addAnnotation('note',at)},
+      {label:'Add text here',onSelect:()=>addAnnotation('text',at)},
+      {label:'Add picture here',onSelect:()=>{if(!pictureSupport()){setMessage('Pictures need Chrome or Edge (folder access).');return;}placeAt.current=at;fileInput.current.click();}},
+      'divider',
+      {label:'Snap to grid',checked:grid,onSelect:()=>update(w=>setPlannerSettings(w,profile.id,{grid:!grid}))},
+      {label:'Fit view',onSelect:()=>rf.fitView({padding:0.2,maxZoom:1,duration:400})},
+    ]});
+  }
+  function annotationMenu(e,lyneId,a) {
+    e.preventDefault();
+    const lyne=lynes.find(l=>l.id===lyneId);
+    if(!lyne)return;
+    const save=patch=>updateLyne(lyneId,l=>upsertAnnotation(l,{...l.annotations.find(x=>x.id===a.id),...patch},now()));
+    const zs=lyne.annotations.map(x=>x.z??0);
+    const textual=a.kind!=='image';
+    const Style=()=>{
+      const [cur,setCur]=useState(a);
+      const set=patch=>{setCur(c=>({...c,...patch}));save(patch);};
+      return <div className="context-style">
+        <Swatches label="Text" colors={TEXT_COLORS} value={cur.color} onPick={c=>set({color:c??undefined})}/>
+        {a.kind==='note' && <Swatches label="Note" colors={NOTE_COLORS} value={cur.bg} onPick={c=>set({bg:c??undefined})}/>}
+        {a.kind==='text' && <Swatches label="Behind" colors={[null,...NOTE_COLORS.slice(1)]} value={cur.bg} onPick={c=>set({bg:c??undefined})}/>}
+        <div className="chip-row" role="group" aria-label="Font"><span className="muted">Font</span>{FONTS.map(([f,label])=><button key={label} type="button" aria-pressed={(cur.font??null)===f} style={f?{fontFamily:f}:undefined} onClick={()=>set({font:f??undefined})}>{label}</button>)}</div>
+        <div className="chip-row" role="group" aria-label="Size"><span className="muted">Size</span>{SIZES.map(n=><button key={n} type="button" aria-pressed={(cur.fontSize??(a.kind==='note'?13:20))===n} onClick={()=>set({fontSize:n})}>{n}</button>)}</div>
+      </div>;
+    };
+    setMenu({x:e.clientX,y:e.clientY,items:[
+      textual&&!lyne.readOnly&&{label:'Edit',hint:'double-click',onSelect:()=>setEditing(a.id)},
+      textual&&{custom:<Style/>},
+      textual&&'divider',
+      {label:'Bring to front',onSelect:()=>save({z:Math.max(0,...zs)+1})},
+      {label:'Send to back',onSelect:()=>save({z:Math.min(0,...zs)-1})},
+      {label:'Duplicate',onSelect:()=>updateLyne(lyneId,l=>upsertAnnotation(l,{...l.annotations.find(x=>x.id===a.id),id:crypto.randomUUID(),pos:snap({x:a.pos.x+GRID*2,y:a.pos.y+GRID*2},GRID,grid)},now()))},
+      'divider',
+      {label:'Delete',danger:true,onSelect:()=>actions.removeAnnotation(lyneId,a.id)},
+    ]});
   }
   function pick(trainer) {
     setPicker(false);
     let created;
-    update(w=>{const r=addLyne(w,{name:trainer.name,trainerId:trainer.id,battle:planFor(trainer,party,box)});created=r.lyne;return r.ws;});
-    if(created){setFocus({lyneId:created.id,nodeId:'start'});setTimeout(()=>rf.setCenter(created.start.pos.x+300,created.start.pos.y+120,{zoom:1,duration:500}),50);}
+    const pos=placeAt.current;placeAt.current=null;
+    update(w=>{const r=addLyne(w,{name:trainer.name,trainerId:trainer.id,battle:planFor(trainer,party,box),pos});created=r.lyne;return r.ws;});
+    if(created){setFocus({lyneId:created.id,nodeId:'start'});if(!pos)setTimeout(()=>rf.setCenter(created.start.pos.x+300,created.start.pos.y+120,{zoom:1,duration:500}),50);}
   }
   function onDragStop(_,__,dragged) {
     const moves=new Map();
@@ -269,6 +322,8 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
             if(expanded){const prev=lynes.find(l=>l.id===expanded.lyneId);if(prev)actions.collapse(prev,expanded.nodeId);}
             actions.expand(lyneId,nodeId);
           }else setSelectedLyne(lyneId);}}
+        onPaneContextMenu={canvasMenu}
+        onNodeContextMenu={(e,n)=>{const {lyneId,kind,item}=parseId(n.id);if(kind==='note'){const a=lynes.find(l=>l.id===lyneId)?.annotations.find(x=>x.id===item);if(a)return annotationMenu(e,lyneId,a);}canvasMenu(e);}}
         onPaneClick={()=>{if(expanded){const prev=lynes.find(l=>l.id===expanded.lyneId);if(prev)actions.collapse(prev,expanded.nodeId);}}} snapToGrid={grid} snapGrid={[GRID,GRID]}
         nodesConnectable={false} minZoom={0.15} maxZoom={2} fitView fitViewOptions={{padding:0.2,maxZoom:1}} className="dark" proOptions={{hideAttribution:false}}
         deleteKeyCode={null}>
@@ -306,7 +361,8 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
         {takeInto && <Panel position="bottom-center" className="take-banner" role="status">Click a turn (in any lyne) to use your team from that moment as the start of “{lynes.find(l=>l.id===takeInto)?.name}”. <button onClick={()=>setTakeInto(null)}>Cancel</button></Panel>}
         {!lynes.length && <Panel position="top-center" className="planner-empty"><p>No lynes yet.</p><button className="primary" onClick={()=>setPicker(true)}>Pick a trainer to start</button></Panel>}
       </ReactFlow>
-      <TrainerPicker run={run} open={picker} onPick={pick} onClose={()=>setPicker(false)}/>
+      <TrainerPicker run={run} open={picker} onPick={pick} onClose={()=>{setPicker(false);placeAt.current=null;}}/>
+      {menu && <ContextMenu {...menu} onClose={closeMenu}/>}
       <LibraryPanel open={library} onClose={()=>setLibrary(false)} lynes={lynes} loaded={loaded} attempt={attempt} onShow={show} onToggle={toggleLoaded} recorded={recorded} onOpenRecorded={openRecorded}/>
     </div>
     <EnemyColumn lyne={focusLyne} battle={focusBattle} readOnly={focusLyne?.readOnly} onPick={i=>editFocus(b=>sendIn(b,'foe',i))}/>

@@ -1,4 +1,4 @@
-import {createContext,memo,useContext,useEffect,useMemo,useState} from 'react';
+import {createContext,memo,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {Handle,NodeResizer,Position} from '@xyflow/react';
 import {matchup} from '../engine';
 import {trainers} from '../catalog';
@@ -118,14 +118,18 @@ function useAnnotation(data) {
   const a=useActions();
   return {...data,save:patch=>a.saveAnnotation(data.lyne.id,{...data.annotation,...patch}),remove:()=>a.removeAnnotation(data.lyne.id,data.annotation.id)};
 }
-/** Typing only after a double-click, so a note or text can be dragged from anywhere on it. */
-function useEditing() {
-  const [editing,setEditing]=useState(false);
-  return {editing,start:e=>{const el=e.currentTarget;setEditing(true);requestAnimationFrame(()=>{const f=el.querySelector('textarea,input');f?.focus();f?.setSelectionRange?.(f.value.length,f.value.length);});},stop:()=>setEditing(false)};
+/** Typing only after a double-click (or "Edit" in the right-click menu), so a note or text can be dragged from anywhere on it. */
+function useEditing(data) {
+  const [editing,setEditing]=useState(false), box=useRef(null), a=useActions();
+  // A brand-new node stays hidden until React Flow has measured it, so keep trying for a few frames.
+  const begin=el=>{setEditing(true);let tries=0;const go=()=>{const f=el?.querySelector('textarea,input');f?.focus();
+    if(f&&document.activeElement===f)f.setSelectionRange?.(f.value.length,f.value.length);else if(++tries<20)requestAnimationFrame(go);};requestAnimationFrame(go);};
+  useEffect(()=>{if(data.editing){begin(box.current);a.doneEditing();}},[data.editing]);
+  return {editing,box,start:e=>begin(e.currentTarget),stop:()=>setEditing(false)};
 }
 export const NoteNode=memo(function NoteNode({data,selected}) {
-  const {annotation,save,remove}=useAnnotation(data), edit=useEditing();
-  return <div className="lyne-annotation lyne-sticky" data-editing={edit.editing||undefined} onDoubleClick={edit.start} style={{width:annotation.size?.w??220,height:annotation.size?.h??140,...textStyle(annotation)}}>
+  const {annotation,save,remove}=useAnnotation(data), edit=useEditing(data);
+  return <div ref={edit.box} className="lyne-annotation lyne-sticky" data-editing={edit.editing||undefined} onDoubleClick={edit.start} style={{width:annotation.size?.w??220,height:annotation.size?.h??140,...textStyle(annotation)}}>
     <NodeResizer isVisible={selected} minWidth={140} minHeight={80} onResizeEnd={(_,s)=>save({size:{w:Math.round(s.width),h:Math.round(s.height)}})}/>
     <textarea className={edit.editing?'nodrag nowheel':''} readOnly={!edit.editing} aria-label="Note (double-click to edit)" defaultValue={annotation.text} placeholder="Double-click to write"
       onBlur={e=>{edit.stop();if(e.target.value!==annotation.text)save({text:e.target.value});}}/>
@@ -133,8 +137,8 @@ export const NoteNode=memo(function NoteNode({data,selected}) {
   </div>;
 });
 export const TextNode=memo(function TextNode({data}) {
-  const {annotation,save,remove}=useAnnotation(data), edit=useEditing();
-  return <div className="lyne-annotation lyne-text" data-editing={edit.editing||undefined} onDoubleClick={edit.start} style={textStyle(annotation)}>
+  const {annotation,save,remove}=useAnnotation(data), edit=useEditing(data);
+  return <div ref={edit.box} className="lyne-annotation lyne-text" data-editing={edit.editing||undefined} onDoubleClick={edit.start} style={textStyle(annotation)}>
     <input className={edit.editing?'nodrag':''} readOnly={!edit.editing} aria-label="Text (double-click to edit)" defaultValue={annotation.text} placeholder="Double-click to write" size={Math.max(6,(annotation.text||'').length)}
       onBlur={e=>{edit.stop();if(e.target.value!==annotation.text)save({text:e.target.value});}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>
     <button className="minimal lyne-remove nodrag" aria-label="Remove text" onClick={remove}>✕</button>
