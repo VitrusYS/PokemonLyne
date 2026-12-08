@@ -1,4 +1,4 @@
-import {createContext,memo,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
+import {createContext,memo,useCallback,useContext,useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {ReactFlow,ReactFlowProvider,useReactFlow} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import './timeline.css';
@@ -10,12 +10,14 @@ import {layoutEntries,progressX,splitMarks,totalWidth} from '../timelineLayout';
 import {TimelineBar} from './TimelineBar';
 import {recall,remember} from '../trail';
 
-const GAP=120, HEIGHT=186;
+const GAP=120, HEIGHT=186, NO_EDGES=[], PRO={hideAttribution:false};
 const WIDTH={trainer:312,open:400,done:260};
 // Zoom levels: full cards close up, a simpler card further out, and just sprite + name far out.
 const levelFor=zoom=>zoom>=0.6?'near':zoom>=0.3?'medium':'far';
 // Cards only re-render when the zoom crosses into another level.
 const Level=createContext('near');
+// True far out when cards sit too close for names: most cards are just a dot then.
+const Crowded=createContext(false);
 
 /** Everything on the timeline in story order, with what each card needs. */
 function buildEntries(run) {
@@ -74,7 +76,9 @@ function MediumEncounter({entry,run}) {
 }
 /** Far out: sprite and name only, kept readable by scaling against the zoom. */
 function FarLabel({entry}) {
-  const trainer=entry.kind==='trainer';
+  const trainer=entry.kind==='trainer', crowded=useContext(Crowded);
+  if(crowded&&!(trainer&&entry.state==='current'))
+    return <a className="tl-far tl-dot" data-tone={trainer?entry.state:entry.claim?.species?'won':'open'} href={trainer?'#/trainer/'+encodeURIComponent(entry.trainer.id):'#/route/'+encodeURIComponent(entry.area.id)} style={{width:entry.width,height:HEIGHT}} title={trainer?entry.trainer.name:entry.area.name}/>;
   // Far out only split trainers and your current trainer keep their name; the rest become dots when crowded.
   const important=trainer&&(entry.state==='current'||SPLITS.some(sp=>sp.trainerIndex===entry.trainerIndex));
   return <a className="tl-far" data-kind={entry.kind} data-important={important||undefined} data-tone={trainer?entry.state:entry.claim?.species?'won':'open'} href={trainer?'#/trainer/'+encodeURIComponent(entry.trainer.id):'#/route/'+encodeURIComponent(entry.area.id)} style={{width:entry.width,height:HEIGHT}}>
@@ -87,7 +91,30 @@ function FarLabel({entry}) {
 const SplitNode=memo(function SplitNode({data}) {
   return <div className="tl-split" data-alt={data.alt||undefined}><span className="tl-split-label">{data.name} · cap {data.cap}</span></div>;
 });
-const nodeTypes={entry:EntryNode,split:SplitNode};
+/** The line running behind all cards, coloured up to your progress. */
+const RailNode=memo(function RailNode({data}) {
+  return <div className="tl-rail" style={{'--done':data.done+'%'}}/>;
+});
+const nodeTypes={entry:EntryNode,split:SplitNode,rail:RailNode};
+
+/**
+ * The visible part of the timeline, shared with the bar and the "back to current" cue. Kept out of
+ * React state on purpose: moving the canvas must not re-render the cards (that made it lag).
+ */
+function createViewStore() {
+  let view={x0:0,x1:1}, frame=0;
+  const listeners=new Set();
+  return {
+    get:()=>view,
+    subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);},
+    set:next=>{view=next;if(!frame)frame=requestAnimationFrame(()=>{frame=0;listeners.forEach(fn=>fn());});},
+  };
+}
+function CurrentCue({store,progress,next,go}) {
+  const view=useSyncExternalStore(store.subscribe,store.get);
+  if(!next||(progress>=view.x0&&progress<=view.x1))return null;
+  return <button className="tl-current-cue" onClick={()=>go(progress)}>{progress<view.x0?'← ':''}Back to {next.name}{progress>view.x1?' →':''}</button>;
+}
 
 function Canvas({run}) {
   const entries=useMemo(()=>buildEntries(run),[run]);
@@ -96,22 +123,26 @@ function Canvas({run}) {
   const next=nextTrainer(run), progress=progressX(placed,next?trainers.indexOf(next):-1);
   const marks=useMemo(()=>splitMarks(placed,SPLITS,GAP),[placed]);
   const nodes=useMemo(()=>[
+    {id:'rail',type:'rail',position:{x:0,y:HEIGHT/2-3},data:{done:total?Math.min(100,progress/total*100):0},width:total,height:6,draggable:false,selectable:false,zIndex:-2},
     ...placed.map(({entry,x})=>({id:entry.key,type:'entry',position:{x,y:0},data:{entry,run},width:entry.width,height:HEIGHT,draggable:false,selectable:false})),
     ...marks.map((m,i)=>({id:'split-'+m.name,type:'split',position:{x:m.x,y:HEIGHT/2-20000},data:{...m,alt:i%2===1},width:2,height:40000,draggable:false,selectable:false,zIndex:-1})),
-  ],[placed,marks,run]);
+  ],[placed,marks,run,progress,total]);
   const totalRef=useRef(0), countRef=useRef(1);
   totalRef.current=total;countRef.current=placed.length;
-  const rf=useReactFlow(), wrap=useRef(), [view,setView]=useState({x0:0,x1:1}), [level,setLevel]=useState('near');
-  const saveTimer=useRef();
+  const rf=useReactFlow(), wrap=useRef(), store=useMemo(createViewStore,[]), [level,setLevel]=useState('near'), [crowded,setCrowded]=useState(false);
+  const saveTimer=useRef(), invRef=useRef(0), crowdRef=useRef(null);
   const update=useCallback(vp=>{
     const w=wrap.current?.clientWidth||1;
     clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>remember('timeline',vp),200);
-    setView({x0:-vp.x/vp.zoom,x1:(w-vp.x)/vp.zoom});
+    store.set({x0:-vp.x/vp.zoom,x1:(w-vp.x)/vp.zoom});
     setLevel(levelFor(vp.zoom));
     // Far-out labels and split labels scale against the zoom so they stay readable.
-    wrap.current?.style.setProperty('--inv-zoom',String(Math.min(60,1/vp.zoom)));
+    // Changed in ~12% steps: each change resizes every far-out label, so fewer changes = smoother zoom.
+    const inv=Math.min(60,Math.pow(1.12,Math.round(Math.log(1/vp.zoom)/Math.log(1.12))));
+    if(inv!==invRef.current){invRef.current=inv;wrap.current?.style.setProperty('--inv-zoom',inv.toFixed(3));}
     // Crowded when cards are closer than a name is wide.
-    wrap.current?.toggleAttribute('data-crowded',vp.zoom*(totalRef.current/Math.max(1,countRef.current))<150);
+    const crowded=vp.zoom*(totalRef.current/Math.max(1,countRef.current))<150;
+    if(crowded!==crowdRef.current){crowdRef.current=crowded;setCrowded(crowded);}
   },[]);
   const go=useCallback((x,smooth=true)=>{
     const {zoom}=rf.getViewport(), w=wrap.current?.clientWidth||1, h=wrap.current?.clientHeight||1;
@@ -123,16 +154,20 @@ function Canvas({run}) {
     const saved=recall('timeline'), w=wrap.current?.clientWidth||1,h=wrap.current?.clientHeight||1,zoom=0.8;
     rf.setViewport(saved||{x:-progress*zoom+w/2,y:h/2-HEIGHT/2*zoom,zoom});update(rf.getViewport());
   },30);return()=>clearTimeout(t);},[]);
-  const away=progress<view.x0||progress>view.x1;
+  // Stable props, so React Flow has nothing to update while you drag or zoom.
+  const onMove=useCallback((_,vp)=>update(vp),[update]);
+  const onInit=useCallback(i=>update(i.getViewport()),[update]);
+  const onNodeClick=useCallback(e=>{const a=e.target.closest?.('a[href]');if(a){e.preventDefault();window.location.hash=a.getAttribute('href').slice(1);}},[]);
+  const extent=useMemo(()=>[[-2000,-HEIGHT*4],[total+2000,HEIGHT*5]],[total]);
   return <div className="tl-view">
-    <TimelineBar placed={placed} marks={marks} progress={progress} total={total} view={view} onGo={go} next={next}/>
+    <TimelineBar placed={placed} marks={marks} progress={progress} total={total} store={store} onGo={go} next={next}/>
     <div className="tl-canvas" ref={wrap} data-level={level}>
-      {away&&next&&<button className="tl-current-cue" onClick={()=>go(progress)}>{progress<view.x0?'← ':''}Back to {next.name}{progress>view.x1?' →':''}</button>}
-      <Level.Provider value={level}><ReactFlow nodes={nodes} edges={[]} nodeTypes={nodeTypes} onMove={(_,vp)=>update(vp)}
-        onNodeClick={(e)=>{const a=e.target.closest?.('a[href]');if(a){e.preventDefault();window.location.hash=a.getAttribute('href').slice(1);}}} onInit={i=>update(i.getViewport())}
+      <CurrentCue store={store} progress={progress} next={next} go={go}/>
+      <Level.Provider value={level}><Crowded.Provider value={crowded}><ReactFlow nodes={nodes} edges={NO_EDGES} nodeTypes={nodeTypes} onMove={onMove}
+        onNodeClick={onNodeClick} onInit={onInit}
         nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} panOnDrag zoomOnScroll zoomOnPinch zoomOnDoubleClick={false}
-        minZoom={0.04} maxZoom={1.4} onlyRenderVisibleElements className="dark" proOptions={{hideAttribution:false}}
-        translateExtent={[[-2000,-HEIGHT*4],[total+2000,HEIGHT*5]]}/></Level.Provider>
+        minZoom={0.04} maxZoom={1.4} onlyRenderVisibleElements={level!=="far"} className="dark"
+        translateExtent={extent} proOptions={PRO}/></Crowded.Provider></Level.Provider>
     </div>
   </div>;
 }

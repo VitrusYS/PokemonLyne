@@ -28,7 +28,7 @@ small,.muted{color:var(--muted)}
 .shell>a span,.shell-left>a span{color:var(--sage)}
 .shell{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .shell-left{display:flex;align-items:center;gap:16px;min-width:0}
-.back-button{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:17px;background:#33403a;border-color:#4d5c52;color:var(--text);font-size:14px;max-width:46vw;animation:back-in .2s ease-out}
+.back-button{display:flex;width:fit-content;align-items:center;gap:6px;min-height:32px;margin:0 0 12px;padding:4px 12px;border-radius:16px;background:#33403a;border-color:#4d5c52;color:var(--text);font-size:14px;max-width:46vw;animation:back-in .2s ease-out}
 .back-button .back-to{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .back-button:hover{background:#3d4d42}
 @keyframes back-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
@@ -520,3 +520,4 @@ h2 .level-cap{font-weight:500;margin-left:8px}
 .method-icon{position:absolute;right:7px;top:50%;translate:0 -50%;width:20px;height:20px;color:#ffffffcc;filter:drop-shadow(0 1px 1px #0006)}
 .method-icon svg{width:100%;height:100%;display:block}
 .encounter-group[data-locked] .method-icon{opacity:.6}
+main.full-tab>.back-button{margin:8px 16px 0}
