@@ -44,9 +44,17 @@ export function Sprite({name,battle=false,size}) {
     {url ? <img src={url} alt=""/> : missing && <span aria-hidden="true">{name.slice(0,2)}</span>}
   </span>;
 }
+/** Trainer picture, trimmed to the figure and fitted to a square (size from --art-size). */
 export function TrainerArt({name}) {
   const src=trainerSpriteUrl(name);
-  return src ? <img className="trainer-art" alt="" loading="lazy" src={src} onError={e=>e.currentTarget.hidden=true}/> : null;
+  const [url,setUrl]=useState(null);
+  useEffect(()=>{
+    let live=true;setUrl(null);
+    if(src)trimmed(src).then(u=>{if(live)setUrl(u||'');});
+    return()=>{live=false;};
+  },[src]);
+  if(!src||url==='')return null;
+  return <span className="trainer-art" aria-hidden="true">{url&&<img alt="" src={url}/>}</span>;
 }
 export function ItemArt({name}) {
   return name && <img className="item-art" alt="" loading="lazy" src={spriteBase+'items/'+name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.png'}

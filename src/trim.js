@@ -20,7 +20,8 @@ export function trimmed(src) {
         resolve(out.toDataURL());
       }catch{resolve(src);}
     };
-    img.onerror=()=>resolve(null);
+    // A site that doesn't allow reading its pixels fails the cross-origin load; show the image untrimmed.
+    img.onerror=()=>{const plain=new Image();plain.onload=()=>resolve(src);plain.onerror=()=>resolve(null);plain.src=src;};
     img.src=src;
   }));
   return cache.get(src);
