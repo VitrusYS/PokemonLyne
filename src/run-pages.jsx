@@ -8,6 +8,7 @@ import {MatchupPanel,useMatchups} from './matchup-panel';
 import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
 import {pokemon} from './engine';
 import {TimelineView} from './timeline/TimelineView';
+import {recall,remember} from './trail';
 import {TYPE_COLORS} from './typeColors';
 import movePP from './data/move-pp.json';
 
@@ -145,20 +146,32 @@ function CompactTimeline({run}) {
   const seen=new Set();
   const deaths=Object.values(run.deaths??{}).filter(d=>!d.illegal);
   const lost=new Set((run.events??[]).filter(e=>e.kind==='fight'&&e.result==='lost').map(e=>e.trainerId));
-  useEffect(()=>{
+  const [away,setAway]=useState(0);
+  const centerCurrent=(smooth=false)=>{
     const track=scroll.current, card=track?.querySelector('[aria-current="step"]');
     if(!card)return;
-    const center=()=>{
-      const bounds=card.getBoundingClientRect(), viewport=track.getBoundingClientRect();
-      track.scrollLeft+=bounds.left-viewport.left+(bounds.width-viewport.width)/2;
+    const bounds=card.getBoundingClientRect(), viewport=track.getBoundingClientRect();
+    track.scrollTo({left:track.scrollLeft+bounds.left-viewport.left+(bounds.width-viewport.width)/2,behavior:smooth?'smooth':'auto'});
+  };
+  useEffect(()=>{
+    const track=scroll.current;
+    if(!track)return;
+    // Coming back restores where you scrolled to; otherwise centre on the current trainer.
+    const saved=recall('timeline-row');
+    if(saved!==undefined)track.scrollLeft=saved;else centerCurrent();
+    let timer;
+    const onScroll=()=>{
+      const card=track.querySelector('[aria-current="step"]');
+      if(card){const b=card.getBoundingClientRect(),v=track.getBoundingClientRect();setAway(b.right<v.left?-1:b.left>v.right?1:0);}
+      clearTimeout(timer);timer=setTimeout(()=>remember('timeline-row',track.scrollLeft),150);
     };
-    center();
-    const observer=new ResizeObserver(center);
-    observer.observe(track);
-    return()=>observer.disconnect();
+    onScroll();
+    track.addEventListener('scroll',onScroll,{passive:true});
+    return()=>{track.removeEventListener('scroll',onScroll);clearTimeout(timer);};
   },[next?.id]);
   return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2>
-    <a className="button" href={pathFor('timeline')}>Open timeline</a></header>
+    <span className="row">{away!==0&&next&&<button className="timeline-current-cue" onClick={()=>centerCurrent(true)}>{away<0?'← ':''}Back to {next.name}{away>0?' →':''}</button>}
+    <a className="button" href={pathFor('timeline')}>Open timeline</a></span></header>
     {<div ref={scroll} className={'timeline-scroll'+(next?' timeline-centered':'')} tabIndex={0} aria-label="Scroll through trainer progression">{withEncounterAreas(shown).map((item,i,list)=>{
       if(item.area){
         const area=item.area, claim=run.claims[claimKey(area)], here=deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area));

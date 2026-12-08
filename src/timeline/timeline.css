@@ -57,3 +57,6 @@
 @keyframes tl-pulse{50%{box-shadow:0 0 0 6px #8fd16a22}}
 .tl-bar-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
 
+
+/* Shown when your current trainer is out of view */
+.tl-current-cue{position:absolute;z-index:6;top:10px;left:50%;translate:-50% 0;border-radius:16px;background:#2f4232;border-color:#6d9a5c;color:var(--sage);box-shadow:0 6px 16px #0a110b80;animation:back-in .2s ease-out}

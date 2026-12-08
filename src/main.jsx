@@ -2,6 +2,7 @@ import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {effectiveness,familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
+import {recordVisit,remember,usePrevious} from './trail';
 import {setNodeBattle} from './lyne';
 import {activeProfile,attemptForSave,correctionOf,currentAttempt,findAttempt,observe,trackEncounters,undoCorrection,updateLynes,updateRun} from './workspace';
 import {RuleNotices,UndoToast} from './rule-notices';
@@ -71,6 +72,20 @@ function Navigation({page}) {
     </dialog></>;
 }
 
+/** Name of a page from its address, for "Back to …". */
+function pageLabel(hash) {
+  const [page,id]=hash.replace(/^#\//,'').split('/').map(decodeURIComponent);
+  if(page==='trainer')return trainers.find(t=>t.id===id)?.name||'trainer';
+  if(page==='route')return areas.find(a=>a.id===id)?.name||'route';
+  if(id&&['pokemon','item'].includes(page))return id;
+  return menu.find(([key])=>key===page)?.[1]||(page==='credits'?'Credits':'Run overview');
+}
+function BackButton({page}) {
+  const prev=usePrevious(page);
+  if(!prev)return null;
+  return <button type="button" className="back-button" onClick={()=>window.history.back()} title={'Back to '+pageLabel(prev.hash)+' (where you left off)'}>
+    <span aria-hidden="true">←</span> <span className="back-to">{pageLabel(prev.hash)}</span></button>;
+}
 function ReferencePage({page,name}) {
   const isPokemon=page==='pokemon', spec=isPokemon?speciesFor(name):null;
   const links=areas.filter(a=>isPokemon ? a.methods.some(m=>m.slots.some(s=>keyOf(speciesFor(s.species)?.name||s.species)===keyOf(name)))||a.specials.some(s=>keyOf(s.species)===keyOf(name)) : a.items.some(item=>keyOf(item.name)===keyOf(name)));
@@ -117,8 +132,18 @@ function Main({store}) {
   const activeLyne=lyneForKey(ws,lineKey), liveLyne=lyneForKey(ws,liveKey);
   const planned=activeLyne?.nodes||[];
   useEffect(()=>{
-    const listener=()=>{setPage(location());window.scrollTo(0,0);};
-    window.addEventListener('hashchange',listener);return()=>window.removeEventListener('hashchange',listener);
+    const listener=()=>{
+      const back=recordVisit();
+      setPage(location());
+      // Coming back restores where you were; a new page starts at the top.
+      const y=back?back.scroll:0;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,y)));
+    };
+    recordVisit();
+    let timer;
+    const onScroll=()=>{clearTimeout(timer);timer=setTimeout(()=>remember('scroll',window.scrollY),150);};
+    window.addEventListener('scroll',onScroll,{passive:true});
+    window.addEventListener('hashchange',listener);return()=>{window.removeEventListener('hashchange',listener);window.removeEventListener('scroll',onScroll);};
   },[]);
   useEffect(()=>{setActions({});},[crit]);
   useEffect(()=>{
@@ -225,7 +250,7 @@ function Main({store}) {
   else if(page==='credits')body=<Credits/>;
   else if(['pokemon','item'].includes(page)&&id)body=<ReferencePage {...{page}} name={id}/>;
   else body=<Heading title="Page unavailable"><a href={pathFor('overview')}>Run overview</a></Heading>;
-  return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a><ProfileChip ws={ws} live={feed.label!=='Connected'||!battle?'off':following?'tracking':'elsewhere'}/></header>
+  return <><header className="shell"><div className="shell-left"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a><BackButton page={page+'/'+id+'/'+sub}/></div><ProfileChip ws={ws} live={feed.label!=='Connected'||!battle?'off':following?'tracking':'elsewhere'}/></header>
     <Navigation page={page}/><main className={page==='planner'?'full-tab':undefined}><RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>
       <ConnectionNotice watch={connection.watch} dismiss={connection.dismiss}/>
       <RuleNotices run={displayRun} change={change} active={attempt.status==='active'}/>{body}</main>

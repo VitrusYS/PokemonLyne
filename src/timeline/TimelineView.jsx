@@ -8,6 +8,7 @@ import {EncounterNode,TrainerTile,encounterGroups,isDupe,typeBackground,withEnco
 import {Sprite,TrainerArt} from '../shared';
 import {layoutEntries,progressX,splitMarks,totalWidth} from '../timelineLayout';
 import {TimelineBar} from './TimelineBar';
+import {recall,remember} from '../trail';
 
 const GAP=120, HEIGHT=186;
 const WIDTH={trainer:312,open:400,done:260};
@@ -101,8 +102,10 @@ function Canvas({run}) {
   const totalRef=useRef(0), countRef=useRef(1);
   totalRef.current=total;countRef.current=placed.length;
   const rf=useReactFlow(), wrap=useRef(), [view,setView]=useState({x0:0,x1:1}), [level,setLevel]=useState('near');
+  const saveTimer=useRef();
   const update=useCallback(vp=>{
     const w=wrap.current?.clientWidth||1;
+    clearTimeout(saveTimer.current);saveTimer.current=setTimeout(()=>remember('timeline',vp),200);
     setView({x0:-vp.x/vp.zoom,x1:(w-vp.x)/vp.zoom});
     setLevel(levelFor(vp.zoom));
     // Far-out labels and split labels scale against the zoom so they stay readable.
@@ -115,11 +118,18 @@ function Canvas({run}) {
     rf.setViewport({x:-x*zoom+w/2,y:h/2-HEIGHT/2*zoom,zoom},{duration:smooth?350:0});
   },[rf]);
   // Start centred on the player's progress.
-  useEffect(()=>{const t=setTimeout(()=>{const w=wrap.current?.clientWidth||1,h=wrap.current?.clientHeight||1,zoom=0.8;rf.setViewport({x:-progress*zoom+w/2,y:h/2-HEIGHT/2*zoom,zoom});update(rf.getViewport());},30);return()=>clearTimeout(t);},[]);
+  // Coming back restores where you were; otherwise start centred on your progress.
+  useEffect(()=>{const t=setTimeout(()=>{
+    const saved=recall('timeline'), w=wrap.current?.clientWidth||1,h=wrap.current?.clientHeight||1,zoom=0.8;
+    rf.setViewport(saved||{x:-progress*zoom+w/2,y:h/2-HEIGHT/2*zoom,zoom});update(rf.getViewport());
+  },30);return()=>clearTimeout(t);},[]);
+  const away=progress<view.x0||progress>view.x1;
   return <div className="tl-view">
     <TimelineBar placed={placed} marks={marks} progress={progress} total={total} view={view} onGo={go} next={next}/>
     <div className="tl-canvas" ref={wrap} data-level={level}>
-      <Level.Provider value={level}><ReactFlow nodes={nodes} edges={[]} nodeTypes={nodeTypes} onMove={(_,vp)=>update(vp)} onInit={i=>update(i.getViewport())}
+      {away&&next&&<button className="tl-current-cue" onClick={()=>go(progress)}>{progress<view.x0?'← ':''}Back to {next.name}{progress>view.x1?' →':''}</button>}
+      <Level.Provider value={level}><ReactFlow nodes={nodes} edges={[]} nodeTypes={nodeTypes} onMove={(_,vp)=>update(vp)}
+        onNodeClick={(e)=>{const a=e.target.closest?.('a[href]');if(a){e.preventDefault();window.location.hash=a.getAttribute('href').slice(1);}}} onInit={i=>update(i.getViewport())}
         nodesDraggable={false} nodesConnectable={false} elementsSelectable={false} panOnDrag zoomOnScroll zoomOnPinch zoomOnDoubleClick={false}
         minZoom={0.04} maxZoom={1.4} onlyRenderVisibleElements className="dark" proOptions={{hideAttribution:false}}
         translateExtent={[[-2000,-HEIGHT*4],[total+2000,HEIGHT*5]]}/></Level.Provider>
