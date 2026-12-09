@@ -262,6 +262,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     };
     setMenu({x:e.clientX,y:e.clientY,items:[
       textual&&!lyne.readOnly&&{label:'Edit',hint:'double-click',onSelect:()=>setEditing(a.id)},
+      a.kind==='text'&&{label:'Fit frame to text',disabled:!a.size,onSelect:()=>save({size:undefined})},
       textual&&{custom:<Style/>},
       textual&&'divider',
       {label:'Bring to front',onSelect:()=>save({z:Math.max(0,...zs)+1})},
