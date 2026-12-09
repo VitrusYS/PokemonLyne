@@ -13,8 +13,10 @@ export type Annotation = {
   pos: Pos;
   size?: { w: number; h: number };
   text?: string;
-  /** Picture file name inside the chosen picture folder. */
+  /** Picture: a file name in the picture folder, or "cache:<id>" for one kept inside the app. */
   file?: string;
+  /** A web link to the picture, used instead of `file`. */
+  url?: string;
 };
 /** `parent: 'start'` = the first turn after the start node. */
 export type LyneNode = PlanNode & { pos?: Pos };

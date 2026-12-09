@@ -30,3 +30,12 @@ test('pictures are written into the folder and read back; missing files give not
   assert.match((await pictureUrl(folder, name))!, /^blob:/);
   assert.equal(await pictureUrl(folder, 'gone.png'), undefined);
 });
+
+import { pictureLink, PICTURE_TYPES } from '../src/pictures';
+test('picture links accept web addresses and image data only', () => {
+  assert.equal(pictureLink(' https://example.com/a.gif '), 'https://example.com/a.gif');
+  assert.equal(pictureLink('javascript:alert(1)'), undefined);
+  assert.equal(pictureLink('C:\\Users\\me\\pic.png'), undefined);
+  assert.ok(pictureLink('data:image/png;base64,AAAA'));
+  assert.ok(PICTURE_TYPES.test('team.GIF') && !PICTURE_TYPES.test('notes.txt'));
+});
