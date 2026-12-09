@@ -136,11 +136,30 @@ export const NoteNode=memo(function NoteNode({data,selected}) {
     <button className="minimal lyne-remove nodrag" aria-label="Remove note" onClick={remove}>✕</button>
   </div>;
 });
+/**
+ * Text on the canvas. Without a saved size the frame hugs the text; after a double-click the
+ * frame can be resized, and the text then wraps inside it ("Fit frame to text" undoes that).
+ */
 export const TextNode=memo(function TextNode({data}) {
   const {annotation,save,remove}=useAnnotation(data), edit=useEditing(data);
-  return <div ref={edit.box} className="lyne-annotation lyne-text" data-editing={edit.editing||undefined} onDoubleClick={edit.start} style={textStyle(annotation)}>
-    <input className={edit.editing?'nodrag':''} readOnly={!edit.editing} aria-label="Text (double-click to edit)" defaultValue={annotation.text} placeholder="Double-click to write" size={Math.max(6,(annotation.text||'').length)}
-      onBlur={e=>{edit.stop();if(e.target.value!==annotation.text)save({text:e.target.value});}} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/>
+  const [draft,setDraft]=useState(annotation.text||''), [framing,setFraming]=useState(false);
+  useEffect(()=>{if(!edit.editing)setDraft(annotation.text||'');},[annotation.text]);
+  useEffect(()=>{if(edit.editing)setFraming(true);},[edit.editing]);
+  // The frame handles stay after typing ends, until a click somewhere else.
+  useEffect(()=>{
+    if(!framing)return;
+    const away=e=>{if(!edit.box.current?.contains(e.target))setFraming(false);};
+    window.addEventListener('pointerdown',away,true);
+    return()=>window.removeEventListener('pointerdown',away,true);
+  },[framing]);
+  const sized=!!annotation.size;
+  return <div ref={edit.box} className="lyne-annotation lyne-text" data-editing={edit.editing||undefined} data-sized={sized||undefined}
+    onDoubleClick={edit.start} style={{...textStyle(annotation),...(sized?{width:annotation.size.w,height:annotation.size.h}:{})}}>
+    <NodeResizer isVisible={framing} minWidth={40} minHeight={24} handleStyle={{width:11,height:11,borderRadius:3}} onResizeEnd={(_,r)=>save({size:{w:Math.round(r.width),h:Math.round(r.height)}})}/>
+    <div className="lyne-text-shown" aria-hidden={edit.editing||undefined}>{draft||<span className="lyne-text-placeholder">Double-click to write</span>}{draft.endsWith('\n')?'\u00a0':''}</div>
+    <textarea className={edit.editing?'nodrag nowheel':''} readOnly={!edit.editing} aria-label="Text (double-click to edit)" value={draft} tabIndex={edit.editing?0:-1}
+      onChange={e=>setDraft(e.target.value)} onBlur={()=>{edit.stop();if(draft!==(annotation.text||''))save({text:draft});}}
+      onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();e.currentTarget.blur();}}}/>
     <button className="minimal lyne-remove nodrag" aria-label="Remove text" onClick={remove}>✕</button>
   </div>;
 });
