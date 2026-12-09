@@ -17,16 +17,18 @@ import {planFor} from './planFor';
 import {planTurn} from '../battle-pages';
 import {aiOdds} from '../calculator';
 import {openDatabase} from '../storage';
-import {chooseFolder,folderHandle,pictureSupport,pictureUrl,savePicture} from '../pictures';
+import {cachePicture,cachedPictureUrl,chooseFolder,folderHandle,isCached,pictureLink,pictureSupport,pictureUrl,PICTURE_TYPES} from '../pictures';
+import {PicturePicker} from './PicturePicker';
 
 let database;
 const db=()=>(database??=openDatabase());
-/** Fits a picture into 360×360 at most, keeping its shape. */
-function imageSize(file) {
+/** Fits a picture (a file or a link) into 360×360 at most, keeping its shape. */
+function imageSize(source) {
   return new Promise(resolve=>{
-    const img=new Image(), url=URL.createObjectURL(file);
-    img.onload=()=>{const k=Math.min(1,360/Math.max(img.naturalWidth,img.naturalHeight));resolve({w:Math.round(img.naturalWidth*k),h:Math.round(img.naturalHeight*k)});URL.revokeObjectURL(url);};
-    img.onerror=()=>{resolve({w:320,h:220});URL.revokeObjectURL(url);};
+    const img=new Image(), own=typeof source!=='string', url=own?URL.createObjectURL(source):source;
+    const done=size=>{resolve(size);if(own)URL.revokeObjectURL(url);};
+    img.onload=()=>{const k=Math.min(1,360/Math.max(img.naturalWidth,img.naturalHeight));done({w:Math.round(img.naturalWidth*k),h:Math.round(img.naturalHeight*k)});};
+    img.onerror=()=>done({w:320,h:220});
     img.src=url;
   });
 }
@@ -94,7 +96,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   for(const n of nodes)if(n.measured&&n.id!==expandedFlowId)sizes.current.set(n.id,{w:n.measured.width,h:n.measured.height});
   // Actions picked in the focused node, one per side; together they make the ghost next turn(s).
   const [picks,setPicks]=useState({});
-  const [menu,setMenu]=useState(null),[editing,setEditing]=useState(null);
+  const [menu,setMenu]=useState(null),[editing,setEditing]=useState(null),[pictures,setPictures]=useState(false);
   const placeAt=useRef(null);
   const ghostSource=expanded&&lynes.find(l=>l.id===expanded.lyneId);
   const {ghosts,ghostError}=useMemo(()=>{
@@ -106,7 +108,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     return {ghostError:'',ghosts:turn.result.map((node,i)=>({lyneId:ghostSource.id,parentId:expanded.nodeId,node,pos:snap(spots[i],GRID,grid)}))};
   },[ghostSource,expanded,picks,grid]);
   const flow=useMemo(()=>buildFlow(shown,focus,copied,expanded,{dw,dh,base:base.current},sizes.current,loaded,ghosts,editing),[shown,focus,copied,expanded,dw,dh,loaded,ghosts,editing]);
-  const rf=useReactFlow(), wrapper=useRef(), fileInput=useRef();
+  const rf=useReactFlow(), wrapper=useRef();
   const [folder,setFolder]=useState(null),[folderVersion,setFolderVersion]=useState(0);
   useEffect(()=>{if(pictureSupport())db().then(d=>folderHandle(d,false)).then(h=>h&&setFolder(h)).catch(()=>{});},[]);
   // Keep selection and measured sizes when the lynes change, so nothing jumps.
@@ -163,10 +165,12 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     toggleLoaded:lyne=>toggleLoaded(lyne),
     takeStateFrom:lyne=>{setTakeInto(lyne.id);setMessage('');},
     checkReady:lyne=>readiness(lyne.start.battle.team,party,lyne.start.battle.active??0),
-    pictureFor:async name=>{
-      if(!name)return undefined;
+    pictureFor:async a=>{
+      if(a.url)return pictureLink(a.url);
+      if(!a.file)return undefined;
+      if(isCached(a.file))return cachedPictureUrl(await db(),a.file);
       const h=folder??(pictureSupport()?await folderHandle(await db(),false):undefined);
-      return h?pictureUrl(h,name):undefined;
+      return h?pictureUrl(h,a.file):undefined;
     },
     chooseFolder:()=>pickFolder(),
   };
@@ -203,19 +207,49 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     if(!pictureSupport()){setMessage('Pictures need Chrome or Edge (folder access).');return undefined;}
     try{const h=await chooseFolder(await db());setFolder(h);setFolderVersion(v=>v+1);return h;}catch{return undefined;}
   }
-  async function addPicture(file,at=placeAt.current) {
-    placeAt.current=null;
+  // Pictures: a file from anywhere is kept inside the app, a link stays a link, and a picture
+  // from the chosen folder is referenced by its file name.
+  function openPictures(at) {
+    if(!targetLyne()){setMessage('Create a start node first; pictures belong to a lyne.');return;}
+    placeAt.current=at??null;
+    setPictures(true);
+  }
+  function placePicture(fields,size,at) {
     const id=targetLyne();
     if(!id){setMessage('Create a start node first; pictures belong to a lyne.');return;}
-    let h=folder??await folderHandle(await db(),true);
-    if(!h)h=await pickFolder();
-    if(!h)return;
-    setFolder(h);
+    const c=at??center();
+    updateLyne(id,l=>upsertAnnotation(l,{id:crypto.randomUUID(),kind:'image',pos:snap({x:c.x-size.w/2,y:c.y-size.h/2},GRID,grid),size,...fields},now()));
+  }
+  const takePlace=()=>{const at=placeAt.current;placeAt.current=null;setPictures(false);return at??undefined;};
+  async function addPictureFile(file,at=takePlace()) {
+    if(!file?.type?.startsWith('image/')){setMessage('That file is not a picture.');return;}
     try{
-      const [name,size]=await Promise.all([savePicture(h,file),imageSize(file)]);
-      const c=at??center();
-      updateLyne(id,l=>upsertAnnotation(l,{id:crypto.randomUUID(),kind:'image',pos:snap({x:c.x-size.w/2,y:c.y-size.h/2},GRID,grid),size,file:name,text:file.name},now()));
-    }catch{setMessage('The picture could not be saved in the folder.');}
+      const [ref,size]=await Promise.all([db().then(d=>cachePicture(d,file)),imageSize(file)]);
+      placePicture({file:ref,text:file.name||'Picture'},size,at);
+    }catch{setMessage('The picture could not be saved.');}
+  }
+  async function addPictureLink(url) {
+    const at=takePlace();
+    placePicture({url,text:url},await imageSize(url),at);
+  }
+  async function addFolderPicture(name) {
+    const at=takePlace();
+    try{placePicture({file:name,text:name},await imageSize(await (await folder.getFileHandle(name)).getFile()),at);}
+    catch{setMessage('That picture could not be opened.');}
+  }
+  // Paste (Ctrl+V) or drop a picture straight onto the canvas.
+  function pastePicture(e) {
+    if(e.target.closest?.('input,textarea,[contenteditable]'))return;
+    const file=[...(e.clipboardData?.files??[])].find(f=>f.type.startsWith('image/'));
+    const text=e.clipboardData?.getData('text');
+    if(file){e.preventDefault();addPictureFile(file,undefined);}
+    else if(text&&pictureLink(text)&&PICTURE_TYPES.test(new URL(pictureLink(text),location.href).pathname)){e.preventDefault();placeAt.current=null;addPictureLink(pictureLink(text));}
+  }
+  function dropPicture(e) {
+    const file=[...(e.dataTransfer?.files??[])].find(f=>f.type.startsWith('image/'));
+    if(!file)return;
+    e.preventDefault();
+    addPictureFile(file,rf.screenToFlowPosition({x:e.clientX,y:e.clientY}));
   }
   function addAnnotation(kind,at) {
     const id=targetLyne();
@@ -236,7 +270,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
       'divider',
       {label:'Add note here',onSelect:()=>addAnnotation('note',at)},
       {label:'Add text here',onSelect:()=>addAnnotation('text',at)},
-      {label:'Add picture here',onSelect:()=>{if(!pictureSupport()){setMessage('Pictures need Chrome or Edge (folder access).');return;}placeAt.current=at;fileInput.current.click();}},
+      {label:'Add picture here',onSelect:()=>openPictures(at)},
       'divider',
       {label:'Snap to grid',checked:grid,onSelect:()=>update(w=>setPlannerSettings(w,profile.id,{grid:!grid}))},
       {label:'Fit view',onSelect:()=>rf.fitView({padding:0.2,maxZoom:1,duration:400})},
@@ -305,7 +339,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const editFocus=fn=>focusLyne&&!focusLyne.readOnly&&updateLyne(focusLyne.id,l=>setNodeBattle(l,focus.nodeId,fn(nodeBattle(l,focus.nodeId)),now()));
   return <PlannerActions.Provider value={actions}>
     <div className="planner-layout" data-drawer={drawer||undefined}>
-    <div className="planner-canvas" ref={wrapper} data-taking={takeInto||undefined}>
+    <div className="planner-canvas" ref={wrapper} data-taking={takeInto||undefined} onPaste={pastePicture} onDragOver={e=>{if([...e.dataTransfer.items].some(i=>i.type.startsWith('image/')))e.preventDefault();}} onDrop={dropPicture} tabIndex={-1}>
       <TeamDrawer open={drawer} setOpen={setDrawer} lyne={focusLyne} battle={focusBattle} isStart={focus?.nodeId==='start'} readOnly={focusLyne?.readOnly}
         onActive={i=>editFocus(b=>sendIn(b,'player',i))}
         onAdd={mon=>focusBattle.team.length>=6?setMessage('The team is full. Move one Pokémon to the box first (↓).'):editFocus(b=>({...b,team:[...b.team,structuredClone(mon)]}))}
@@ -335,9 +369,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
           <button className="primary" onClick={()=>setPicker(true)}>New start node</button>
           <button onClick={()=>addAnnotation('note')}>Add note</button>
           <button onClick={()=>addAnnotation('text')}>Add text</button>
-          <button onClick={()=>pictureSupport()?fileInput.current.click():setMessage('Pictures need Chrome or Edge (folder access).')}
-            title={folder?'Saved in folder “'+folder.name+'”':'You will be asked for a folder to keep pictures in'}>Add picture</button>
-          <input ref={fileInput} type="file" accept="image/*" hidden onChange={e=>{const f=e.target.files?.[0];if(f)addPicture(f);e.target.value='';}}/>
+          <button onClick={()=>openPictures()}>Add picture</button>
           <label className="toggle"><input type="checkbox" checked={grid} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{grid:e.target.checked}))}/>Snap to grid</label>
           <button onClick={()=>setLibrary(v=>!v)} aria-expanded={library}>Library</button>
           <label className="toggle" title={'Show only lynes loaded into attempt '+attempt.number}><input type="checkbox" checked={onlyLoaded} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{onlyLoaded:e.target.checked}))}/>Only loaded</label>
@@ -347,7 +379,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
               <button onClick={()=>setImporting(v=>!v)} aria-expanded={importing}>Import…</button>
               <button onClick={downloadLibrary} disabled={!lynes.length}>Export all lynes</button>
               <label className="toggle" title="Off: move lists only offer what the Pokémon can learn by its level (Run & Bun learnsets, incl. earlier evolutions)"><input type="checkbox" checked={!!profile.planner?.anyMove} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{anyMove:e.target.checked}))}/>Allow any move</label>
-              {pictureSupport() && <button onClick={pickFolder} title="Folder for pictures on the canvas">{folder?'Picture folder: '+folder.name:'Choose picture folder…'}</button>}
+              {pictureSupport() && <button onClick={pickFolder} title="Folder whose pictures show in Add picture">{folder?'Picture folder: '+folder.name:'Choose picture folder…'}</button>}
             </div>
           </details>
           {message && <span className="muted planner-message" role="status">{message}<button className="minimal" aria-label="Dismiss" onClick={()=>setMessage('')}>✕</button></span>}
@@ -364,6 +396,8 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
       </ReactFlow>
       <TrainerPicker run={run} open={picker} onPick={pick} onClose={()=>{setPicker(false);placeAt.current=null;}}/>
       {menu && <ContextMenu {...menu} onClose={closeMenu}/>}
+      {pictures && <PicturePicker folder={folder} onFile={f=>addPictureFile(f)} onLink={addPictureLink} onFolderPicture={addFolderPicture}
+        onChooseFolder={pickFolder} onClose={()=>{setPictures(false);placeAt.current=null;}}/>}
       <LibraryPanel open={library} onClose={()=>setLibrary(false)} lynes={lynes} loaded={loaded} attempt={attempt} onShow={show} onToggle={toggleLoaded} recorded={recorded} onOpenRecorded={openRecorded}/>
     </div>
     <EnemyColumn lyne={focusLyne} battle={focusBattle} readOnly={focusLyne?.readOnly} onPick={i=>editFocus(b=>sendIn(b,'foe',i))}/>
