@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {isEliteFour,leagueHidden,ivTone,levelCapFor,natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
 import {computeStats} from './stats';
-import {deathLocation,fightReplays} from './fightReplay';
+import {deathLocation,fightReplays,wildDeathReplays} from './fightReplay';
 import {hasOpenEncounters,methodAccess} from './access';
 import {useConfirm} from './profile-pages';
 import {MatchupPanel,useMatchups} from './matchup-panel';
@@ -224,9 +224,9 @@ function ReplaySide({mon}) {
   return <td><span className="replay-mon"><Sprite name={mon.species}/><span>{sideName(mon)}</span>
     <span className="replay-hp" data-low={mon.hp<=25||undefined} data-out={mon.hp<=0||undefined}><span style={{width:mon.hp+'%'}}/></span><small>{mon.hp}%</small></span></td>;
 }
-/** The trainer's recorded fights; one opens as a turn list. `focus` = "death-<monId>" opens that death's turn. */
-function FightHistory({run,trainer,focus,openTurn}) {
-  const replays=fightReplays(run,trainer.id);
+const plural=(n,word)=>`${n} ${word}${n>1?'s':''}`;
+/** Recorded fights as chips; one opens as a turn list. `focus` = "death-<monId>" opens that death's turn. */
+function ReplayList({replays,focus,openTurn,label,result,foeName}) {
   const target=focus?.startsWith('death-')?deathLocation(replays,focus.slice(6)):undefined;
   const [open,setOpen]=useState(target?target.fight:-1);
   const table=useRef(null);
@@ -237,10 +237,9 @@ function FightHistory({run,trainer,focus,openTurn}) {
   },[open,focus]);
   if(!replays.length)return null;
   const replay=replays[open];
-  return <section className="fight-history">
-    <div className="fight-record">{replays.map(({fight:f,index})=><button type="button" key={index} data-result={f.result} aria-pressed={open===index} onClick={()=>setOpen(open===index?-1:index)}>
-      {f.result==='won'?'Won':'Lost'} · {fightDate(f.at)}{f.turns?` · ${f.turns} turn${f.turns>1?'s':''}`:''}{f.deaths!==undefined?` · ${f.deaths?f.deaths+' death'+(f.deaths>1?'s':''):'no deaths'}`:''}</button>)}</div>
-    {replay&&<div className="panel replay" ref={table}>{replay.turns.length?<table className="replay-table"><thead><tr><th>Turn</th><th>You</th><th>{trainer.name}</th><th>What happened</th><th></th></tr></thead><tbody>
+  return <>
+    <div className="fight-record">{replays.map(r=><button type="button" key={r.index} data-result={result(r)} aria-pressed={open===r.index} onClick={()=>setOpen(open===r.index?-1:r.index)}>{label(r)}</button>)}</div>
+    {replay&&<div className="panel replay" ref={table}>{replay.turns.length?<table className="replay-table"><thead><tr><th>Turn</th><th>You</th><th>{foeName(replay)}</th><th>What happened</th><th></th></tr></thead><tbody>
       {replay.turns.map(row=>{
         const focused=target&&open===target.fight&&row.deaths.some(d=>'death-'+d.monId===focus);
         return <tr key={row.node.id} data-death={row.deaths.length||undefined} data-focus={focused||undefined}>
@@ -248,8 +247,24 @@ function FightHistory({run,trainer,focus,openTurn}) {
           <td><ul className="replay-events">{row.events.map((e,i)=><li key={i}>{e}</li>)}
             {row.deaths.map(d=><li key={d.monId} className="replay-death">{d.nickname||d.species} fainted{d.killer?` · ${d.killer.species}${d.killer.move?' ('+d.killer.move+')':''}`:''}</li>)}</ul></td>
           <td><button type="button" className="minimal" onClick={()=>openTurn(row.node)}>Calculator</button></td></tr>;
-      })}</tbody></table>:<p className="muted">No turns were recorded for this fight.</p>}</div>}
-  </section>;
+      })}</tbody></table>:<p className="muted">No turns were recorded for this fight{replay.deaths.length?` · ${replay.deaths.map(d=>`${d.nickname||d.species} fainted${d.killer?' to '+d.killer.species+(d.killer.move?' ('+d.killer.move+')':''):''}`).join(', ')}`:''}.</p>}</div>}
+  </>;
+}
+/** The trainer's recorded fights. */
+function FightHistory({run,trainer,focus,openTurn}) {
+  const replays=fightReplays(run,trainer.id);
+  if(!replays.length)return null;
+  return <section className="fight-history"><ReplayList replays={replays} focus={focus} openTurn={openTurn} foeName={()=>trainer.name} result={r=>r.fight.result}
+    label={({fight:f})=>`${f.result==='won'?'Won':'Lost'} · ${fightDate(f.at)}${f.turns?` · ${plural(f.turns,'turn')}`:''}${f.deaths!==undefined?` · ${f.deaths?plural(f.deaths,'death'):'no deaths'}`:''}`}/></section>;
+}
+/** Wild battles on this route where one of your Pokémon died. */
+function WildDeaths({run,area,focus,openTurn}) {
+  const replays=wildDeathReplays(run,claimKey(area));
+  if(!replays.length)return null;
+  const wildName=r=>r.foe?'Wild '+r.foe:'Wild Pokémon';
+  return <section className="panel fight-history"><header><h2>Deaths in wild battles</h2></header>
+    <ReplayList replays={replays} focus={focus} openTurn={openTurn} foeName={wildName} result={()=>'lost'}
+      label={r=>`${wildName(r)} · ${fightDate(r.at)} · ${r.deaths.map(d=>d.nickname||d.species).join(', ')}`}/></section>;
 }
 export function TrainerPage({trainer,run,change,openCalculator,focus,openTurn}) {
   const index=trainers.indexOf(trainer);
@@ -289,7 +304,7 @@ function levelRange(method) {
   const lo=Math.min(...method.slots.map(s=>s.minLevel??Infinity)), hi=Math.max(...method.slots.map(s=>s.maxLevel??-Infinity));
   return Number.isFinite(lo)&&Number.isFinite(hi)?(lo===hi?`Lv. ${lo}`:`Lv. ${lo}–${hi}`):'';
 }
-export function RoutePage({area,run,change}) {
+export function RoutePage({area,run,change,focus,openTurn}) {
   const claimId=claimKey(area), claim=run.claims[claimId], areaIndex=areas.indexOf(area);
   const routeTrainers=trainers.filter(t=>keyOf(t.location)===keyOf(area.name));
   const [selected,setSelected]=useState('');
@@ -317,6 +332,7 @@ export function RoutePage({area,run,change}) {
           selected&&<div className="row"><strong>{selected}</strong>{isDupe(run,selected)&&<span className="warning-text">Duplicate family</span>}<button onClick={()=>apply('Caught')}>Caught</button><button onClick={()=>apply('Failed')}>Failed</button></div>}
         {dialog}
       </section>
+      <WildDeaths run={run} area={area} focus={focus} openTurn={openTurn}/>
       {area.items.length>0&&<section className="panel"><header><h2>Items</h2></header><ul className="route-items">{area.items.map(item=><li key={item.id}><label data-collected={run.collected[item.id]||undefined}>
         <input type="checkbox" checked={!!run.collected[item.id]} onChange={e=>{const checked=e.target.checked;change(r=>({...r,collected:{...r.collected,[item.id]:checked}}));}}/>
         <ItemArt name={item.name}/><strong>{item.name}</strong><small>{item.hint}</small></label></li>)}</ul></section>}

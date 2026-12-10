@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMon, type Battle, type Mon } from '../src/engine';
-import { deathLocation, fightReplays } from '../src/fightReplay';
+import { deathLocation, fightReplays, wildDeathReplays } from '../src/fightReplay';
 import { recordBattle } from '../src/runEvents';
 import { emptyRun } from '../src/workspace';
 
@@ -100,4 +100,37 @@ test('a finished trainer fight keeps the game session it was watched in', () => 
   const exit = { ...battle(t, [], 1, 'sess'), liveInfo: { session: 'sess', sequence: 9, phase: 'outside', unknown: [], warnings: [], ending: { battleType: 'trainer', team: t, foes: [{ ...f[0], hp: 0 }] } } } as any;
   run = recordBattle(run, exit, { trainerId: 'calvin' }, 2000);
   assert.equal((run.events?.[0] as any).session, 'sess');
+});
+
+test('wild battles where a Pokémon died on a route become replays, matched by time; others are left out', () => {
+  const t = [mon('Treecko', 'p1'), mon('Wurmple', 'p2')], f = [mon('Zigzagoon', 'w1')];
+  const wild = (b: Battle) => ({ ...b, liveInfo: { ...b.liveInfo, battleType: 'wild' } }) as Battle;
+  const run = {
+    ...emptyRun(),
+    deaths: {
+      p1: { monId: 'p1', species: 'Treecko', level: 12, at: 3200, areaKey: 'route102', turn: 2, killer: { species: 'Zigzagoon', move: 'Headbutt' } },
+      p2: { monId: 'p2', species: 'Wurmple', level: 12, at: 90000, areaKey: 'route103' },
+      p3: { monId: 'p3', species: 'Ralts', level: 12, at: 3300, areaKey: 'route102', trainerId: 'calvin' },
+      p4: { monId: 'p4', species: 'Seedot', level: 12, at: 3300, areaKey: 'route102', illegal: 'dupe-catch' },
+    },
+    recorded: {
+      a: [
+        node('a1', wild(battle(t, f, 1)), 1000, [], 'wild:zigzagoon'),
+        node('a2', wild(battle(t, [{ ...f[0], hp: 70 }], 2)), 2000, ['Treecko · Pound'], 'wild:zigzagoon'),
+        node('a3', wild(battle([{ ...t[0], hp: 0 }, t[1]], [{ ...f[0], hp: 70 }], 3)), 3100, ['Zigzagoon · Headbutt'], 'wild:zigzagoon'),
+      ],
+      b: [node('b1', wild(battle(t, f, 1)), 20000, [], 'wild:zigzagoon')],
+    },
+  } as any;
+  const replays = wildDeathReplays(run, 'route102');
+  assert.equal(replays.length, 1);
+  assert.equal(replays[0].foe, 'Zigzagoon');
+  assert.deepEqual(replays[0].turns.map((r) => r.node.id), ['a1', 'a2', 'a3']);
+  assert.deepEqual(replays[0].turns[2].deaths.map((d) => d.monId), ['p1']);
+  assert.deepEqual(deathLocation(replays, 'p1'), { fight: 0, turn: 2 });
+  // A wild death without a recording still gets an entry, with no turns.
+  const unrecorded = wildDeathReplays(run, 'route103');
+  assert.equal(unrecorded.length, 1);
+  assert.deepEqual(unrecorded[0].deaths.map((d) => d.monId), ['p2']);
+  assert.equal(unrecorded[0].turns.length, 0);
 });
