@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {choices, fields, gen, ivTone, keyOf, levelCapFor, natureTitle, natureTone, statLabels} from './catalog';
+import {areas, choices, claimKey, fields, gen, ivTone, keyOf, levelCapFor, natureTitle, natureTone, statLabels} from './catalog';
 import {MovePicker, NumberField, safePokemon} from './calculator';
 import {makeMon} from './engine';
 import {useConfirm} from './profile-pages';
@@ -8,6 +8,8 @@ import {Heading, ItemArt, Sprite, colorStyle, pathFor} from './shared';
 
 const BOXES = 14, SLOTS = 30;
 const isManual = mon => !String(mon.id).startsWith('live-');
+/** The route a wild-battle death happened on (its area key is the route's claim key). */
+const areaOfDeath = death => death.areaKey ? areas.find(a => claimKey(a) === death.areaKey) : undefined;
 const date = time => new Date(time).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
 
 /** Places boxed Pokémon into their in-game box/slot; hand-added ones fill free slots of box 1. */
@@ -81,7 +83,7 @@ function MonDetails({mon, run, change, inParty, partyFull, confirm}) {
         <div className="death-note">
           <strong>Dead</strong>
           <span>{death.illegal ? (death.illegal === 'dupe-catch' ? 'Duplicate catch' : 'Caught in a used area') + ` · ${date(death.at)}` : <>{death.killer ? `${death.killer.species}${death.killer.move ? ' · ' + death.killer.move : ''}${death.killer.trainerName ? ' (' + death.killer.trainerName + ')' : ''}` : 'Cause not recorded'} · {date(death.at)}</>}</span>
-          {!death.illegal && death.trainerId && <a className="button minimal" href={pathFor('trainer', death.trainerId, 'death-' + mon.id)}>See the fight</a>}
+          {!death.illegal && (death.trainerId || areaOfDeath(death)) && <a className="button minimal" href={death.trainerId ? pathFor('trainer', death.trainerId, 'death-' + mon.id) : pathFor('route', areaOfDeath(death).id, 'death-' + mon.id)}>See the fight</a>}
           <button className="minimal" onClick={async () => {
             const question = death.illegal
               ? `Bring ${name} back? It was marked dead because it was caught against the rules.`

@@ -238,7 +238,7 @@ function Main({store}) {
   else if(page==='routes')body=<AreaIndex/>;
   else if(page==='timeline')body=<Timeline run={displayRun} change={change}/>;
   else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer} focus={sub} openTurn={node=>load(node,trainer.id)}/>;
-  else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
+  else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change} focus={sub} openTurn={node=>load(node,node.key)}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
   else if(page==='live')body=<LivePage feed={connection.feed} {...{change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} lyne={liveLyne} load={node=>load(node,liveKey)}/>;
   else if(page==='calculator')body=<>{targetLyne&&<p className="calc-target" role="status"><span>Editing <b>{calcTarget.title}</b> of “{targetLyne.name}”. Changes are saved to the plan.</span><a className="button" href={pathFor('planner')}>Back to planner</a></p>}

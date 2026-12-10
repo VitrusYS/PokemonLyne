@@ -1,5 +1,5 @@
-// Turn-by-turn replays of recorded trainer fights: which recorded turns belong to which fight,
-// and on which turn each Pokémon died. Pure functions over RunData.
+// Turn-by-turn replays of recorded fights: which recorded turns belong to which trainer fight or
+// wild battle, and on which turn each Pokémon died. Pure functions over RunData.
 import type { Battle } from './engine';
 import type { Death, RunEvent } from './runEvents';
 import type { RunData } from './workspace';
@@ -18,9 +18,14 @@ export type ReplayTurn = {
   deaths: Death[];
 };
 export type FightReplay = { fight: FightEvent; index: number; turns: ReplayTurn[]; deaths: Death[] };
+/** A wild battle in which at least one of your Pokémon died. */
+export type WildReplay = { index: number; at: number; foe?: string; turns: ReplayTurn[]; deaths: Death[] };
+type Replay = { index: number; turns: ReplayTurn[]; deaths: Death[] };
 
 /** Slack between the fight's recorded start/end and the observations and deaths around it. */
 const SLACK = 5000;
+/** A death seen at a wild battle's exit can come a while after its last recorded turn. */
+const EXIT_SLACK = 30000;
 
 const sessionOf = (line: RecordedNode[]) => line[0]?.battle?.liveInfo?.session;
 
@@ -72,6 +77,29 @@ const side = (battle: Battle, which: 'player' | 'foe'): ReplaySide | undefined =
   };
 };
 
+/**
+ * Rows like the planner: the first observation is the start, every later one the state after the
+ * turn before it, with what changed during that turn. Deaths go on the turn they happened.
+ */
+function replayTurns(nodes: RecordedNode[], deaths: Death[]): ReplayTurn[] {
+  const turns: ReplayTurn[] = nodes.map((node, i) => ({
+    node,
+    turn: i ? (nodes[i - 1].battle.turn ?? i) : 0,
+    player: side(node.battle, 'player'),
+    foe: side(node.battle, 'foe'),
+    events: i ? (node.events ?? []) : [],
+    deaths: [],
+  }));
+  // A death is seen while the game still counts the turn it happened in. Deaths without a
+  // turn (seen only at the battle's exit) or past the last recorded turn go on the last row.
+  const last = turns.at(-1);
+  for (const death of deaths) {
+    const row = turns.find((t) => t.turn > 0 && t.turn === death.turn) ?? last;
+    row?.deaths.push(death);
+  }
+  return turns;
+}
+
 /** Every recorded fight against the trainer with its turns, oldest first. */
 export function fightReplays(run: RunData, trainerId: string): FightReplay[] {
   const fights = fightsFor(run, trainerId);
@@ -83,33 +111,49 @@ export function fightReplays(run: RunData, trainerId: string): FightReplay[] {
       for (const node of line) byTurn.set(node.battle.turn ?? 1, node);
     const deaths = deathsInFight(run, fight);
     const nodes = [...byTurn.entries()].sort((a, b) => a[0] - b[0]).map(([, node]) => node);
-    // Like the planner: the first observation is the start, every later one the state after the
-    // turn before it, with what changed during that turn.
-    const turns: ReplayTurn[] = nodes.map((node, i) => ({
-      node,
-      turn: i ? (nodes[i - 1].battle.turn ?? i) : 0,
-      player: side(node.battle, 'player'),
-      foe: side(node.battle, 'foe'),
-      events: i ? (node.events ?? []) : [],
-      deaths: [],
-    }));
-    // A death is seen while the game still counts the turn it happened in. Deaths without a
-    // turn (seen only at the battle's exit) or past the last recorded turn go on the last row.
-    const last = turns.at(-1);
-    for (const death of deaths) {
-      const row = turns.find((t) => t.turn > 0 && t.turn === death.turn) ?? last;
-      row?.deaths.push(death);
-    }
+    const turns = replayTurns(nodes, deaths);
     return { fight, index, turns, deaths };
   });
 }
 
 /** Where a death can be looked at: the fight it happened in and the recorded turn, if any. */
-export function deathLocation(replays: FightReplay[], monId: string) {
+export function deathLocation(replays: Replay[], monId: string) {
   for (const replay of replays) {
     if (!replay.deaths.some((d) => d.monId === monId)) continue;
     const turn = replay.turns.find((t) => t.deaths.some((d) => d.monId === monId));
     return { fight: replay.index, turn: turn?.turn };
   }
   return undefined;
+}
+
+/**
+ * Wild battles in the area where one of your Pokémon died, oldest first. Each death is matched to
+ * the recorded wild battle around its time; a death without a recording gets an entry of its own.
+ */
+export function wildDeathReplays(run: RunData, areaKey: string): WildReplay[] {
+  const deaths = Object.values(run.deaths ?? {}).filter((d) => !d.illegal && !d.trainerId && d.areaKey === areaKey);
+  if (!deaths.length) return [];
+  const lines = Object.values((run.recorded ?? {}) as Record<string, RecordedNode[]>).filter(
+    (line) => line.length && String(line[0].key).startsWith('wild:') && line[0].at !== undefined,
+  );
+  const groups = new Map<RecordedNode[] | Death, Death[]>();
+  for (const death of deaths) {
+    const line = lines
+      .filter((l) => l[0].at! - SLACK <= death.at && death.at <= (l.at(-1)!.at ?? l[0].at!) + EXIT_SLACK)
+      .sort((a, b) => b[0].at! - a[0].at!)[0];
+    const key = line ?? death;
+    groups.set(key, [...(groups.get(key) ?? []), death]);
+  }
+  return [...groups.entries()]
+    .map(([key, grouped]) => {
+      const line = Array.isArray(key) ? key : [];
+      const byTurn = new Map<number, RecordedNode>();
+      for (const node of line) byTurn.set(node.battle.turn ?? 1, node);
+      const nodes = [...byTurn.entries()].sort((a, b) => a[0] - b[0]).map(([, node]) => node);
+      const first = nodes[0]?.battle;
+      const foe = first?.foes?.[first.opponent]?.species ?? grouped.find((d) => d.killer)?.killer?.species;
+      return { at: line[0]?.at ?? Math.min(...grouped.map((d) => d.at)), foe, turns: replayTurns(nodes, grouped), deaths: grouped };
+    })
+    .sort((a, b) => a.at - b.at)
+    .map((replay, index) => ({ index, ...replay }));
 }
