@@ -26,7 +26,6 @@ export type RunStats = {
   furthest: number;
   /** Trainer wins per attempt, one decimal. */
   averageWins: number;
-  /** Milliseconds spent in watched trainer fights (from their first to their last update). */
   // Kept as direct fields for the overview tile and older callers.
   killers: Count[];
   deathAreas: Count[];

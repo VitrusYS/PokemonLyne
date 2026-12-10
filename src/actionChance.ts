@@ -1,5 +1,6 @@
-// Whether a Pokémon gets to act this turn because of its status: asleep (counter read from the
-// game), frozen (20% thaw per turn) or paralyzed (25% full paralysis).
+// Whether a Pokémon gets to act this turn because of its status: recharging (Hyper Beam and
+// friends), asleep (counter read from the game), frozen (20% thaw per turn), confused (1 in 3
+// self-hit), paralyzed (25% full paralysis) or infatuated (50%). Several effects multiply.
 import type { Mon } from './engine';
 import { wakeTurns } from './sleep';
 
@@ -7,6 +8,12 @@ import { wakeTurns } from './sleep';
 const SLEEP_MOVES = ['Sleep Talk', 'Snore'];
 /** Moves that thaw the user out and are used the same turn. */
 const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
+/** Raw status2 bits from the game. */
+const CONFUSION_BITS = 0x7;
+const INFATUATION_BITS = 0xf0000;
+const RECHARGE_BIT = 0x400000;
+/** The game hits itself when Random16() % 3 == 0. */
+export const CONFUSION_SELF_HIT = 21846 / 65536;
 
 export type ActionCue = {
   /** Chance (0–1) that it acts at all this turn. */
@@ -14,27 +21,64 @@ export type ActionCue = {
   text: string;
   /** Moves it can still use despite the status. */
   usable?: string[];
+  /** It doesn't pick a move at all this turn (recharging). */
+  noChoice?: boolean;
 };
 
-type Input = Pick<Mon, 'status' | 'sleepTurnsRemaining' | 'ability' | 'moves'> & { nickname?: string; species: string };
+type Input = Pick<Mon, 'status' | 'sleepTurnsRemaining' | 'ability' | 'moves' | 'volatileStatus' | 'confusionTurnsRemaining'> & {
+  nickname?: string;
+  species: string;
+};
+type Options = {
+  /** Lowest and highest confusion self-hit damage in HP, when it can be calculated. */
+  selfHit?: [number, number];
+};
 
-/** Undefined when the status doesn't stop the Pokémon (or the sleep counter wasn't read). */
-export function actionCue(mon: Input): ActionCue | undefined {
+/** Confusion turns left, from the decoded counter or the raw bits of older feeds. */
+export const confusionTurns = (mon: Pick<Mon, 'volatileStatus' | 'confusionTurnsRemaining'>) =>
+  mon.confusionTurnsRemaining ?? (mon.volatileStatus ?? 0) & CONFUSION_BITS;
+
+/** Undefined when nothing stops the Pokémon (or the sleep counter wasn't read). */
+export function actionCue(mon: Input, options: Options = {}): ActionCue | undefined {
   const moves = (mon.moves ?? []).filter(Boolean);
+  const bits = mon.volatileStatus ?? 0;
+  if (bits & RECHARGE_BIT) return { acts: 0, text: "Must recharge · can't move", noChoice: true };
+  let acts = 1;
+  const parts: string[] = [];
+  let usable: string[] | undefined;
   if (mon.status === 'slp') {
     const wake = wakeTurns(mon);
-    if (wake === undefined || wake <= 1) return undefined;
-    const usable = moves.filter((m) => SLEEP_MOVES.includes(m));
-    return usable.length
-      ? { acts: 1, text: `Asleep this turn · can still use ${usable.join(' or ')}`, usable }
-      : { acts: 0, text: "Asleep this turn · can't move" };
+    if (wake !== undefined && wake > 1) {
+      usable = moves.filter((m) => SLEEP_MOVES.includes(m));
+      if (!usable.length) return { acts: 0, text: "Asleep this turn · can't move" };
+      parts.push(`Asleep this turn · can still use ${usable.join(' or ')}`);
+    }
   }
   if (mon.status === 'frz') {
-    const usable = moves.filter((m) => THAW_MOVES.includes(m));
-    return usable.length
-      ? { acts: 1, text: `Frozen · thaws itself with ${usable.join(' or ')}`, usable }
-      : { acts: 0.2, text: 'Frozen · 20% to thaw and move' };
+    usable = moves.filter((m) => THAW_MOVES.includes(m));
+    if (usable.length) parts.push(`Frozen · thaws itself with ${usable.join(' or ')}`);
+    else {
+      usable = undefined;
+      acts *= 0.2;
+      parts.push('Frozen · 20% to thaw and move');
+    }
   }
-  if (mon.status === 'par') return { acts: 0.75, text: "Paralyzed · 25% it can't move" };
-  return undefined;
+  if (mon.status === 'par') {
+    acts *= 0.75;
+    parts.push("Paralyzed · 25% it can't move");
+  }
+  const confusion = confusionTurns(mon);
+  if (confusion === 1) parts.push('Snaps out of confusion this turn');
+  else if (confusion > 1) {
+    acts *= 1 - CONFUSION_SELF_HIT;
+    const [low, high] = options.selfHit ?? [];
+    const damage = low === undefined ? '' : ` (${low === high ? low : `${low}–${high}`} HP)`;
+    parts.push(`Confused · 33% it hits itself${damage}`);
+  }
+  if (bits & INFATUATION_BITS) {
+    acts *= 0.5;
+    parts.push("Infatuated · 50% it can't move");
+  }
+  if (!parts.length) return undefined;
+  return { acts, text: parts.join('; '), ...(usable?.length ? { usable } : {}) };
 }

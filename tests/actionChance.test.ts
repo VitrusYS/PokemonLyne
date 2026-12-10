@@ -24,3 +24,28 @@ test('frozen: 20% to thaw, or a thawing move; paralysis: 25% full paralysis; oth
   assert.equal(actionCue(mon({ status: 'brn' })), undefined);
   assert.equal(actionCue(mon({})), undefined);
 });
+
+test('confused: one in three it hits itself, with the damage when known; last confused turn says it snaps out', () => {
+  const cue = actionCue(mon({ confusionTurnsRemaining: 3 }), { selfHit: [9, 11] });
+  assert.equal(cue?.acts.toFixed(3), (2 / 3).toFixed(3));
+  assert.equal(cue?.text, 'Confused · 33% it hits itself (9–11 HP)');
+  assert.equal(actionCue(mon({ confusionTurnsRemaining: 2 }))?.text, 'Confused · 33% it hits itself');
+  assert.deepEqual(actionCue(mon({ confusionTurnsRemaining: 1 })), { acts: 1, text: 'Snaps out of confusion this turn' });
+  // Older feeds only send the raw bits (lowest three are the confusion counter).
+  assert.equal(actionCue(mon({ volatileStatus: 4 }))?.acts.toFixed(3), (2 / 3).toFixed(3));
+});
+
+test('recharging after Hyper Beam and friends: cannot move', () => {
+  assert.deepEqual(actionCue(mon({ volatileStatus: 0x400000, confusionTurnsRemaining: 3 })), { acts: 0, text: "Must recharge · can't move", noChoice: true });
+});
+
+test('infatuated: 50%; several effects multiply and are listed together', () => {
+  assert.deepEqual(actionCue(mon({ volatileStatus: 0x10000 })), { acts: 0.5, text: "Infatuated · 50% it can't move" });
+  const cue = actionCue(mon({ status: 'par', confusionTurnsRemaining: 2, volatileStatus: 2 }));
+  assert.equal(cue?.acts.toFixed(3), (0.75 * (2 / 3)).toFixed(3));
+  assert.equal(cue?.text, "Paralyzed · 25% it can't move; Confused · 33% it hits itself");
+});
+
+test('asleep the whole turn hides confusion and the rest', () => {
+  assert.equal(actionCue(mon({ status: 'slp', sleepTurnsRemaining: 3, confusionTurnsRemaining: 3 }))?.text, "Asleep this turn · can't move");
+});
