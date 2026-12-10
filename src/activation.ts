@@ -1,6 +1,7 @@
 import { clone, pokemon, statWithModifier, type Battle } from './engine';
 import moveFacts from './data/move-rng.json';
 import type { TurnActivation, TurnSide } from './turns';
+import { CONFUSION_SELF_HIT } from './actionChance';
 
 const active = (b: Battle, side: TurnSide) =>
   side === 'player' ? b.team[b.active] : b.foes[b.opponent];
@@ -192,7 +193,7 @@ export function activationChoices(
     // The action resolver applies wake/thaw before accuracy, crits and damage.
     const confusion = confusionCount(b, side);
     if (confusion > 1) {
-      const chance = 21846 / 65536; // Random16() % 3 == 0
+      const chance = CONFUSION_SELF_HIT;
       const rolls = confusionDamageRolls(b, side);
       // Include one unresolved self-hit choice when special modifiers are not supported.
       for (let i = 0; i < (rolls ? 16 : 1); i++)

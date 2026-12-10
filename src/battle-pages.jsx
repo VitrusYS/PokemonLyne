@@ -1,6 +1,7 @@
 import {nextPlannedMove} from './readiness';
 import {sleepText} from './sleep';
-import {actionCue} from './actionChance';
+import {actionCue,confusionTurns} from './actionChance';
+import {confusionDamageRolls} from './activation';
 import {WildPanel} from './wild-panel';
 import {residualDamage,switchEntry} from './battleEffects';
 import {planLanes,planOutcome} from './battleLine';
@@ -10,6 +11,13 @@ import {battleSignature,resolveTurn} from './turns';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
 import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark,Result,safePokemon,SpeedOrderLine} from './calculator';
 import {Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
+
+/** Lowest and highest confusion self-hit damage, when the Pokémon is confused and it can be calculated. */
+function selfHitRange(battle,side) {
+  const mon=activeMon(battle,side);
+  if(!mon||confusionTurns(mon)<2)return undefined;
+  try{const rolls=confusionDamageRolls(battle,side);return rolls&&[rolls[rolls.length-1],rolls[0]];}catch{return undefined;}
+}
 
 export function observedEvents(from,to) {
   return ['player','foe'].flatMap(side=>{
@@ -251,13 +259,13 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
         <SpeedOrderLine battle={battle}/>
       </div>
       <div className="calc-columns live-results">{['player','foe'].map(side=>{
-        const odds=side==='foe'&&!wild?aiOdds(battle):[];
-        const cue=actionCue(activeMon(battle,side)||{species:''});
+        const cue=actionCue(activeMon(battle,side)||{species:''},{selfHit:selfHitRange(battle,side)});
+        const odds=side==='foe'&&!wild&&!cue?.noChoice?aiOdds(battle):[];
         return <div key={side}><h2>{side==='player'?'Your moves':'Opponent moves'}</h2>
           {cue&&<p className="action-cue" data-none={cue.acts===0||undefined}>{cue.text}</p>}
           {matchMoves(battle,side,crit).filter(Boolean).map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
             <span>{row.name}<PriorityMark battle={battle} side={side} move={row.name}/><small>{row.pp??'—'} PP</small></span><Result row={row}/>
-            {side==='foe'&&!wild&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
+            {side==='foe'&&!wild&&!cue?.noChoice&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
           </div>)}</div>;
       })}</div>
       {switchBattle&&<SwitchPreview battle={battle} index={swap} crit={crit} onClose={()=>setSwap(null)}/>}
