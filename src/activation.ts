@@ -1,20 +1,25 @@
-import { clone, pokemon, statWithModifier, type Battle } from './engine';
+import { clone, pokemon, statWithModifier, type Battle, type Mon } from './engine';
 import moveFacts from './data/move-rng.json';
 import type { TurnActivation, TurnSide } from './turns';
 import { CONFUSION_SELF_HIT } from './actionChance';
 
 const active = (b: Battle, side: TurnSide) =>
   side === 'player' ? b.team[b.active] : b.foes[b.opponent];
-const confusionCount = (b: Battle, side: TurnSide) => {
-  const m = active(b, side);
-  return m.confusionTurnsRemaining ?? (m.volatileStatus ?? 0) & 7;
-};
+/** The game's "must recharge" bit (Hyper Beam and similar moves that hit last turn). */
+export const MUST_RECHARGE = 0x400000;
+const INFATUATED = 0xf0000;
+export const confusionCount = (m: Mon) => m.confusionTurnsRemaining ?? (m.volatileStatus ?? 0) & 7;
+/**
+ * Truant loafs on every other turn. Like the Live cue, a known last move after its first turn out
+ * means it acted last turn; a loafing turn leaves no last move, so it acts on the next one.
+ */
+export const loafsThisTurn = (m: Mon, firstTurnOut: boolean) =>
+  m.ability === 'Truant' && !firstTurnOut && !!m.previousMove;
 const thawMove = (move: string) =>
   (moveFacts as Record<string, { thawsUser?: boolean }>)[
     move.toLowerCase().replace(/[^a-z0-9]/g, '')
   ]?.thawsUser;
-const setConfusion = (b: Battle, side: TurnSide, n: number) => {
-  const m = active(b, side);
+export const setConfusion = (m: Mon, n: number) => {
   m.confusionTurnsRemaining = n;
   if (m.volatileStatus !== undefined) m.volatileStatus = ((m.volatileStatus & ~7) | n) >>> 0;
 };
@@ -77,6 +82,7 @@ export function applyActivation(
   side: TurnSide,
   move: string,
   selected: TurnActivation,
+  firstTurnOut = active(b, side).firstTurn !== false,
 ): ActivationResult {
   const m = active(b, side),
     events: string[] = [];
@@ -113,18 +119,23 @@ export function applyActivation(
       return { blocked: 'frozen', events: [...events, 'Remains frozen'] };
     else return fail('Choose a freeze outcome.');
   }
-  if (m.ability === 'Truant') return fail('Truant loafing state is not imported yet.');
-  if ((m.volatileStatus ?? 0) & 0x400000) {
-    m.volatileStatus = (m.volatileStatus! & ~0x400000) >>> 0;
+  if (loafsThisTurn(m, firstTurnOut)) {
+    delete m.previousMove;
+    if ((m.volatileStatus ?? 0) & MUST_RECHARGE)
+      m.volatileStatus = (m.volatileStatus! & ~MUST_RECHARGE) >>> 0;
+    return { blocked: 'loafing', events: [...events, 'Loafing around (Truant)'] };
+  }
+  if ((m.volatileStatus ?? 0) & MUST_RECHARGE) {
+    m.volatileStatus = (m.volatileStatus! & ~MUST_RECHARGE) >>> 0;
     return { blocked: 'recharging', events: [...events, 'Recharges'] };
   }
   if ((m.volatileStatus ?? 0) & 8) {
     m.volatileStatus = (m.volatileStatus! & ~8) >>> 0;
     return { blocked: 'flinched', events: [...events, 'Flinches'] };
   }
-  const confusion = confusionCount(b, side);
+  const confusion = confusionCount(m);
   if (confusion > 0) {
-    setConfusion(b, side, confusion - 1);
+    setConfusion(m, confusion - 1);
     if (confusion === 1) events.push('Snaps out of confusion');
     else if (selected.confusion === 'selfHit') {
       const rolls = confusionDamageRolls(b, side);
@@ -146,8 +157,11 @@ export function applyActivation(
       return { blocked: 'paralysis', events: [...events, 'Fully paralyzed'] };
     if (selected.paralysis !== 'act') return fail('Choose a paralysis outcome.');
   }
-  if ((m.volatileStatus ?? 0) & 0xf0000)
-    return fail('Infatuation action checks are not modeled yet.');
+  if ((m.volatileStatus ?? 0) & INFATUATED) {
+    if (selected.infatuation === 'blocked')
+      return { blocked: 'infatuation', events: [...events, 'Immobilized by love'] };
+    if (selected.infatuation !== 'act') return fail('Choose an infatuation outcome.');
+  }
   if (['Snore', 'Sleep Talk'].includes(move) && m.status !== 'slp')
     return fail(`${move} while awake needs a failed-move PP branch; not modeled yet.`);
   if (selfThaw) {
@@ -186,12 +200,16 @@ export function activationChoices(
     : [initial];
   const choices: ActivationChoice[] = [];
   for (const base of bases) {
-    if (base.activation.thaw === false || (m.volatileStatus ?? 0) & 0x400008) {
+    if (
+      base.activation.thaw === false ||
+      (m.volatileStatus ?? 0) & (MUST_RECHARGE | 8) ||
+      loafsThisTurn(m, m.firstTurn !== false)
+    ) {
       choices.push(base);
       continue;
     }
     // The action resolver applies wake/thaw before accuracy, crits and damage.
-    const confusion = confusionCount(b, side);
+    const confusion = confusionCount(m);
     if (confusion > 1) {
       const chance = CONFUSION_SELF_HIT;
       const rolls = confusionDamageRolls(b, side);
@@ -204,16 +222,25 @@ export function activationChoices(
       base.activation = { ...base.activation, confusion: 'act' };
       base.probability *= 1 - chance;
     }
+    const acting: ActivationChoice[] = [];
     if (m.status === 'par') {
       choices.push({
         activation: { ...base.activation, paralysis: 'blocked' },
         probability: base.probability / 4,
       });
-      choices.push({
+      acting.push({
         activation: { ...base.activation, paralysis: 'act' },
         probability: (base.probability * 3) / 4,
       });
-    } else choices.push(base);
+    } else acting.push(base);
+    for (const choice of acting) {
+      if (!((m.volatileStatus ?? 0) & INFATUATED)) choices.push(choice);
+      else
+        choices.push(
+          { activation: { ...choice.activation, infatuation: 'blocked' }, probability: choice.probability / 2 },
+          { activation: { ...choice.activation, infatuation: 'act' }, probability: choice.probability / 2 },
+        );
+    }
   }
   return { choices };
 }
