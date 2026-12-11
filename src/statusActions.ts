@@ -93,6 +93,7 @@ export function confuse(b: Battle, own: Mon, target: Mon, move: string): string 
   }
   return `${name(target)}: confused`;
 }
+const holdsItem = (m: Mon, item: string) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz';
 /** Why Attract or Captivate can't work on the target, or '' when it can. */
 function genderBlocked(own: Mon, target: Mon): string {
   const opposite = oppositeGenders(own, target);
@@ -111,21 +112,62 @@ export function attract(b: Battle, own: Mon, target: Mon): string {
   if (why) return `Attract failed: ${why}`;
   const bit = (m: Mon) => (1 << (16 + (b.team.includes(m) ? 0 : 1))) >>> 0;
   target.volatileStatus = ((target.volatileStatus ?? 0) | bit(own)) >>> 0;
-  const holds = (m: Mon, item: string) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz';
   let text = `${name(target)}: infatuated`;
-  if (holds(target, 'Mental Herb')) {
+  if (holdsItem(target, 'Mental Herb')) {
     target.volatileStatus = (target.volatileStatus & ~INFATUATION_BITS) >>> 0;
     target.previousItem = target.item;
     target.item = '';
     return `${text} · Mental Herb cures it`;
   }
   if (
-    holds(target, 'Destiny Knot') &&
+    holdsItem(target, 'Destiny Knot') &&
     !((own.volatileStatus ?? 0) & INFATUATION_BITS) &&
     !['Oblivious', 'Aroma Veil'].includes(own.ability)
   ) {
     own.volatileStatus = ((own.volatileStatus ?? 0) | bit(target)) >>> 0;
     text += ` · Destiny Knot: ${name(own)}: infatuated`;
+  }
+  return text;
+}
+/**
+ * Taunt, Encore and Disable. Timers count down at the end of each turn like the game's: Taunt gets
+ * 4 when the target already moved this turn (else 3), Encore 3, Disable 4. Mental Herb cures at once.
+ */
+export function restrict(own: Mon, target: Mon, kind: 'taunt' | 'encore' | 'disable', targetActed: boolean): string {
+  const move = kind === 'taunt' ? 'Taunt' : kind === 'encore' ? 'Encore' : 'Disable';
+  const last = target.previousMove,
+    slot = last ? target.moves.indexOf(last) : -1;
+  const why = target.ability === 'Aroma Veil' ? 'Aroma Veil'
+    : kind === 'taunt' ? (target.tauntTurnsRemaining ? 'already taunted' : target.ability === 'Oblivious' ? 'Oblivious' : '')
+    : kind === 'encore' && target.encoreTurnsRemaining ? 'already encored'
+    : kind === 'disable' && target.disableTurnsRemaining ? 'a move is already disabled'
+    : !last || slot < 0 || last === 'Struggle' ? 'no last move to target'
+    : target.pp?.[slot] === 0 ? `${last} has no PP left`
+    : kind === 'encore' && moveEffects(last)?.flags?.failencore ? `${last} can't be encored`
+    : '';
+  if (why) return `${move} failed: ${why}`;
+  let text: string;
+  if (kind === 'taunt') {
+    target.tauntTurnsRemaining = targetActed ? 4 : 3;
+    text = `${name(target)}: taunted for 3 turns`;
+  } else if (kind === 'encore') {
+    target.encoreTurnsRemaining = 3;
+    target.encoreMove = last;
+    text = `${name(target)}: must use ${last}`;
+  } else {
+    target.disableTurnsRemaining = 4;
+    target.disabledMove = last;
+    text = `${name(target)}: ${last} disabled`;
+  }
+  if (holdsItem(target, 'Mental Herb')) {
+    delete target.tauntTurnsRemaining;
+    delete target.encoreTurnsRemaining;
+    delete target.encoreMove;
+    delete target.disableTurnsRemaining;
+    delete target.disabledMove;
+    target.previousItem = target.item;
+    target.item = '';
+    return `${text} · Mental Herb cures it`;
   }
   return text;
 }
@@ -175,7 +217,8 @@ function bounce(b: Battle, side: Side, move: string): string[] | undefined {
 }
 
 /** Explicit supported effects. Hit/accuracy is chosen by the turn branch, not guessed here. */
-export function statusAction(b: Battle, side: Side, move: string, bounced = false): string[] | undefined {
+/** `targetActed`: the target already moved this turn (Taunt lasts a turn longer then). */
+export function statusAction(b: Battle, side: Side, move: string, bounced = false, targetActed = false): string[] | undefined {
   const own = side === 'player' ? b.team[b.active] : b.foes[b.opponent];
   const target = side === 'player' ? b.foes[b.opponent] : b.team[b.active];
   const ownSide: 'playerSide' | 'foeSide' = side === 'player' ? 'playerSide' : 'foeSide';
@@ -342,7 +385,9 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
           ? confuse(b, own, target, move)
           : effect.volatileStatus === 'attract'
             ? attract(b, own, target)
-            : `${effect.volatileStatus} isn't simulated yet`,
+            : ['taunt', 'encore', 'disable'].includes(effect.volatileStatus)
+              ? restrict(own, target, effect.volatileStatus as 'taunt' | 'encore' | 'disable', targetActed)
+              : `${effect.volatileStatus} isn't simulated yet`,
       );
     }
     if (handled) return events;
