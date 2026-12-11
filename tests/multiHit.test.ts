@@ -85,3 +85,22 @@ test('a Static note on a multi-hit move says it can happen on each hit', () => {
   const r = resolveTurn(battle(player, foe), { player: act('Double Kick', 'min'), foe: act('Growl'), first: 'player', remaining: {} });
   assert.ok(r.events.some((e) => e.text === '30% chance Zigzagoon gets paralyzed (Static), on each of 2 hits · not assumed.'));
 });
+
+test('the attacker fainting to contact damage cuts the remaining hits', () => {
+  const r = resolveHits({ hp: 100, maxHP: 100, perHit: [10, 10, 10, 10, 10], recoil: { hp: 20, perHit: 12 } });
+  assert.equal(r.landed, 2);
+  assert.equal(r.hp, 80);
+  assert.equal(r.attackerFainted, true);
+  // Fainting on the last hit doesn't count as cut short.
+  assert.equal(resolveHits({ hp: 100, maxHP: 100, perHit: [10, 10], recoil: { hp: 20, perHit: 12 } }).attackerFainted, undefined);
+});
+
+test('a weak attacker stops hitting once Rough Skin and Rocky Helmet knock it out', () => {
+  const player = makeMon('Zigzagoon', 'rnb', { level: 30, hp: 15, moves: ['Fury Swipes', '', '', ''], pp: [10, 0, 0, 0], hits: { 'Fury Swipes': 5 } });
+  const foe = makeMon('Garchomp', 'rnb', { level: 100, ability: 'Rough Skin', item: 'Rocky Helmet', moves: ['Growl', '', '', ''], pp: [10, 0, 0, 0] });
+  const r = resolveTurn(battle(player, foe), { player: act('Fury Swipes', 'min'), foe: act('Growl'), first: 'player', remaining: {} });
+  assert.ok(!r.error, r.error);
+  const texts = r.events.map((e) => e.text);
+  assert.equal(r.battle.team[0].hp, 0);
+  assert.ok(texts.some((t) => /\d of 5 hits before it faints to contact damage/.test(t)), texts.join('\n'));
+});

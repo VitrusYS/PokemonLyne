@@ -1,7 +1,8 @@
 /**
  * Multi-hit moves hit one at a time: Focus Sash and Sturdy only save the holder from the first
  * hit (it is no longer at full HP for the second), a Sitrus or Oran Berry is eaten right after the
- * hit that drops the holder to half HP or less, and the move stops once the target faints.
+ * hit that drops the holder to half HP or less, and the move stops once the target faints, or once
+ * the attacker faints to Rough Skin, Iron Barbs or Rocky Helmet.
  * The calculator only gives the total, so it is split evenly over the hits.
  */
 export function splitHits(total: number, hits: number): number[] {
@@ -21,6 +22,8 @@ export interface HitSequence {
   berryHeal?: number;
   /** False Swipe and Hold Back leave at least this much HP. */
   minimumHP?: number;
+  /** The attacker's HP and what Rough Skin, Iron Barbs and Rocky Helmet take from it per hit. */
+  recoil?: { hp: number; perHit: number };
 }
 
 export interface HitResult {
@@ -33,6 +36,8 @@ export interface HitResult {
   endured?: string;
   /** The hit after which the berry was eaten (1-based), and the HP it gave. */
   berry?: { afterHit: number; gain: number };
+  /** True when the attacker fainted to contact damage before all hits were used. */
+  attackerFainted?: boolean;
 }
 
 export function resolveHits(s: HitSequence): HitResult {
@@ -41,8 +46,14 @@ export function resolveHits(s: HitSequence): HitResult {
     dealt = 0;
   let endured: string | undefined;
   let berry: HitResult['berry'];
+  let attackerHP = s.recoil?.hp ?? Infinity;
+  let attackerFainted = false;
   for (const [i, damage] of s.perHit.entries()) {
     if (hp <= 0) break;
+    if (attackerHP <= 0) {
+      attackerFainted = true;
+      break;
+    }
     let after = Math.max(s.minimumHP ?? 0, hp - damage);
     if (i === 0 && s.endure && hp === s.maxHP && after === 0) {
       after = 1;
@@ -56,6 +67,7 @@ export function resolveHits(s: HitSequence): HitResult {
       hp += gain;
       berry = { afterHit: landed, gain };
     }
+    if (s.recoil?.perHit) attackerHP -= s.recoil.perHit;
   }
-  return { hp, landed, dealt, endured, berry };
+  return attackerFainted ? { hp, landed, dealt, endured, berry, attackerFainted } : { hp, landed, dealt, endured, berry };
 }
