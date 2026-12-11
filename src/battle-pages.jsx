@@ -11,6 +11,7 @@ import {battleSignature,resolveTurn} from './turns';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
 import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark,Result,safePokemon,SpeedOrderLine} from './calculator';
 import {Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
+import {volatileEffects} from './volatileEffects';
 
 /** Lowest and highest confusion self-hit damage, when the Pokémon is confused and it can be calculated. */
 function selfHitRange(battle,side) {
@@ -151,6 +152,7 @@ export function liveBadges(battle,side) {
   if(mon.encoreTurnsRemaining)badges.push({text:`Encore · ${mon.encoreMove||'?'} · ${mon.encoreTurnsRemaining}`,tone:'bad'});
   if(mon.disableTurnsRemaining)badges.push({text:`Disabled · ${mon.disabledMove||'?'} · ${mon.disableTurnsRemaining}`,tone:'bad'});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
+  badges.push(...volatileEffects(mon.volatileStatus));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
   for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind']])
     if(field[k])badges.push({text:label+(turns(k)?' · '+turns(k):''),tone:'good'});

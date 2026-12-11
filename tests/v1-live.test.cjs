@@ -134,6 +134,25 @@ test('Live import overlays consumed items, zero HP/PP and boosts without changin
   assert.equal(result.battle.team.length, 2);
 });
 
+test('Live import reads Substitute from the active battlers\' status2 bits onto each side', () => {
+  const s = liveFixture();
+  s.battle.battlers[1].volatileStatus = 1 << 24;
+  s.battle.battlers[0].volatileStatus = 0;
+  let b = live.importLiveSnapshot(s).battle;
+  assert.equal(b.foeSide.isSubstitute, true);
+  assert.equal(b.playerSide.isSubstitute, false);
+  // Older feeds without status2 leave it unset.
+  delete s.battle.battlers[1].volatileStatus;
+  delete s.battle.battlers[0].volatileStatus;
+  b = live.importLiveSnapshot(s).battle;
+  assert.equal(b.foeSide.isSubstitute, undefined);
+  // A switch-in never brings the old Substitute along.
+  s.battle.battlers[0].volatileStatus = 1 << 24;
+  b = live.importLiveSnapshot(s).battle;
+  const { switchEntry } = require('../src/battleEffects.ts');
+  assert.equal(switchEntry(b, 'player', 1).battle.playerSide.isSubstitute, false);
+});
+
 test('Live switching follows party identity; end/transition clears opponent and stages', () => {
   const s = liveFixture();
   s.battle.battlers[0] = { ...s.battle.battlers[0], ...s.party[1] };
