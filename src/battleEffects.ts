@@ -6,6 +6,31 @@ export const fieldUnknown = (b: Battle, key: string) => !!b.liveInfo?.unknown.in
 const held = (m: Mon, name: string) =>
   m.item === name && m.ability !== 'Klutz' && !m.itemSuppressed;
 
+const CURE_BERRY: Record<string, string> = {
+  par: 'Cheri Berry',
+  slp: 'Chesto Berry',
+  psn: 'Pecha Berry',
+  tox: 'Pecha Berry',
+  brn: 'Rawst Berry',
+  frz: 'Aspear Berry',
+};
+/**
+ * A held berry made for the status (or a Lum Berry) is eaten as soon as the status lands.
+ * Unnerve on the opposing Pokémon keeps it from being eaten. Returns the event text, or ''.
+ */
+export function statusBerry(m: Mon, opponent?: Mon): string {
+  const berry = m.item;
+  if (!m.status || (berry !== 'Lum Berry' && CURE_BERRY[m.status] !== berry)) return '';
+  if (!held(m, berry) || opponent?.ability === 'Unnerve') return '';
+  m.status = '';
+  delete m.toxicCounter;
+  delete m.sleepTurnsElapsed;
+  delete m.sleepTurnsRemaining;
+  m.previousItem = berry;
+  m.item = '';
+  return `${berry} cures it`;
+}
+
 export function grounded(b: Battle, m: Mon): boolean {
   if (b.gravity || held(m, 'Iron Ball')) return true;
   return (
@@ -117,7 +142,9 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
         else {
           m.status = effects.toxicSpikes >= 2 ? 'tox' : 'psn';
           if (m.status === 'tox') m.toxicCounter = 0;
-          report.events.push(m.status === 'tox' ? 'Badly poisoned' : 'Poisoned');
+          const poisoned = m.status === 'tox' ? 'Badly poisoned' : 'Poisoned';
+          const cured = statusBerry(m, other);
+          report.events.push(cured ? `${poisoned} · ${cured}` : poisoned);
         }
       }
     }

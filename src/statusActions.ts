@@ -1,5 +1,5 @@
 import { type Battle, type Mon, pokemon } from './engine';
-import { grounded } from './battleEffects';
+import { grounded, statusBerry } from './battleEffects';
 import { moveEffects } from './moveEffects';
 import { isConfused } from './actionChance';
 
@@ -44,13 +44,25 @@ export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, 
   }
   return '';
 }
-export function inflict(target: Mon, status: string) {
+/**
+ * Gives the target the status and returns the event text. A held berry made for the status
+ * cures it at once unless the opposing Pokémon (`by`) has Unnerve. With the battle given,
+ * Synchronize passes burn, paralysis and poison back to `by`.
+ */
+export function inflict(target: Mon, status: string, by?: Mon, b?: Battle): string {
   target.status = status as Mon['status'];
   if (status === 'tox') target.toxicCounter = 0;
   if (status === 'slp') {
     delete target.sleepTurnsRemaining; // Duration is random; it isn't guessed.
     target.sleepTurnsElapsed = 0;
   }
+  const cured = statusBerry(target, by);
+  let text = `${name(target)}: ${STATUS_NAMES[status]}${cured ? ` · ${cured}` : ''}`;
+  if (b && by && by !== target && target.ability === 'Synchronize' && ['brn', 'par', 'psn', 'tox'].includes(status)) {
+    const why = statusBlocked(b, target, by, status, '');
+    text += why ? ` · Synchronize fails: ${why}` : ` · Synchronize: ${inflict(by, status, target)}`;
+  }
+  return text;
 }
 /**
  * Confuses the target, or says why it can't be. The game draws the counter (2–5) at random, so the
@@ -171,8 +183,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     const status = statuses[move];
     const why = statusBlocked(b, own, target, status, move);
     if (why) return [`Status failed: ${why}`];
-    inflict(target, status);
-    return [`${name(target)}: ${STATUS_NAMES[status]}`];
+    return [inflict(target, status, own, b)];
   }
   if (move === 'Leech Seed') {
     if (types.includes('Grass') || b[targetSide].isSeeded) return ['Leech Seed failed'];
@@ -273,7 +284,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     if (effect.status) {
       handled = true;
       const why = statusBlocked(b, own, target, effect.status, move);
-      events.push(why ? `Status failed: ${why}` : (inflict(target, effect.status), `${name(target)}: ${STATUS_NAMES[effect.status]}`));
+      events.push(why ? `Status failed: ${why}` : inflict(target, effect.status, own, b));
     }
     if (effect.boosts) {
       handled = true;

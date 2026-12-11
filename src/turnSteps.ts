@@ -182,7 +182,7 @@ export function afterHit(
         if (chance < 100) { event('note', `${chance}% chance ${what} · not assumed.`); continue; }
         if (sec.status) {
           const why = statusBlocked(b, source, mon(target), sec.status, a.move);
-          if (!why) { inflict(mon(target), sec.status); event('action', `${name(target)} is ${STATUS_NAMES[sec.status]}.`); }
+          if (!why) event('action', inflict(mon(target), sec.status, source, b) + '.');
         } else if (sec.boosts) applyBoosts(b, mon(target), source, sec.boosts, true, target === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
         else if (sec.self?.boosts) applyBoosts(b, source, source, sec.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
         else if (sec.volatileStatus === 'confusion') event('action', confuse(b, source, mon(target), a.move) + '.');
