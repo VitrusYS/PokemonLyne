@@ -1,6 +1,8 @@
 import { statusAction } from './statusActions';
 import { wakeTurns } from './sleep';
-import { applyActivation } from './activation';
+import { applyActivation, confusionCount, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
+import { INFATUATION_BITS } from './actionChance';
+import { moveEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit } from './turnSteps';
 import {
@@ -20,6 +22,7 @@ export type TurnActivation = {
   confusion?: 'act' | 'selfHit';
   selfHitRollIndex?: number;
   paralysis?: 'act' | 'blocked';
+  infatuation?: 'act' | 'blocked';
 };
 export type TurnAction = {
   move: string;
@@ -169,8 +172,10 @@ export function validateTurnInput(input: any): input is TurnInput {
           typeof a.activation === 'object' &&
           !Array.isArray(a.activation) &&
           Object.keys(a.activation).every((k) =>
-            ['thaw', 'confusion', 'selfHitRollIndex', 'paralysis'].includes(k),
+            ['thaw', 'confusion', 'selfHitRollIndex', 'paralysis', 'infatuation'].includes(k),
           ) &&
+          (a.activation.infatuation === undefined ||
+            ['act', 'blocked'].includes(a.activation.infatuation)) &&
           (a.activation.thaw === undefined || typeof a.activation.thaw === 'boolean') &&
           (a.activation.confusion === undefined ||
             ['act', 'selfHit'].includes(a.activation.confusion)) &&
@@ -352,6 +357,9 @@ export function resolveTurn(
       const wasFirstTurn = mon(side).firstTurn !== false;
       mon(side).firstTurn = false;
       if (flinched.has(side)) {
+        // The game checks the recharge before the flinch, so a flinched turn still uses it up.
+        const bits = mon(side).volatileStatus ?? 0;
+        if (bits & MUST_RECHARGE) mon(side).volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
         event('action', `${name(side)} flinched and couldn't use ${a.move}.`);
         continue;
       }
@@ -382,11 +390,31 @@ export function resolveTurn(
           event('action', `${name(side)} is frozen and can't move · assumed; 20% chance to thaw.`);
           continue;
         }
+        const bits = m.volatileStatus ?? 0;
+        if (loafsThisTurn(m, wasFirstTurn)) {
+          // Truant's loafing turn also takes the place of a pending recharge.
+          delete m.previousMove;
+          if (bits & MUST_RECHARGE) m.volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
+          event('action', `${name(side)} is loafing around and can't move (Truant).`);
+          continue;
+        }
+        if (bits & MUST_RECHARGE) {
+          m.volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
+          event('action', `${name(side)} must recharge and can't move.`);
+          continue;
+        }
+        const confusion = confusionCount(m);
+        if (confusion > 0) {
+          setConfusion(m, confusion - 1);
+          if (confusion === 1) event('action', `${name(side)} snaps out of confusion.`);
+          else event('note', `${name(side)} is confused · 33% chance it hits itself, not assumed.`);
+        }
         if (m.status === 'par') event('note', `${name(side)} is paralyzed · 25% chance it can't move, not assumed.`);
+        if (bits & INFATUATION_BITS) event('note', `${name(side)} is infatuated · 50% chance it can't move, not assumed.`);
       }
       if (a.activation !== undefined) {
         if (b.mode !== 'rnb') return fail('Action checks currently support Run & Bun only.');
-        const activation = applyActivation(b, side, a.move, a.activation);
+        const activation = applyActivation(b, side, a.move, a.activation, wasFirstTurn);
         activation.events.forEach((text) => event('action', `${name(side)} · ${text}.`));
         if (activation.error) return fail(activation.error);
         if (activation.blocked) {
@@ -499,6 +527,10 @@ export function resolveTurn(
         'action',
         `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
       );
+      if (amount > 0 && moveEffects(a.move)?.flags?.recharge) {
+        mon(side).volatileStatus = ((mon(side).volatileStatus ?? 0) | MUST_RECHARGE) >>> 0;
+        event('action', `${name(side)} must recharge next turn.`);
+      }
       afterHit(b, tools, warnings, { side, a, actual, first, flinched });
     }
     const residual = resolveEndTurn(b);

@@ -49,6 +49,9 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     delete m[key];
   m.firstTurn = true;
   if (m.status === 'tox') m.toxicCounter = 0;
+  // Infatuation is toward the Pokémon that leaves; it ends when that Pokémon switches out.
+  const other = side === 'player' ? next.foes[next.opponent] : next.team[next.active];
+  if (other?.volatileStatus) other.volatileStatus = (other.volatileStatus & ~0xf0000) >>> 0;
   if (side === 'player') next.active = index;
   else next.opponent = index;
   const slot = side === 'player' ? 'emptyPlayer' : 'emptyFoe';
