@@ -121,3 +121,16 @@ test('contact punishers, Life Orb, drain and recoil follow the hit',()=>{
   assert.match(t2,/Zigzagoon · Take Down recoil: −\d+ HP/);
   assert.match(t2,/Oddish · Giga Drain drain: \+\d+ HP/);
 });
+
+test('Intimidate on switch-in names the stat drop in the turn log',()=>{
+  const b=battle(makeMon('Zigzagoon','rnb',{level:30,moves:['Tackle']}),makeMon('Machop','rnb',{level:30,moves:['Karate Chop']}));
+  b.team.push(makeMon('Mightyena','rnb',{level:30,ability:'Intimidate',moves:['Bite']}));
+  const r=resolveTurn(b,{player:{...move(''),outcome:'switch',switchIndex:1} as TurnAction,foe:move('Karate Chop'),first:'auto',remaining:{}});
+  assert.equal(r.battle.foes[0].boosts.atk,-1);
+  assert.ok(r.events.some(e=>e.text==="Intimidate: Machop's Attack -1 (now -1)."),r.events.map(e=>e.text).join('\n'));
+  const guard=battle(makeMon('Zigzagoon','rnb',{level:30,moves:['Tackle']}),makeMon('Tentacool','rnb',{level:30,ability:'Clear Body',moves:['Acid']}));
+  guard.team.push(makeMon('Mightyena','rnb',{level:30,ability:'Intimidate',moves:['Bite']}));
+  const g=resolveTurn(guard,{player:{...move(''),outcome:'switch',switchIndex:1} as TurnAction,foe:move('Acid'),first:'auto',remaining:{}});
+  assert.equal(g.battle.foes[0].boosts.atk,0);
+  assert.ok(!g.events.some(e=>/Intimidate:/.test(e.text)));
+});

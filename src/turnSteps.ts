@@ -47,6 +47,8 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
 }
 export type TurnTools = ReturnType<typeof turnTools>;
 
+const STAT_LABELS: Record<string, string> = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' };
+
 /**
  * A switch: the outgoing Pokémon's exit abilities, entry hazards for the incoming one and its
  * entry abilities (Intimidate, Download, weather). Returns the battle after the switch.
@@ -78,10 +80,18 @@ export function switchOut(
     const source = pokemon(mon(side), b.mode),
       opponent = pokemon(mon(target), b.mode);
     source.abilityOn = true;
+    const before = { [side]: { ...mon(side).boosts }, [target]: { ...mon(target).boosts } };
     checkIntimidate(generation(b.mode), source, opponent);
     checkDownload(source, opponent);
     mon(target).boosts = { ...mon(target).boosts, ...opponent.boosts };
     mon(side).boosts = { ...mon(side).boosts, ...source.boosts };
+    for (const who of [target, side])
+      for (const [stat, label] of Object.entries(STAT_LABELS)) {
+        const was = before[who][stat] || 0,
+          now = (mon(who).boosts as any)[stat] || 0;
+        if (now !== was)
+          event('action', `${source.ability}: ${name(who)}'s ${label} ${now > was ? '+' : ''}${now - was} (now ${now > 0 ? '+' : ''}${now}).`);
+      }
     // Entry effects are already stored; keep the calculator from applying them a second time.
     mon(side).abilityOn = false;
     const weather: Record<string, [string, string]> = {
