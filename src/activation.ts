@@ -110,8 +110,8 @@ export function applyActivation(
       if (m.sleepTurnsElapsed !== undefined)
         m.sleepTurnsElapsed = Math.min(7, m.sleepTurnsElapsed + 1);
       events.push(`Asleep · ${remaining} countdown remaining`);
+      // Snore and Sleep Talk go on through the other checks; the turn picks Sleep Talk's call.
       if (!['Snore', 'Sleep Talk'].includes(move)) return { blocked: 'asleep', events };
-      if (move === 'Sleep Talk') return fail('Sleep Talk move selection is not modeled yet.');
     } else {
       m.status = '';
       delete m.sleepTurnsRemaining;
@@ -188,8 +188,7 @@ export function applyActivation(
       return { blocked: 'infatuation', events: [...events, 'Immobilized by love'] };
     if (selected.infatuation !== 'act') return fail('Choose an infatuation outcome.');
   }
-  if (['Snore', 'Sleep Talk'].includes(move) && m.status !== 'slp')
-    return fail(`${move} while awake needs a failed-move PP branch; not modeled yet.`);
+  // Snore and Sleep Talk while awake: the turn spends their PP and makes them fail.
   if (selfThaw) {
     m.status = '';
     events.push('Thaws out');
@@ -213,8 +212,6 @@ export function activationChoices(
       };
     if (m.sleepTurnsRemaining > (m.ability === 'Early Bird' ? 2 : 1)) {
       if (!['Snore', 'Sleep Talk'].includes(move)) return { choices: [initial] };
-      if (move === 'Sleep Talk')
-        return { choices: [], error: 'Sleep Talk move selection is not modeled yet.' };
     }
   }
   const frozen = m.status === 'frz' && !thawMove(move);
