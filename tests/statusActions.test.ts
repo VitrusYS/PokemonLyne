@@ -1,0 +1,181 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeMon, pokemon, type Battle, type Mon } from '../src/engine';
+import { statusAction, statusBlocked, applyBoosts } from '../src/statusActions';
+
+const battle = (player: Mon, foe: Mon, extra: Partial<Battle> = {}): Battle =>
+  ({
+    mode: 'rnb',
+    turn: 1,
+    team: [player],
+    foes: [foe],
+    box: [],
+    active: 0,
+    opponent: 0,
+    weather: '',
+    terrain: '',
+    doubles: false,
+    trickRoom: false,
+    gravity: false,
+    playerSide: {},
+    foeSide: {},
+    ...extra,
+  }) as Battle;
+const mon = (species: string, opts: any = {}) => makeMon(species, 'rnb', { level: 30, ...opts });
+
+test('status moves inflict their status and respect type immunities', () => {
+  const b = battle(mon('Grimer'), mon('Zigzagoon'));
+  assert.deepEqual(statusAction(b, 'player', 'Toxic'), ['Zigzagoon: badly poisoned']);
+  assert.equal(b.foes[0].status, 'tox');
+  assert.equal(b.foes[0].toxicCounter, 0);
+
+  const steel = battle(mon('Grimer'), mon('Aron'));
+  assert.deepEqual(statusAction(steel, 'player', 'Toxic'), ["Status failed: Poison and Steel types can't be poisoned"]);
+  const corrosion = battle(mon('Grimer', { ability: 'Corrosion' }), mon('Aron'));
+  assert.equal(statusBlocked(corrosion, corrosion.team[0], corrosion.foes[0], 'tox', 'Toxic'), '');
+
+  const ground = battle(mon('Pikachu'), mon('Geodude'));
+  assert.deepEqual(statusAction(ground, 'player', 'Thunder Wave'), ['Status failed: Ground types are immune']);
+  const grass = battle(mon('Shroomish'), mon('Treecko'));
+  assert.deepEqual(statusAction(grass, 'player', 'Spore'), ['Status failed: immune to powder']);
+  const goggles = battle(mon('Shroomish'), mon('Zigzagoon', { item: 'Safety Goggles' }));
+  assert.deepEqual(statusAction(goggles, 'player', 'Spore'), ['Status failed: immune to powder']);
+});
+
+test('a Pokémon that already has a status keeps it', () => {
+  const b = battle(mon('Grimer'), mon('Zigzagoon', { status: 'par' }));
+  assert.deepEqual(statusAction(b, 'player', 'Toxic'), ['Status failed: it already has a status']);
+  assert.equal(b.foes[0].status, 'par');
+});
+
+test('terrain, Leaf Guard and Prankster block status where the game does', () => {
+  const misty = battle(mon('Grimer'), mon('Zigzagoon'), { terrain: 'Misty' });
+  assert.deepEqual(statusAction(misty, 'player', 'Toxic'), ['Status failed: Misty Terrain']);
+  const electric = battle(mon('Jigglypuff'), mon('Zigzagoon'), { terrain: 'Electric' });
+  assert.deepEqual(statusAction(electric, 'player', 'Hypnosis'), ['Status failed: Electric Terrain']);
+  const sun = battle(mon('Grimer'), mon('Chikorita', { ability: 'Leaf Guard' }), { weather: 'Sun' });
+  assert.deepEqual(statusAction(sun, 'player', 'Toxic'), ['Status failed: Leaf Guard']);
+  const prankster = battle(mon('Sableye', { ability: 'Prankster' }), mon('Poochyena'));
+  assert.deepEqual(statusAction(prankster, 'player', 'Will-O-Wisp'), ['Status failed: Dark types ignore Prankster moves']);
+});
+
+test('Substitute blocks status moves except sound moves', () => {
+  const sub = () => battle(mon('Jigglypuff'), mon('Zigzagoon'), { foeSide: { isSubstitute: true } as any });
+  assert.deepEqual(statusAction(sub(), 'player', 'Toxic'), ['Blocked by Substitute']);
+  const sing = sub();
+  assert.deepEqual(statusAction(sing, 'player', 'Sing'), ['Zigzagoon: asleep']);
+  assert.equal(sing.foes[0].status, 'slp');
+  const whistle = sub();
+  assert.deepEqual(statusAction(whistle, 'player', 'Grass Whistle'), ['Zigzagoon: asleep']);
+  const soundproof = battle(mon('Jigglypuff'), mon('Whismur', { ability: 'Soundproof' }));
+  assert.deepEqual(statusAction(soundproof, 'player', 'Sing'), ['Status failed: Soundproof']);
+  const protect = battle(mon('Jigglypuff'), mon('Zigzagoon'), { foeSide: { isProtected: true } as any });
+  assert.deepEqual(statusAction(protect, 'player', 'Sing'), ['Blocked by Protect']);
+});
+
+test('Magic Bounce and non-Run & Bun modes are left to the player', () => {
+  const bounce = battle(mon('Grimer'), mon('Natu', { ability: 'Magic Bounce' }));
+  assert.equal(statusAction(bounce, 'player', 'Toxic'), undefined);
+  assert.equal(statusAction(bounce, 'player', 'Stealth Rock'), undefined);
+  const vanilla = battle(mon('Grimer'), mon('Zigzagoon'), { mode: '8' });
+  assert.equal(statusAction(vanilla, 'player', 'Toxic'), undefined);
+});
+
+test('weather lasts 5 turns, 8 with its rock, and fails while the same weather is up', () => {
+  const b = battle(mon('Lotad', { item: 'Damp Rock' }), mon('Zigzagoon'));
+  assert.deepEqual(statusAction(b, 'player', 'Rain Dance'), ['Rain: 8 turns']);
+  b.effectTurns!.weather = 3;
+  assert.deepEqual(statusAction(b, 'player', 'Rain Dance'), ['Rain is already active']);
+  assert.equal(b.effectTurns!.weather, 3);
+  assert.deepEqual(statusAction(b, 'foe', 'Sunny Day'), ['Sun: 5 turns']);
+  const primal = battle(mon('Lotad'), mon('Zigzagoon'), { weather: 'Heavy Rain' });
+  assert.deepEqual(statusAction(primal, 'player', 'Sunny Day'), ['Primal weather prevents this weather change']);
+});
+
+test('screens and Tailwind set their turn counts once', () => {
+  const b = battle(mon('Kirlia', { item: 'Light Clay' }), mon('Zigzagoon'));
+  assert.deepEqual(statusAction(b, 'player', 'Reflect'), ['Reflect: 8 turns']);
+  assert.equal((b.playerSide as any).isReflect, true);
+  assert.deepEqual(statusAction(b, 'player', 'Reflect'), ['Reflect already active']);
+  assert.deepEqual(statusAction(b, 'player', 'Tailwind'), ['Tailwind: 4 turns']);
+  assert.deepEqual(statusAction(b, 'player', 'Aurora Veil'), ['Aurora Veil needs Hail']);
+});
+
+test('hazards read as layers, stop at their maximum and land on the other side', () => {
+  const b = battle(mon('Geodude'), mon('Zigzagoon'));
+  assert.deepEqual(statusAction(b, 'player', 'Stealth Rock'), ['Stealth Rock set']);
+  assert.equal((b.foeSide as any).isSR, true);
+  assert.deepEqual(statusAction(b, 'player', 'Stealth Rock'), ['Stealth Rock is already up']);
+  assert.deepEqual(statusAction(b, 'player', 'Spikes'), ['Spikes: 1 layer']);
+  assert.deepEqual(statusAction(b, 'player', 'Spikes'), ['Spikes: 2 layers']);
+  assert.deepEqual(statusAction(b, 'player', 'Spikes'), ['Spikes: 3 layers']);
+  assert.deepEqual(statusAction(b, 'player', 'Spikes'), ['Spikes are already at 3 layers']);
+  assert.equal((b.foeSide as any).spikes, 3);
+  assert.deepEqual(statusAction(b, 'foe', 'Toxic Spikes'), ['Toxic Spikes: 1 layer']);
+  assert.equal((b.playerSide as any).toxicSpikes, 1);
+  assert.deepEqual(statusAction(b, 'foe', 'Toxic Spikes'), ['Toxic Spikes: 2 layers']);
+  assert.deepEqual(statusAction(b, 'foe', 'Toxic Spikes'), ['Toxic Spikes are already at 2 layers']);
+});
+
+test('setup moves name the stat, honour Contrary and Simple, and stop at +6', () => {
+  const b = battle(mon('Zigzagoon', { nickname: 'Ziggy' }), mon('Poochyena'));
+  assert.deepEqual(statusAction(b, 'player', 'Swords Dance'), ["Ziggy's Attack +2 (now +2)"]);
+  b.team[0].boosts.atk = 5;
+  assert.deepEqual(statusAction(b, 'player', 'Swords Dance'), ["Ziggy's Attack +1 (now +6)"]);
+  assert.deepEqual(statusAction(b, 'player', 'Swords Dance'), ["Ziggy's Attack won't go any higher"]);
+  assert.deepEqual(statusAction(b, 'player', 'Hone Claws'), ["Ziggy's Attack won't go any higher", "Ziggy's accuracy +1 (now +1)"]);
+
+  const contrary = battle(mon('Spinda', { ability: 'Contrary' }), mon('Poochyena'));
+  statusAction(contrary, 'player', 'Dragon Dance');
+  assert.equal(contrary.team[0].boosts.atk, -1);
+  assert.equal(contrary.team[0].boosts.spe, -1);
+  const simple = battle(mon('Numel', { ability: 'Simple' }), mon('Poochyena'));
+  statusAction(simple, 'player', 'Calm Mind');
+  assert.equal(simple.team[0].boosts.spa, 2);
+  assert.equal(simple.team[0].boosts.spd, 2);
+  // Self-boosts aren't blocked by the user's own Clear Body.
+  const clear = battle(mon('Beldum', { ability: 'Clear Body' }), mon('Poochyena'));
+  statusAction(clear, 'player', 'Shell Smash');
+  assert.equal(clear.team[0].boosts.def, -1);
+});
+
+test('foe stat drops respect Clear Body, Hyper Cutter, Mist and trigger Defiant', () => {
+  const b = battle(mon('Zigzagoon'), mon('Tentacool', { ability: 'Clear Body' }));
+  assert.deepEqual(applyBoosts(b, b.foes[0], b.team[0], { atk: -1 }, true, 'foeSide'), ["Tentacool's Attack isn't lowered (Clear Body)"]);
+  const cutter = battle(mon('Zigzagoon'), mon('Corphish', { ability: 'Hyper Cutter' }));
+  const events = applyBoosts(cutter, cutter.foes[0], cutter.team[0], { atk: -1, def: -1 }, true, 'foeSide');
+  assert.deepEqual(events, ["Corphish's Attack isn't lowered (Hyper Cutter)", "Corphish's Defense -1 (now -1)"]);
+  const mist = battle(mon('Zigzagoon'), mon('Poochyena'), { foeSide: { isMist: true } as any });
+  assert.match(applyBoosts(mist, mist.foes[0], mist.team[0], { atk: -1 }, true, 'foeSide')[0], /Mist/);
+  const defiant = battle(mon('Zigzagoon'), mon('Mankey', { ability: 'Defiant' }));
+  applyBoosts(defiant, defiant.foes[0], defiant.team[0], { atk: -1 }, true, 'foeSide');
+  assert.equal(defiant.foes[0].boosts.atk, 1);
+});
+
+test('Recover heals half and fails at full HP', () => {
+  const b = battle(mon('Staryu'), mon('Zigzagoon'));
+  b.team[0].hp = 25;
+  const p = pokemon(b.team[0], 'rnb');
+  const max = p.maxHP() as number;
+  const before = p.originalCurHP as number;
+  const [text] = statusAction(b, 'player', 'Recover')!;
+  const after = pokemon(b.team[0], 'rnb').originalCurHP as number;
+  assert.equal(after, Math.min(max, before + Math.floor(max / 2)));
+  assert.equal(text, `Recover: +${after - before} HP`);
+  b.team[0].hp = 100;
+  assert.deepEqual(statusAction(b, 'player', 'Recover'), ['Recover failed: HP is already full']);
+});
+
+test('Leech Seed names the target and misses Grass types', () => {
+  const b = battle(mon('Seedot'), mon('Zigzagoon', { nickname: 'Zig' }));
+  assert.deepEqual(statusAction(b, 'player', 'Leech Seed'), ['Zig: Leech Seed']);
+  assert.deepEqual(statusAction(b, 'player', 'Leech Seed'), ['Leech Seed failed']);
+  const grass = battle(mon('Seedot'), mon('Treecko'));
+  assert.deepEqual(statusAction(grass, 'player', 'Leech Seed'), ['Leech Seed failed']);
+});
+
+test('other status moves fall back to their catalog effect', () => {
+  const b = battle(mon('Zigzagoon'), mon('Poochyena'));
+  assert.deepEqual(statusAction(b, 'player', 'Growl'), ["Poochyena's Attack -1 (now -1)"]);
+  assert.deepEqual(statusAction(b, 'player', 'Confuse Ray'), ["Confusion isn't simulated yet"]);
+});

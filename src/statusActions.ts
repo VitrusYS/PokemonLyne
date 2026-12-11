@@ -84,11 +84,10 @@ type Side = 'player' | 'foe';
 export function statusAction(b: Battle, side: Side, move: string): string[] | undefined {
   const own = side === 'player' ? b.team[b.active] : b.foes[b.opponent];
   const target = side === 'player' ? b.foes[b.opponent] : b.team[b.active];
-  const ownSide = side === 'player' ? 'playerSide' : 'foeSide';
+  const ownSide: 'playerSide' | 'foeSide' = side === 'player' ? 'playerSide' : 'foeSide';
   const targetSide = side === 'player' ? 'foeSide' : 'playerSide';
-  const events: string[] = [];
-  const types = pokemon(target, b.mode).types;
   if (b.mode !== 'rnb') return;
+  const types = pokemon(target, b.mode).types;
   b.effectTurns ??= {};
   const reflectable = [
     'Toxic',
@@ -107,7 +106,8 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
   ];
   if (reflectable.includes(move) && target.ability === 'Magic Bounce') return undefined;
   if (reflectable.includes(move) && b[targetSide].isProtected) return ['Blocked by Protect'];
-  if (reflectable.includes(move) && b[targetSide].isSubstitute) return ['Blocked by Substitute'];
+  if (reflectable.includes(move) && b[targetSide].isSubstitute && !moveEffects(move)?.flags?.bypasssub)
+    return ['Blocked by Substitute'];
   const statuses: Record<string, string> = {
     Toxic: 'tox',
     'Will-O-Wisp': 'brn',
@@ -132,12 +132,13 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
   if (move === 'Leech Seed') {
     if (types.includes('Grass') || b[targetSide].isSeeded) return ['Leech Seed failed'];
     b[targetSide].isSeeded = true;
-    return [`${target.species}: Leech Seed`];
+    return [`${name(target)}: Leech Seed`];
   }
   const recovery = ['Recover', 'Soft-Boiled', 'Slack Off', 'Milk Drink'];
   if (recovery.includes(move)) {
     const p = pokemon(own, b.mode),
       before = p.originalCurHP;
+    if (before >= p.maxHP()) return [`${move} failed: HP is already full`];
     const after = Math.min(p.maxHP(), before + Math.max(1, Math.floor(p.maxHP() / 2)));
     own.hp = (after * 100) / p.maxHP();
     return [`${move}: +${after - before} HP`];
@@ -152,6 +153,7 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
     if (['Harsh Sunshine', 'Heavy Rain', 'Strong Winds'].includes(b.weather))
       return ['Primal weather prevents this weather change'];
     const [value, rock] = weather[move];
+    if (b.weather === value) return [`${value} is already active`];
     b.weather = value;
     b.effectTurns.weather =
       own.item === rock && !own.itemSuppressed && own.ability !== 'Klutz' ? 8 : 5;
@@ -184,13 +186,19 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
       Spikes: 'spikes',
       'Toxic Spikes': 'toxicSpikes',
     }[move]!;
-    b[targetSide][key] = ['spikes', 'toxicSpikes'].includes(key)
-      ? Math.min(key === 'spikes' ? 3 : 2, (b[targetSide][key] || 0) + 1)
-      : true;
-    return [`${move}: ${b[targetSide][key]}`];
+    if (key === 'spikes' || key === 'toxicSpikes') {
+      const max = key === 'spikes' ? 3 : 2;
+      const layers = b[targetSide][key] || 0;
+      if (layers >= max) return [`${move} are already at ${max} layers`];
+      b[targetSide][key] = layers + 1;
+      return [`${move}: ${layers + 1} layer${layers ? 's' : ''}`];
+    }
+    if (b[targetSide][key]) return [`${move} is already up`];
+    b[targetSide][key] = true;
+    return [`${move} set`];
   }
   // Damage dex's boost metadata is used only for the explicit pure setup set.
-  const boosts: Record<string, Partial<Mon['boosts']>> = {
+  const boosts: Record<string, Record<string, number>> = {
     'Swords Dance': { atk: 2 },
     'Nasty Plot': { spa: 2 },
     Agility: { spe: 2 },
@@ -202,32 +210,16 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
     'Quiver Dance': { spa: 1, spd: 1, spe: 1 },
     'Shell Smash': { atk: 2, spa: 2, spe: 2, def: -1, spd: -1 },
     'Work Up': { atk: 1, spa: 1 },
-    'Hone Claws': { atk: 1 },
+    'Hone Claws': { atk: 1, accuracy: 1 },
   };
-  if (boosts[move]) {
-    for (const [key, value] of Object.entries(boosts[move])) {
-      const stat = key as keyof Mon['boosts'];
-      const change = value! * (own.ability === 'Contrary' ? -1 : own.ability === 'Simple' ? 2 : 1);
-      own.boosts[stat] = Math.max(-6, Math.min(6, own.boosts[stat] + change));
-      events.push(`${stat}: ${own.boosts[stat] >= 0 ? '+' : ''}${own.boosts[stat]}`);
-    }
-    if (move === 'Hone Claws')
-      own.accuracy = Math.max(
-        -6,
-        Math.min(
-          6,
-          (own.accuracy || 0) +
-            (own.ability === 'Contrary' ? -1 : own.ability === 'Simple' ? 2 : 1),
-        ),
-      );
-    return events;
-  }
+  if (boosts[move]) return applyBoosts(b, own, own, boosts[move], false, ownSide);
   const effect = moveEffects(move);
   if (effect && effect.category === 'Status') {
     const hitsTarget = effect.target !== 'self' && !String(effect.target).startsWith('ally');
     if (hitsTarget && effect.flags?.reflectable && target.ability === 'Magic Bounce') return undefined;
     if (hitsTarget && effect.flags?.protect && b[targetSide].isProtected) return ['Blocked by Protect'];
     if (hitsTarget && b[targetSide].isSubstitute && !effect.flags?.bypasssub) return ['Blocked by Substitute'];
+    const events: string[] = [];
     let handled = false;
     if (effect.status) {
       handled = true;
