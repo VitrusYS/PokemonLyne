@@ -3,6 +3,7 @@ import { parseGameLocation } from './location';
 import { generation } from './engine';
 import { type Battle, type Mon, makeMon, names, pokemon, STATS, statTable } from './engine';
 import { recognizeTrainer } from './trainerRecognition';
+import { SUBSTITUTE_BIT } from './volatileEffects';
 
 // ROM IDs are deliberately not used as calculator/PokeAPI IDs.
 const normalize = (s: string) =>
@@ -605,6 +606,15 @@ export function importLiveSnapshot(s: any): LiveState {
       }
     }
   }
+  // Substitute is a status2 bit on the active battler; singles only (doubles have two per side).
+  if (b.phase === 'active' && !battle.doubles)
+    for (const [source, target] of [
+      ['player', 'playerSide'],
+      ['enemy', 'foeSide'],
+    ] as const) {
+      const bits = b.battlers.find((a: LiveRecord) => a.side === source)?.volatileStatus;
+      if (Number.isInteger(bits)) battle[target].isSubstitute = (bits & SUBSTITUTE_BIT) !== 0;
+    }
   return {
     saveIdentity,
     battle,

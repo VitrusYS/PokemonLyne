@@ -49,3 +49,14 @@ test('infatuated: 50%; several effects multiply and are listed together', () => 
 test('asleep the whole turn hides confusion and the rest', () => {
   assert.equal(actionCue(mon({ status: 'slp', sleepTurnsRemaining: 3, confusionTurnsRemaining: 3 }))?.text, "Asleep this turn · can't move");
 });
+
+test('locked into a move: rampage, Uproar, Bide and two-turn moves take no choice this turn', () => {
+  const rampage = actionCue(mon({ volatileStatus: (2 << 10) | 0x1000, moves: ['Thrash', 'Tackle'], previousMove: 'Thrash' }));
+  assert.deepEqual(rampage, { acts: 1, text: 'Rampaging · keeps using Thrash', usable: ['Thrash'], noChoice: true });
+  assert.equal(actionCue(mon({ volatileStatus: 0x1000 | 0xc00 }))?.text, 'Rampaging · keeps using its move');
+  assert.equal(actionCue(mon({ volatileStatus: (3 << 4) | 0x1000, moves: ['Uproar'] }))?.text, 'Uproar · keeps using Uproar');
+  assert.equal(actionCue(mon({ volatileStatus: (1 << 8) | 0x1000 }))?.text, 'Bide · storing energy');
+  assert.deepEqual(actionCue(mon({ volatileStatus: 0x1000, previousMove: 'Tackle' })), { acts: 1, text: 'Locked into its move this turn', noChoice: true });
+  // Paralysis still applies on top.
+  assert.equal(actionCue(mon({ volatileStatus: 0x1000, status: 'par' }))?.acts, 0.75);
+});

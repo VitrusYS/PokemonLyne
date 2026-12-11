@@ -12,6 +12,11 @@ const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare',
 const CONFUSION_BITS = 0x7;
 const INFATUATION_BITS = 0xf0000;
 const RECHARGE_BIT = 0x400000;
+const RAMPAGE_BITS = 0xc00;
+const UPROAR_BITS = 0x70;
+const BIDE_BITS = 0x300;
+/** Two-turn moves, Rollout, rampages, Uproar and Bide: the move repeats without a choice. */
+const MULTI_TURN_BIT = 0x1000;
 /** The game hits itself when Random16() % 3 == 0. */
 export const CONFUSION_SELF_HIT = 21846 / 65536;
 
@@ -21,11 +26,11 @@ export type ActionCue = {
   text: string;
   /** Moves it can still use despite the status. */
   usable?: string[];
-  /** It doesn't pick a move at all this turn (recharging). */
+  /** It doesn't pick a move this turn (recharging, or locked into a move). */
   noChoice?: boolean;
 };
 
-type Input = Pick<Mon, 'status' | 'sleepTurnsRemaining' | 'ability' | 'moves' | 'volatileStatus' | 'confusionTurnsRemaining'> & {
+type Input = Pick<Mon, 'status' | 'sleepTurnsRemaining' | 'ability' | 'moves' | 'volatileStatus' | 'confusionTurnsRemaining' | 'previousMove'> & {
   nickname?: string;
   species: string;
 };
@@ -46,6 +51,11 @@ export function actionCue(mon: Input, options: Options = {}): ActionCue | undefi
   let acts = 1;
   const parts: string[] = [];
   let usable: string[] | undefined;
+  const locked = lockedMove(mon);
+  if (locked) {
+    parts.push(locked.text);
+    if (locked.move) usable = [locked.move];
+  }
   if (mon.status === 'slp') {
     const wake = wakeTurns(mon);
     if (wake !== undefined && wake > 1) {
@@ -80,5 +90,16 @@ export function actionCue(mon: Input, options: Options = {}): ActionCue | undefi
     parts.push("Infatuated · 50% it can't move");
   }
   if (!parts.length) return undefined;
-  return { acts, text: parts.join('; '), ...(usable?.length ? { usable } : {}) };
+  return { acts, text: parts.join('; '), ...(usable?.length ? { usable } : {}), ...(locked ? { noChoice: true } : {}) };
+}
+
+/** The move repeats on its own this turn; the move name only where the game's last move is it. */
+function lockedMove(mon: Input): { text: string; move?: string } | undefined {
+  const bits = mon.volatileStatus ?? 0;
+  if (!(bits & (MULTI_TURN_BIT | RAMPAGE_BITS | UPROAR_BITS | BIDE_BITS))) return undefined;
+  const last = mon.previousMove && (mon.moves ?? []).includes(mon.previousMove) ? mon.previousMove : undefined;
+  if (bits & RAMPAGE_BITS) return { text: `Rampaging · keeps using ${last ?? 'its move'}`, move: last };
+  if (bits & UPROAR_BITS) return { text: 'Uproar · keeps using Uproar', move: 'Uproar' };
+  if (bits & BIDE_BITS) return { text: 'Bide · storing energy', move: 'Bide' };
+  return { text: 'Locked into its move this turn' };
 }
