@@ -22,6 +22,10 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
   const event = (phase: TurnEvent['phase'], text: string) => events.push({ phase, text });
   const heal = (side: TurnSide, amount: number, source: string) => {
     if (hp(side) <= 0) return;
+    if (mon(side).healBlockTurnsRemaining) {
+      event('note', `${name(side)} · ${source}: no healing under Heal Block.`);
+      return;
+    }
     const before = hp(side),
       gain = Math.min(maxHP(side) - before, Math.max(1, Math.floor(amount)));
     setHP(side, before + gain);
@@ -36,7 +40,7 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
   const pinchBerry = (side: TurnSide) => {
     const other: TurnSide = side === 'player' ? 'foe' : 'player';
     const item = mon(side).item;
-    if (!['Sitrus Berry', 'Oran Berry'].includes(item) || !holdsItem(side)) return;
+    if (!['Sitrus Berry', 'Oran Berry'].includes(item) || !holdsItem(side) || mon(side).healBlockTurnsRemaining) return;
     if (hp(side) <= 0 || hp(side) > maxHP(side) / 2) return;
     if (mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return;
     mon(side).previousItem = item;
@@ -195,6 +199,7 @@ export function afterHit(
     hp(target) <= maxHP(target) / 2 &&
     actual > 0 &&
     !mon(target).itemSuppressed &&
+    !mon(target).healBlockTurnsRemaining &&
     mon(target).ability !== 'Klutz' &&
     mon(side).ability !== 'Unnerve'
   ) {

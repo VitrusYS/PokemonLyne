@@ -56,7 +56,7 @@ export function Conditions({battle,side,history=true}) {
     mon?.status && statuses[mon.status],field.spikes && 'Spikes ×'+field.spikes,field.toxicSpikes && 'Toxic Spikes ×'+field.toxicSpikes,
     ...Object.entries(sideFlags).map(([key,text])=>field[key] && text+(battle.effectTurns?.[sideKey(side)+'.'+key] ? ' '+battle.effectTurns[sideKey(side)+'.'+key] : '')),
     mon?.confusionTurnsRemaining ? 'Confusion '+mon.confusionTurnsRemaining : mon?.confusionTurnsElapsed!==undefined && 'Confused',mon?.tauntTurnsRemaining && 'Taunt '+mon.tauntTurnsRemaining,
-    mon?.encoreTurnsRemaining && 'Encore · '+(mon.encoreMove||'?'),mon?.disableTurnsRemaining && 'Disable · '+(mon.disabledMove||'?'),mon?.tormented && 'Torment',mon?.choiceMove && 'Choice · '+mon.choiceMove,
+    mon?.encoreTurnsRemaining && 'Encore · '+(mon.encoreMove||'?'),mon?.disableTurnsRemaining && 'Disable · '+(mon.disabledMove||'?'),mon?.tormented && 'Torment',mon?.healBlockTurnsRemaining && 'Heal Block '+mon.healBlockTurnsRemaining,mon?.choiceMove && 'Choice · '+mon.choiceMove,
     history && 'First turn · '+(mon?.firstTurn===undefined?'?':mon.firstTurn?'Yes':'No'),
     history && 'Previous · '+(mon?.previousMove===undefined?'?':mon.previousMove||'None'),
     history && 'Protect twice · '+(mon?.protectPreviousTwo===undefined?'?':mon.protectPreviousTwo?'Yes':'No')

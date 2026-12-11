@@ -7,6 +7,14 @@ const CURED: Record<string, string> = { par: 'paralysis', brn: 'burn', psn: 'poi
 type Side = 'player' | 'foe';
 export type EndTurnEvent = { phase: 'recovery' | 'timer' | 'note'; text: string };
 
+const TIMER_NAMES = {
+  trappingTurnsRemaining: 'trapping',
+  encoreTurnsRemaining: 'encore',
+  disableTurnsRemaining: 'disable',
+  tauntTurnsRemaining: 'taunt',
+  healBlockTurnsRemaining: 'Heal Block',
+} as const;
+
 /** Deterministic residual projection. Unobserved counters are ranges, never invented facts. */
 export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
   const battle = clone(start),
@@ -22,6 +30,10 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
   const change = (s: Side, amount: number, source: string) => {
     const before = hp(s);
     if (!before) return 0;
+    if (amount > 0 && mon(s).healBlockTurnsRemaining) {
+      if (before < max(s)) events.push({ phase: 'recovery', text: `${label(s)} · ${source}: no healing under Heal Block.` });
+      return 0;
+    }
     const after = Math.max(0, Math.min(max(s), before + amount));
     if (after !== before) {
       mon(s).hp = (after * 100) / max(s);
@@ -129,6 +141,7 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
       'encoreTurnsRemaining',
       'disableTurnsRemaining',
       'tauntTurnsRemaining',
+      'healBlockTurnsRemaining',
     ] as const) {
       if (m[key] && hp(s) > 0) {
         m[key]!--;
@@ -138,7 +151,7 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
           if (key === 'disableTurnsRemaining') delete m.disabledMove;
           events.push({
             phase: 'timer',
-            text: `${label(s)} · ${key.replace('TurnsRemaining', '')} expired.`,
+            text: `${label(s)} · ${TIMER_NAMES[key]} expired.`,
           });
         }
       }
