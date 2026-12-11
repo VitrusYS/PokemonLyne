@@ -231,6 +231,15 @@ function SwitchPreview({battle,index,crit,onClose}) {
     </div>
   </section>;
 }
+/** Doubles aren't modelled yet: name the partners so the shown speed order and odds aren't misread. */
+function DoublesNote({battle}) {
+  if(!battle.doubles)return null;
+  const name=m=>m&&(m.nickname||m.species);
+  const p=battle.liveInfo?.partners||{};
+  const others=[name(battle.team[p.player]),name(battle.foes[p.foe])].filter(Boolean);
+  return <p className="doubles-note muted" role="status">Double battle{others.length?' · also out: '+others.join(' and '):''}. Speed order and AI odds only count the two shown.</p>;
+}
+
 export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive,edit,lyne}) {
   const [swap,setSwap]=useState(null);
   // While the game animates or the player is in the bag/party menu, the reader marks updates as
@@ -253,6 +262,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       <button onClick={()=>setLive(!useLive)}>{useLive?'Pause live tracking':'Resume live tracking'}</button>}</BattleBar>
     {live?<>{wild?<WildPanel battle={battle} run={run} area={area} claim={area&&run.claims[claimKey(area)]}/>
       :<div className="row live-context"><strong>{battle.trainerName||'Trainer battle'}</strong><span>{'Turn '+(battle.turn||1)}</span></div>}
+      <DoublesNote battle={battle}/>
       {(()=>{const step=!wild&&lyne&&nextPlannedMove(lyne,battle);return step&&<p className="plan-hint" role="status"><span className="muted">Planned in “{lyne.name}”</span>
         <b>You: {step.plan.player}</b><span>Them: {step.plan.foe}</span>{step.tag==='risk'&&<span className="tag">Risk</span>}</p>;})()}
       <div className={'live-scene'+(['Rain','Sun','Sand','Hail'].includes(battle.weather)?' '+battle.weather.toLowerCase():'')}>

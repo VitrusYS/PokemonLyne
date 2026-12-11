@@ -468,6 +468,19 @@ export function importLiveSnapshot(s: any): LiveState {
       ? recognizeTrainer(enemy.map((m) => ({ species: m.speciesName, level: m.level })))
       : [];
   if (trainerCandidates.length === 1) battle.trainerName = trainerCandidates[0];
+  // Doubles: the matchup shows the first active Pokémon of each side; the second one is the partner.
+  const partner = (side: string, list: LiveRecord[]) => {
+    const second = b.battlers
+      .filter((a: LiveRecord & { side: string; position: number }) => a.side === side)
+      .sort((a: any, c: any) => a.position - c.position)[1];
+    const index = second
+      ? list.findIndex((m) => m.id === second.id && m.slot === second.slot)
+      : -1;
+    return index < 0 ? undefined : index;
+  };
+  const partners = battle.doubles
+    ? { player: partner('player', own), foe: partner('enemy', foes) }
+    : undefined;
   battle.liveInfo = {
     session: s.sessionId,
     saveKey: saveIdentity?.key,
@@ -481,6 +494,7 @@ export function importLiveSnapshot(s: any): LiveState {
       ? { updating: true }
       : {}),
     trainerCandidates,
+    ...(partners ? { partners } : {}),
     ...(ending ? { ending } : {}),
     warnings: [...warnings],
     unknown: [

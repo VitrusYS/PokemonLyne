@@ -208,6 +208,7 @@ kbd{font-size:11px;color:var(--muted)}
 .planned :is(.turn-node,.turn-edge){border-style:dashed;background:#292d2a;color:var(--muted)}
 .turn-events{margin:5px 0;padding-left:26px}
 .live-context{margin:6px 0}
+.doubles-note{margin:0 0 8px;font-size:.9em}
 .live-scene{padding:12px;border:1px solid var(--line);border-radius:8px;background:linear-gradient(#18261fd0,#1a2821df),url('/weather/default.jpg') center/cover}
 .live-scene.rain{background:linear-gradient(#1d2a34c5,#172a29e6),url('/weather/rain.jpg') center/cover}
 /* Sun, sandstorm and hail tint the default scene (no extra pictures needed) */
