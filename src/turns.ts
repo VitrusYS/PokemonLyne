@@ -248,7 +248,7 @@ export function resolveTurn(
       'This turn resolver currently supports singles. Doubles still uses manual snapshots.',
     );
   const tools = turnTools(() => b, events);
-  const { mon, hp, maxHP, name, setHP, hpText, event, heal, pinchBerry } = tools;
+  const { mon, hp, maxHP, name, setHP, hpText, event, pinchBerry } = tools;
   /** A multi-hit move, one hit at a time (see multiHit.ts). Returns what the hits did. */
   const multiHit = (side: TurnSide, target: TurnSide, a: TurnAction, amount: number, hits: number, minimumHP: number, moveName: string) => {
     const defender = mon(target);
@@ -493,25 +493,7 @@ export function resolveTurn(
         activation.events.forEach((text) => event('action', `${name(side)} · ${text}.`));
         if (activation.error) return fail(activation.error);
         if (activation.blocked) {
-          if (
-            activation.blocked === 'confusion' &&
-            hp(side) > 0 &&
-            hp(side) <= maxHP(side) / 2 &&
-            !mon(side).itemSuppressed &&
-            mon(side).ability !== 'Klutz' &&
-            mon(target).ability !== 'Unnerve' &&
-            !mon(side).healBlockTurnsRemaining &&
-            ['Oran Berry', 'Sitrus Berry'].includes(mon(side).item)
-          ) {
-            const item = mon(side).item;
-            mon(side).previousItem = item;
-            mon(side).item = '';
-            heal(
-              side,
-              item === 'Oran Berry' ? 10 : Math.max(1, Math.floor(maxHP(side) / 4)),
-              `${item} consumed`,
-            );
-          }
+          if (activation.blocked === 'confusion') pinchBerry(side);
           event(
             'action',
             `${name(side)} cannot use ${a.move}: ${activation.blocked}; no PP spent.`,
