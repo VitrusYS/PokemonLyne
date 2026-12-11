@@ -97,7 +97,7 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
     speciesFights: new Tally(), moveUses: new Tally(), moveDamage: new Tally(), moveBiggest: new Tally(), items: new Tally(),
     longest: new Tally(), fastest: new Tally(), toughest: new Tally(), levels: new Tally(), lifespan: new Tally(), deathSplits: new Tally(),
     koMoves: new Tally(), koFoes: new Tally(), koTypes: new Tally(), killerTypes: new Tally(), fallenLevels: new Tally(), speciesKos: new Tally(),
-    speciesKoEvents: new Tally(), revived: new Tally(),
+    speciesKoEvents: new Tally(),
   };
   const typeOf = (move?: string) => (move ? names.moveType?.(move) : undefined);
   const mon = Object.fromEntries(MON_FIELDS.map(([key]) => [key, new Tally()])) as Record<keyof MonStat, Tally>;
@@ -145,8 +145,6 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
       t.speciesKos.add(stat.species, stat.kos);
     }
     let lastFight: any;
-    // Revive events carry no nickname; the death before them does.
-    const fallen = new Map<string, string>();
     for (const event of run.events ?? []) {
       if (event.kind === 'fight') {
         lastFight = event;
@@ -168,7 +166,6 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
         t.deathAreas.add(event.areaKey && (names.area?.(event.areaKey) ?? event.areaKey));
         t.deathTrainers.add(trainerName(event.trainerId, event.killer?.trainerName));
         graveyard.push({ ...event, attempt: attempt.number });
-        fallen.set(event.monId, monLabel(event));
         if (event.trainerId) t.deathSplits.add(names.split?.(event.trainerId));
         const fights = run.monStats?.[event.monId]?.fights;
         if (fights) t.lifespan.max(monLabel(event) + suffix, fights);
@@ -176,7 +173,6 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
         t.levels.add(monLabel(event) + suffix, event.to - event.from);
       } else if (event.kind === 'revive') {
         s.revives++;
-        t.revived.add((fallen.get(event.monId) ?? monLabel(run.monStats?.[event.monId] ?? event)) + suffix);
       } else if (event.kind === 'rule') {
         s.ruleBreaks++;
       } else if (event.kind === 'ko') {
@@ -199,7 +195,6 @@ export function computeStats(attempts: Pick<Attempt, 'status' | 'run' | 'number'
     ranking('levels', 'Most levels gained', t.levels.top(), 'levels'),
     ranking('lifespan', 'Longest-lived fallen', t.lifespan.top(), 'fights'),
     ranking('fallen-levels', 'Highest-level losses', t.fallenLevels.top(), 'level'),
-    ranking('revived', 'Most revived', t.revived.top(), 'revives'),
   ];
   const groups: RankingGroup[] = [
     { id: 'pokemon', title: 'Your Pokémon', rankings: monRankings },

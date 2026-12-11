@@ -90,7 +90,6 @@ test('levels gained, lifespan of the fallen, deaths per split, revives and rule 
   assert.deepEqual(rank('lifespan'), [{ label: 'Leaf (Treecko)', count: 7 }]);
   assert.deepEqual(rank('death-splits'), [{ label: 'Brawly', count: 1 }]);
   assert.equal(stats.revives, 1);
-  assert.deepEqual(rank('revived'), [{ label: 'Leaf (Treecko)', count: 1 }]);
   assert.equal(stats.ruleBreaks, 1);
 });
 
