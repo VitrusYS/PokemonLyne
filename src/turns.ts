@@ -4,7 +4,7 @@ import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, 
 import { INFATUATION_BITS, snapOutChance } from './actionChance';
 import { moveEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
-import { turnTools, switchOut, afterHit } from './turnSteps';
+import { turnTools, switchOut, afterHit, contactRecoilPerHit } from './turnSteps';
 import { resolveHits, splitHits } from './multiHit';
 import {
   battleSpeeds,
@@ -265,9 +265,13 @@ export function resolveTurn(
       endure: b.mode === 'rnb' ? (sash ? 'Focus Sash' : sturdy ? 'Sturdy' : undefined) : undefined,
       berryHeal: tools.berryHeal(target),
       minimumHP,
+      recoil: { hp: hp(side), perHit: contactRecoilPerHit(b, tools, side, moveName) },
     });
     setHP(target, result.hp);
-    const count = result.landed < hits ? `${result.landed} of ${hits} hits, the rest not needed` : `${hits} hits`;
+    const count =
+      result.landed >= hits ? `${hits} hits`
+      : result.attackerFainted ? `${result.landed} of ${hits} hits before it faints to contact damage`
+      : `${result.landed} of ${hits} hits, the rest not needed`;
     event(
       'action',
       `${name(side)} uses ${moveName}${a.critical ? ' · critical hit' : ''} · ${a.outcome} roll, ${count}: ${result.dealt} HP (${((result.dealt / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, result.hp)}${!result.hp ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,

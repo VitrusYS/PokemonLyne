@@ -2,7 +2,7 @@ import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NA
 import { switchEntry } from './battleEffects';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
-import { generation, pokemon, type Battle } from './engine';
+import { generation, pokemon, type Battle, type Mon } from './engine';
 import type { TurnAction, TurnEvent, TurnSide } from './turns';
 
 /**
@@ -148,6 +148,33 @@ export function switchOut(
  * Everything that follows a move's damage: flinch, secondary effects, pinch berries, drain,
  * recoil, contact abilities and items, Shell Bell and Life Orb.
  */
+/** Whether this move touches the target (Long Reach and Protective Pads stop it). */
+export function makesContact(b: Battle, source: Mon, move: string) {
+  const data = generation(b.mode).moves.get(move.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  return (
+    !!data?.flags?.contact &&
+    source.ability !== 'Long Reach' &&
+    !(source.item === 'Protective Pads' && !source.itemSuppressed && source.ability !== 'Klutz')
+  );
+}
+
+/** What hurts an attacker that touches this Pokémon: Rough Skin/Iron Barbs (1/8), Rocky Helmet (1/6). */
+export function contactHurt(defender: Mon): [string, number][] {
+  const out: [string, number][] = [];
+  if (['Rough Skin', 'Iron Barbs'].includes(defender.ability)) out.push([defender.ability, 1 / 8]);
+  if (defender.item === 'Rocky Helmet' && !defender.itemSuppressed && defender.ability !== 'Klutz')
+    out.push(['Rocky Helmet', 1 / 6]);
+  return out;
+}
+
+/** HP a contact hit costs the attacker (0 when it doesn't touch, or Magic Guard). */
+export function contactRecoilPerHit(b: Battle, t: TurnTools, side: TurnSide, move: string) {
+  const source = t.mon(side),
+    target: TurnSide = side === 'player' ? 'foe' : 'player';
+  if (!makesContact(b, source, move) || source.ability === 'Magic Guard') return 0;
+  return contactHurt(t.mon(target)).reduce((sum, [, f]) => sum + Math.max(1, Math.floor(t.maxHP(side) * f)), 0);
+}
+
 export function afterHit(
   b: Battle,
   t: TurnTools,
@@ -260,11 +287,7 @@ export function afterHit(
     !['Rock Head', 'Magic Guard'].includes(source.ability)
   )
     lose(side, Math.round((actual * data.recoil[0]) / data.recoil[1]), `${a.move} recoil`);
-  const contact =
-    actual > 0 &&
-    !!data?.flags?.contact &&
-    source.ability !== 'Long Reach' &&
-    !(source.item === 'Protective Pads' && !source.itemSuppressed && source.ability !== 'Klutz');
+  const contact = actual > 0 && makesContact(b, source, a.move);
   if (contact && hp(side) > 0)
     contactChances(b, source, mon(target), hp(target) > 0).forEach((note) =>
       event('note', landed > 1 ? note.replace(' · not assumed.', `, on each of ${landed} hits · not assumed.`) : note),
@@ -273,15 +296,8 @@ export function afterHit(
   if (contact && source.ability !== 'Magic Guard')
     for (let i = 1; i <= landed && hp(side) > 0; i++) {
       const after = landed > 1 ? ` (hit ${i})` : '';
-      if (['Rough Skin', 'Iron Barbs'].includes(mon(target).ability))
-        lose(side, maxHP(side) / 8, mon(target).ability + after);
-      if (
-        hp(side) > 0 &&
-        mon(target).item === 'Rocky Helmet' &&
-        !mon(target).itemSuppressed &&
-        mon(target).ability !== 'Klutz'
-      )
-        lose(side, maxHP(side) / 6, 'Rocky Helmet' + after);
+      for (const [reason, fraction] of contactHurt(mon(target)))
+        if (hp(side) > 0) lose(side, maxHP(side) * fraction, reason + after);
     }
   if (
     source.item === 'Shell Bell' &&
