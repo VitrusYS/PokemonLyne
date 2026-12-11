@@ -1,7 +1,7 @@
 import { statusAction } from './statusActions';
 import { wakeTurns } from './sleep';
-import { applyActivation, confusionCount, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
-import { INFATUATION_BITS } from './actionChance';
+import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
+import { INFATUATION_BITS, snapOutChance } from './actionChance';
 import { moveEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit } from './turnSteps';
@@ -19,7 +19,8 @@ import {
 export type TurnSide = 'player' | 'foe';
 export type TurnActivation = {
   thaw?: boolean;
-  confusion?: 'act' | 'selfHit';
+  /** 'snapOut' only for a confusion whose counter wasn't read. */
+  confusion?: 'act' | 'selfHit' | 'snapOut';
   selfHitRollIndex?: number;
   paralysis?: 'act' | 'blocked';
   infatuation?: 'act' | 'blocked';
@@ -178,7 +179,7 @@ export function validateTurnInput(input: any): input is TurnInput {
             ['act', 'blocked'].includes(a.activation.infatuation)) &&
           (a.activation.thaw === undefined || typeof a.activation.thaw === 'boolean') &&
           (a.activation.confusion === undefined ||
-            ['act', 'selfHit'].includes(a.activation.confusion)) &&
+            ['act', 'selfHit', 'snapOut'].includes(a.activation.confusion)) &&
           (a.activation.paralysis === undefined ||
             ['act', 'blocked'].includes(a.activation.paralysis)) &&
           (a.activation.selfHitRollIndex === undefined ||
@@ -408,6 +409,13 @@ export function resolveTurn(
           setConfusion(m, confusion - 1);
           if (confusion === 1) event('action', `${name(side)} snaps out of confusion.`);
           else event('note', `${name(side)} is confused · 33% chance it hits itself, not assumed.`);
+        } else if (m.confusionTurnsElapsed !== undefined) {
+          const snap = snapOutChance(m.confusionTurnsElapsed);
+          countUnknownConfusion(m);
+          event(
+            'note',
+            `${name(side)} is confused · ${snap ? `${Math.round(snap * 100)}% chance it snaps out, ` : ''}33% chance it hits itself, not assumed.`,
+          );
         }
         if (m.status === 'par') event('note', `${name(side)} is paralyzed · 25% chance it can't move, not assumed.`);
         if (bits & INFATUATION_BITS) event('note', `${name(side)} is infatuated · 50% chance it can't move, not assumed.`);
