@@ -1,5 +1,5 @@
 import { statusAction } from './statusActions';
-import { wakeTurns } from './sleep';
+import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
 import { INFATUATION_BITS, snapOutChance } from './actionChance';
 import { moveEffects } from './moveEffects';
@@ -37,6 +37,8 @@ export type TurnAction = {
   note: string;
   /** Explicit action checks selected by the explorer; absent in legacy/manual assumptions. */
   activation?: TurnActivation;
+  /** Sleep Talk: the move it calls (the game picks one at random; each is its own branch). */
+  calledMove?: string;
 };
 export type TurnInput = {
   player: TurnAction;
@@ -165,6 +167,7 @@ export function validateTurnInput(input: any): input is TurnInput {
         (Number.isInteger(a.switchIndex) && a.switchIndex >= 0 && a.switchIndex < 6)) &&
       (a.rollIndex === undefined ||
         (Number.isInteger(a.rollIndex) && a.rollIndex >= 0 && a.rollIndex < 256)) &&
+      (a.calledMove === undefined || (typeof a.calledMove === 'string' && a.move === 'Sleep Talk')) &&
       Number.isInteger(a.manualDamage) &&
       a.manualDamage >= 0 &&
       a.manualDamage <= 10000 &&
@@ -428,7 +431,9 @@ export function resolveTurn(
       }
       if (a.activation === undefined) {
         const m = mon(side);
-        if (m.status === 'slp' && !['Sleep Talk', 'Snore'].includes(a.move)) {
+        if (m.status === 'slp') {
+          // Snore and Sleep Talk count the sleep down like any other move.
+          const sleepMove = ['Sleep Talk', 'Snore'].includes(a.move);
           const wake = wakeTurns(m);
           if (wake === 1) {
             m.status = '';
@@ -438,10 +443,15 @@ export function resolveTurn(
             if (m.sleepTurnsRemaining !== undefined)
               m.sleepTurnsRemaining = Math.max(0, m.sleepTurnsRemaining - (m.ability === 'Early Bird' ? 2 : 1));
             m.sleepTurnsElapsed = (m.sleepTurnsElapsed ?? 0) + 1;
-            event('action', wake !== undefined
-              ? `${name(side)} is asleep and can't move · wakes in ${wake - 1} turn${wake - 1 === 1 ? '' : 's'}.`
-              : `${name(side)} is asleep and can't move · assumed; it may wake up (wake turn unknown).`);
-            continue;
+            const left = wake !== undefined ? `wakes in ${wake - 1} turn${wake - 1 === 1 ? '' : 's'}` : '';
+            if (sleepMove) {
+              event('action', `${name(side)} is asleep${left ? ` · ${left}` : wake === undefined ? ' · assumed it stays asleep' : ''}.`);
+            } else {
+              event('action', wake !== undefined
+                ? `${name(side)} is asleep and can't move · ${left}.`
+                : `${name(side)} is asleep and can't move · assumed; it may wake up (wake turn unknown).`);
+              continue;
+            }
           }
         }
         if (m.status === 'frz' && !THAW_MOVES.includes(a.move)) {
@@ -516,6 +526,23 @@ export function resolveTurn(
           0,
           mon(side).pp![slot] - (mon(target).ability === 'Pressure' ? 2 : 1),
         );
+      if (['Sleep Talk', 'Snore'].includes(a.move) && mon(side).status !== 'slp' && mon(side).ability !== 'Comatose') {
+        event('action', `${name(side)} uses ${a.move} · it fails: it only works while asleep.`);
+        continue;
+      }
+      if (a.move === 'Sleep Talk') {
+        const callable = sleepTalkMoves(mon(side));
+        if (!callable.length) {
+          event('action', `${name(side)} uses Sleep Talk · it fails: no move it can call.`);
+          continue;
+        }
+        if (!a.calledMove || !callable.includes(a.calledMove)) {
+          event('note', `${name(side)} uses Sleep Talk · it calls ${callable.join(', ').replace(/, ([^,]*)$/, ' or $1')} at random · not assumed.`);
+          continue;
+        }
+        event('action', `${name(side)} uses Sleep Talk · calls ${a.calledMove} (1 in ${callable.length}).`);
+        a = { ...a, move: a.calledMove, calledMove: undefined };
+      }
       if (a.outcome === 'miss') {
         event(
           'action',
