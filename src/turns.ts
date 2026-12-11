@@ -344,6 +344,20 @@ export function resolveTurn(
         event('action', `${name(side)}'s ${a.move} is not resolved: its target has fainted.`);
         continue;
       }
+      if (side !== first && !['manual', 'skip', 'switch'].includes(a.outcome)) {
+        // Encore, Taunt or Disable from the first mover changes this action before it happens.
+        const own = mon(side);
+        if (own.encoreTurnsRemaining && own.encoreMove && own.encoreMove !== a.move) {
+          event('note', `${name(side)} is encored: it uses ${own.encoreMove} instead of ${a.move}.`);
+          a = { ...a, move: own.encoreMove };
+        }
+        const reason = moveRestriction(own, b.mode, a.move);
+        if (reason === 'Taunted' || reason === 'Disabled') {
+          own.firstTurn = false;
+          event('action', `${name(side)} cannot use ${a.move}: ${reason === 'Taunted' ? 'taunted' : 'it is disabled'}; no PP spent.`);
+          continue;
+        }
+      }
       if (chooseAction) {
         const chosen = chooseAction(b, side, a, side !== first);
         if (!chosen)
@@ -471,7 +485,7 @@ export function resolveTurn(
         const r = damage(b, side, a.move, a.critical);
         if (r.error) return fail(r.error);
         if (r.category === 'Status') {
-          const effect = statusAction(b, side, a.move);
+          const effect = statusAction(b, side, a.move, false, side !== first);
           if (effect) {
             effect.forEach((text) => event('action', `${name(side)} uses ${a.move} · ${text}.`));
             continue;
