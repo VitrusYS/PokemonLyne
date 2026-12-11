@@ -6,6 +6,7 @@ import { recognizeTrainer } from './trainerRecognition';
 import { SUBSTITUTE_BIT } from './volatileEffects';
 import { applyLiveField, applyLiveSides, integer } from './liveField';
 import { importPcStorage } from './livePc';
+import { genderFromPersonality } from './gender';
 
 // ROM IDs are deliberately not used as calculator/PokeAPI IDs.
 const normalize = (s: string) =>
@@ -166,6 +167,9 @@ function convert(record: LiveRecord, side: string): Mon {
     throw new Error('Invalid capture species flag');
   if (record.itemSuppressed != null && typeof record.itemSuppressed !== 'boolean')
     throw new Error('Invalid item suppression');
+  if (record.personality != null && !integer(record.personality, 0, 0xffffffff))
+    throw new Error('Invalid personality');
+  const species = canonical(record.speciesName, 'species');
   const stats = {
     hp: record.maxHP,
     atk: record.attack,
@@ -179,11 +183,13 @@ function convert(record: LiveRecord, side: string): Mon {
   );
   if (hasStats && !Object.values(stats).every((n) => integer(n, 1, 65535)))
     throw new Error('Invalid live battle stats');
-  return makeMon(canonical(record.speciesName, 'species'), 'rnb', {
+  return makeMon(species, 'rnb', {
     id: side === 'player' ? `live-owned-${record.id}` : `live-${side}-${record.slot}-${record.id}`,
     sourceId: record.id,
     nickname: typeof record.nickname === 'string' ? record.nickname.trim() : '',
     isEgg: record.isEgg === true,
+    gender:
+      record.personality == null ? undefined : genderFromPersonality(species, record.personality),
     level: record.level,
     item: record.heldItem === 0 ? '' : canonical(record.itemName, 'items'),
     ability: canonical(record.abilityName, 'abilities'),

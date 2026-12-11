@@ -3,6 +3,7 @@ import {trimmed} from './trim';
 import {storageSpriteId,pokemonSpriteUrl} from './sprites';
 import {trainerSpriteUrl} from './trainerSprites';
 import {TYPE_COLORS} from './typeColors';
+import {genderOf,GENDER_SIGNS} from './gender';
 
 export const pathFor=(page,id,sub)=>'#/'+page+(id ? '/'+encodeURIComponent(id) : '')+(id&&sub ? '/'+encodeURIComponent(sub) : '');
 // PokéAPI sprites straight from GitHub. jsDelivr's GitHub mirror fails for files it has not
@@ -70,6 +71,11 @@ export function ItemArt({name}) {
 }
 export const colorStyle = type => ({'--move-color':TYPE_COLORS[type]||TYPE_COLORS.Normal});
 export const Heading = ({title,children}) => <header className="page-heading"><h1>{title}</h1><div>{children}</div></header>;
+/** ♂ or ♀ after a name when the gender is known; nothing for genderless or unknown. */
+export function GenderSign({mon}) {
+  const g=genderOf(mon);
+  return g&&g!=='N'&&<span className="gender-sign" title={g==='M'?'Male':'Female'}>{GENDER_SIGNS[g]}</span>;
+}
 export function Tags({items}) {
   return items.some(Boolean) && <div className="tags">{items.filter(Boolean).map((v,i)=><span key={i}>{v}</span>)}</div>;
 }

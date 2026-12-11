@@ -1,5 +1,6 @@
 import * as standard from '@smogon/calc';
 import type { GameLocation } from './location';
+import { genderOf } from './gender';
 import * as rnb from '../vendor/run-and-bun/src/adaptable';
 import { Generations as RnbGenerations } from '../vendor/run-and-bun/src/data';
 import { getFinalSpeed as rnbSpeed } from '../vendor/run-and-bun/src/mechanics/util';
@@ -26,6 +27,8 @@ export type Mon = {
   sourceId?: string;
   pcSlot?: { box: number; slot: number };
   isEgg?: boolean;
+  /** From the personality value when read from the game, or chosen in the calculator. */
+  gender?: 'M' | 'F' | 'N';
   dead?: boolean;
   accuracy?: number;
   evasion?: number;
@@ -175,6 +178,8 @@ export function pokemon(mon: Mon, mode: string): any {
     boosts: mon.boosts,
     moves: mon.moves.filter(Boolean),
     teraType: mon.teraType || undefined,
+    // Unknown gender counts as genderless so Rivalry stays neutral instead of assuming male.
+    gender: genderOf(mon) ?? 'N',
     overrides: mon.baseStats ? {baseStats: mon.baseStats} : undefined,
   });
   // Keep authoritative battle types/stats through calculator-internal clones.

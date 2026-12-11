@@ -10,7 +10,7 @@ import {useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
 import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark,Result,safePokemon,SpeedOrderLine} from './calculator';
-import {Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
+import {GenderSign,Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
 import {volatileEffects} from './volatileEffects';
 
 /** Lowest and highest confusion self-hit damage, when the Pokémon is confused and it can be calculated. */
@@ -176,7 +176,7 @@ function LiveMon({battle,side,swap,setSwap}) {
   try{residual=residualDamage(battle,side);}catch{}
   const loss=Math.min(hp,residual.max);
   return <section className="live-mon">
-    <div className="row identity"><Sprite name={mon.species} battle/><div><h2>{mon.nickname||mon.species}</h2><Tags items={[...p.types,'Lv. '+mon.level]}/></div>
+    <div className="row identity"><Sprite name={mon.species} battle/><div><h2>{mon.nickname||mon.species}<GenderSign mon={mon}/></h2><Tags items={[...p.types,'Lv. '+mon.level]}/></div>
       {mon.item&&<span className="live-item" title={mon.item}><ItemArt name={mon.item}/></span>}</div>
     <span className="muted">{mon.ability}</span>
     <div className="live-hp" title={loss?`End of turn: −${residual.min===residual.max?residual.max:residual.min+'–'+residual.max} HP (${residual.sources.map(s=>s.name).join(', ')})`:undefined}>

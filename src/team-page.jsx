@@ -4,7 +4,7 @@ import {MovePicker, NumberField, safePokemon} from './calculator';
 import {makeMon} from './engine';
 import {useConfirm} from './profile-pages';
 import {revive} from './runEvents';
-import {Heading, ItemArt, Sprite, colorStyle, pathFor} from './shared';
+import {GenderSign, Heading, ItemArt, Sprite, colorStyle, pathFor} from './shared';
 
 const BOXES = 14, SLOTS = 30;
 const isManual = mon => !String(mon.id).startsWith('live-');
@@ -57,7 +57,7 @@ function MonDetails({mon, run, change, inParty, partyFull, confirm}) {
         <div className="row">
           <Sprite name={mon.species} battle/>
           <div>
-            <h2>{name}</h2>
+            <h2>{name}<GenderSign mon={mon}/></h2>
             <span className="muted">{mon.nickname ? mon.species + ' · ' : ''}Lv. {mon.level} · {mon.ability}</span>
             {mon.item && <span className="held-item"><ItemArt name={mon.item}/>{mon.item}</span>}
             {illegal && (

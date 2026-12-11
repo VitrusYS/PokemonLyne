@@ -98,7 +98,8 @@ function Credits() {
     <li><a href="https://github.com/smogon/damage-calc">Smogon calculator contributors</a> · Damage calculation</li>
     <li>dekzeh and documentation contributors · Run &amp; Bun trainer and route catalogs, learnsets, abilities and evolutions</li>
     <li><a href="https://github.com/May8th1995/RBDex">RBDex</a> · Base PP data</li>
-    <li>PokéAPI and Pokémon Showdown · Pokémon and trainer sprite references</li></ul></>;
+    <li>PokéAPI and Pokémon Showdown · Pokémon and trainer sprite references</li>
+    <li><a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> · Gender ratios</li></ul></>;
 }
 function App() {
   const store=useWorkspace();

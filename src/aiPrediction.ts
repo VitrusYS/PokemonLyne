@@ -1,5 +1,6 @@
 import { moveRestriction } from './engine';
 import { isConfused, INFATUATION_BITS } from './actionChance';
+import { oppositeGenders } from './gender';
 import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
 import { type Battle, engine, generation, pokemon } from './engine';
 
@@ -82,6 +83,13 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (target?.disableTurnsRemaining) failed.push('Disable');
   if (target && isConfused(target))
     failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
+  const user = b.foes[b.opponent];
+  if (target && user) {
+    // Attract and Captivate need known opposite genders; unknown genders aren't counted as failure.
+    const notOpposite = oppositeGenders(user, target) === false || target.ability === 'Oblivious';
+    if (notOpposite || (target.volatileStatus ?? 0) & INFATUATION_BITS) failed.push('Attract');
+    if (notOpposite) failed.push('Captivate');
+  }
   if (known('playerSide.isSeeded') && side.isSeeded) failed.push('Leech Seed');
   if (known('foeSide.isSubstitute') && enemySide.isSubstitute) failed.push('Substitute');
   if (target?.status)
