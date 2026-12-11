@@ -73,10 +73,27 @@ test('Substitute blocks status moves except sound moves', () => {
   assert.deepEqual(statusAction(protect, 'player', 'Sing'), ['Blocked by Protect']);
 });
 
-test('Magic Bounce and non-Run & Bun modes are left to the player', () => {
-  const bounce = battle(mon('Grimer'), mon('Natu', { ability: 'Magic Bounce' }));
-  assert.equal(statusAction(bounce, 'player', 'Toxic'), undefined);
-  assert.equal(statusAction(bounce, 'player', 'Stealth Rock'), undefined);
+test('Magic Bounce sends reflectable moves back at their user, once', () => {
+  const b = battle(mon('Zigzagoon'), mon('Natu', { ability: 'Magic Bounce' }));
+  assert.deepEqual(statusAction(b, 'player', 'Thunder Wave'), ['Bounced back by Magic Bounce', 'Zigzagoon: paralyzed']);
+  assert.equal(b.team[0].status, 'par');
+  assert.equal(b.foes[0].status, '');
+  assert.deepEqual(statusAction(b, 'player', 'Stealth Rock'), ['Bounced back by Magic Bounce', 'Stealth Rock set']);
+  assert.equal((b.playerSide as any).isSR, true);
+  assert.equal((b.foeSide as any).isSR, undefined);
+  assert.deepEqual(statusAction(b, 'player', 'Growl'), ['Bounced back by Magic Bounce', "Zigzagoon's Attack -1 (now -1)"]);
+  assert.equal(b.foes[0].boosts.atk, 0);
+  // Both sides with Magic Bounce: the bounced move lands on its user and isn't bounced again.
+  const both = battle(mon('Natu', { ability: 'Magic Bounce' }), mon('Xatu', { ability: 'Magic Bounce' }));
+  assert.deepEqual(statusAction(both, 'player', 'Toxic'), ['Bounced back by Magic Bounce', 'Natu: badly poisoned']);
+  assert.equal(both.team[0].status, 'tox');
+  assert.equal(both.foes[0].status, '');
+  // Not reflectable: Magic Bounce does nothing.
+  const own = battle(mon('Zigzagoon'), mon('Natu', { ability: 'Magic Bounce' }));
+  assert.deepEqual(statusAction(own, 'player', 'Swords Dance'), ["Zigzagoon's Attack +2 (now +2)"]);
+});
+
+test('non-Run & Bun modes are left to the player', () => {
   const vanilla = battle(mon('Grimer'), mon('Zigzagoon'), { mode: '8' });
   assert.equal(statusAction(vanilla, 'player', 'Toxic'), undefined);
 });

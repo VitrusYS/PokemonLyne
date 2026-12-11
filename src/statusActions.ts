@@ -80,8 +80,17 @@ export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<
 }
 
 type Side = 'player' | 'foe';
+/**
+ * Magic Bounce sends a reflectable move back at its user, which then takes the effect.
+ * A bounced move is never bounced again.
+ */
+function bounce(b: Battle, side: Side, move: string): string[] | undefined {
+  const back = statusAction(b, side === 'player' ? 'foe' : 'player', move, true);
+  return back && ['Bounced back by Magic Bounce', ...back];
+}
+
 /** Explicit supported effects. Hit/accuracy is chosen by the turn branch, not guessed here. */
-export function statusAction(b: Battle, side: Side, move: string): string[] | undefined {
+export function statusAction(b: Battle, side: Side, move: string, bounced = false): string[] | undefined {
   const own = side === 'player' ? b.team[b.active] : b.foes[b.opponent];
   const target = side === 'player' ? b.foes[b.opponent] : b.team[b.active];
   const ownSide: 'playerSide' | 'foeSide' = side === 'player' ? 'playerSide' : 'foeSide';
@@ -104,7 +113,7 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
     'Lovely Kiss',
     'Grass Whistle',
   ];
-  if (reflectable.includes(move) && target.ability === 'Magic Bounce') return undefined;
+  if (reflectable.includes(move) && target.ability === 'Magic Bounce' && !bounced) return bounce(b, side, move);
   if (reflectable.includes(move) && b[targetSide].isProtected) return ['Blocked by Protect'];
   if (reflectable.includes(move) && b[targetSide].isSubstitute && !moveEffects(move)?.flags?.bypasssub)
     return ['Blocked by Substitute'];
@@ -179,7 +188,7 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
     return [`${move}: ${b.effectTurns[ownSide + '.' + key]} turns`];
   }
   if (['Stealth Rock', 'Sticky Web', 'Spikes', 'Toxic Spikes'].includes(move)) {
-    if (target.ability === 'Magic Bounce') return undefined;
+    if (target.ability === 'Magic Bounce' && !bounced) return bounce(b, side, move);
     const key = {
       'Stealth Rock': 'isSR',
       'Sticky Web': 'isStickyWeb',
@@ -216,7 +225,7 @@ export function statusAction(b: Battle, side: Side, move: string): string[] | un
   const effect = moveEffects(move);
   if (effect && effect.category === 'Status') {
     const hitsTarget = effect.target !== 'self' && !String(effect.target).startsWith('ally');
-    if (hitsTarget && effect.flags?.reflectable && target.ability === 'Magic Bounce') return undefined;
+    if (hitsTarget && effect.flags?.reflectable && target.ability === 'Magic Bounce' && !bounced) return bounce(b, side, move);
     if (hitsTarget && effect.flags?.protect && b[targetSide].isProtected) return ['Blocked by Protect'];
     if (hitsTarget && b[targetSide].isSubstitute && !effect.flags?.bypasssub) return ['Blocked by Substitute'];
     const events: string[] = [];
