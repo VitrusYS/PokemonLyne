@@ -102,6 +102,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
       } else if (
         !boots &&
         !m.status &&
+        !effects.isSafeguard &&
         !p.types.includes('Steel') &&
         !['Immunity', 'Pastel Veil'].includes(m.ability) &&
         !(m.ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) &&

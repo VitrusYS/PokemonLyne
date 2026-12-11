@@ -8,7 +8,7 @@ import {colorStyle,Heading,ItemArt,Sprite,Tags} from './shared';
 
 const sides=['player','foe'];
 const statuses={ '':'Healthy',brn:'Burned',par:'Paralyzed',slp:'Asleep',psn:'Poisoned',tox:'Badly poisoned',frz:'Frozen' };
-const sideFlags={isSR:'Stealth Rock',isStickyWeb:'Sticky Web',isReflect:'Reflect',isLightScreen:'Light Screen',isTailwind:'Tailwind',isAuroraVeil:'Aurora Veil',isProtected:'Protect',isSeeded:'Leech Seed',isHelpingHand:'Helping Hand',isFriendGuard:'Friend Guard'};
+const sideFlags={isSR:'Stealth Rock',isStickyWeb:'Sticky Web',isReflect:'Reflect',isLightScreen:'Light Screen',isTailwind:'Tailwind',isAuroraVeil:'Aurora Veil',isSafeguard:'Safeguard',isMist:'Mist',isProtected:'Protect',isSeeded:'Leech Seed',isHelpingHand:'Helping Hand',isFriendGuard:'Friend Guard'};
 export const sideKey=side=>side==='player'?'playerSide':'foeSide';
 export const activeMon=(battle,side)=>side==='player'?battle.team[battle.active]:battle.foes[battle.opponent];
 export const ppFor=(mon,name,i)=>mon.pp?.[i] ?? movePP[keyOf(name)];

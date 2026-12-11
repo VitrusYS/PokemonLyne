@@ -65,6 +65,10 @@ export const TIMED_EFFECTS = [
   ['foeSide.isAuroraVeil', 'Enemy Aurora Veil'],
   ['playerSide.isTailwind', 'Your Tailwind'],
   ['foeSide.isTailwind', 'Enemy Tailwind'],
+  ['playerSide.isSafeguard', 'Your Safeguard'],
+  ['foeSide.isSafeguard', 'Enemy Safeguard'],
+  ['playerSide.isMist', 'Your Mist'],
+  ['foeSide.isMist', 'Enemy Mist'],
 ] as const;
 
 export function effectActive(b: Battle, key: string): boolean {
