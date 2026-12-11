@@ -231,13 +231,13 @@ function SwitchPreview({battle,index,crit,onClose}) {
     </div>
   </section>;
 }
-/** Doubles aren't modelled yet: name the partners so the shown speed order and odds aren't misread. */
+/** Doubles aren't modelled yet: name the partners so the shown damage and speed order aren't misread. */
 function DoublesNote({battle}) {
   if(!battle.doubles)return null;
   const name=m=>m&&(m.nickname||m.species);
   const p=battle.liveInfo?.partners||{};
   const others=[name(battle.team[p.player]),name(battle.foes[p.foe])].filter(Boolean);
-  return <p className="doubles-note muted" role="status">Double battle{others.length?' · also out: '+others.join(' and '):''}. Speed order and AI odds only count the two shown.</p>;
+  return <p className="doubles-note muted" role="status">Double battle{others.length?' · also out: '+others.join(' and '):''}. Damage and speed order only count the two shown; AI odds need a single battle.</p>;
 }
 
 export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive,edit,lyne}) {
@@ -272,12 +272,12 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       </div>
       <div className="calc-columns live-results">{['player','foe'].map(side=>{
         const cue=actionCue(activeMon(battle,side)||{species:''},{selfHit:selfHitRange(battle,side)});
-        const odds=side==='foe'&&!wild&&!cue?.noChoice?aiOdds(battle):[];
+        const showOdds=side==='foe'&&!wild&&!battle.doubles&&!cue?.noChoice, odds=showOdds?aiOdds(battle):[];
         return <div key={side}><h2>{side==='player'?'Your moves':'Opponent moves'}</h2>
           {cue&&<p className="action-cue" data-none={cue.acts===0||undefined}>{cue.text}</p>}
           {matchMoves(battle,side,crit).filter(Boolean).map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
             <span>{row.name}<PriorityMark battle={battle} side={side} move={row.name}/><small>{row.pp??'—'} PP</small></span><Result row={row}/>
-            {side==='foe'&&!wild&&!cue?.noChoice&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
+            {showOdds&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
           </div>)}</div>;
       })}</div>
       {switchBattle&&<SwitchPreview battle={battle} index={swap} crit={crit} onClose={()=>setSwap(null)}/>}

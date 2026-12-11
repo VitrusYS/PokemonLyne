@@ -367,7 +367,10 @@ export function importLiveSnapshot(s: any): LiveState {
     playerSide: {},
     foeSide: {},
   };
+  // Data the calculator would get wrong; these hold back damage and AI odds.
   const warnings: string[] = [];
+  // Information that doesn't affect the shown matchup (PC read problems, doubles partners).
+  const notices: string[] = [];
   if (s.storage != null) {
     const pc = s.storage;
     try {
@@ -425,11 +428,11 @@ export function importLiveSnapshot(s: any): LiveState {
     } catch (error) {
       battle.box = [];
       battle.pc = { status: 'unavailable', reason: (error as Error).message };
-      warnings.push(`PC data unavailable: ${(error as Error).message}`);
+      notices.push(`PC data unavailable: ${(error as Error).message}`);
     }
   }
   if (battle.doubles)
-    warnings.push(
+    notices.push(
       'Double battles: all Pokémon are imported, but this calculator shows one matchup. Partner effects are not modeled.',
     );
   for (const [records, mons] of [
@@ -635,7 +638,7 @@ export function importLiveSnapshot(s: any): LiveState {
     player: own,
     enemy: foes,
     phase: b.phase,
-    warnings,
+    warnings: [...warnings, ...notices],
     session: s.sessionId,
     sequence: s.sequence,
   };

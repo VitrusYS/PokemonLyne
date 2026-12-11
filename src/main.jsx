@@ -192,7 +192,7 @@ function Main({store}) {
     if(liveLine.current.nodes!==line||liveLine.current.attemptId!==lineAttempt){liveLine.current={attemptId:lineAttempt,nodes:line};setObserved(line);}
   },[feed.state,feed.label]);
   const following=!!battle && attempt.status==='active' && (!battle.liveInfo?.saveKey || battle.liveInfo.saveKey===attempt.saveKey);
-  const displayRun=following&&battle.team.length ? {...run,party:battle.team,box:battle.box||run.box}:run;
+  const displayRun=following&&battle.team.length ? {...run,party:battle.team,box:battle.pc?.status==='complete'?battle.box??[]:run.box}:run;
   function openTrainer(trainer) {
     setCalcTarget(null);setDraft(planFor(trainer,displayRun.party));setLineKey(trainer?.id||'free');setSelected(null);setActions({});go('calculator');
   }
