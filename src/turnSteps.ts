@@ -1,0 +1,276 @@
+import { applyBoosts, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
+import { switchEntry } from './battleEffects';
+import { moveEffects, secondaryEffects } from './moveEffects';
+import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
+import { generation, pokemon, type Battle } from './engine';
+import type { TurnAction, TurnEvent, TurnSide } from './turns';
+
+/**
+ * Helpers shared by the steps of one turn. They always read the current battle through `getB`,
+ * because a switch replaces the battle object mid-turn.
+ */
+export function turnTools(getB: () => Battle, events: TurnEvent[]) {
+  const mon = (side: TurnSide) => (side === 'player' ? getB().team[getB().active] : getB().foes[getB().opponent]);
+  const hp = (side: TurnSide) => pokemon(mon(side), getB().mode).originalCurHP as number;
+  const maxHP = (side: TurnSide) => pokemon(mon(side), getB().mode).maxHP() as number;
+  const name = (side: TurnSide) => mon(side).nickname || mon(side).species;
+  const setHP = (side: TurnSide, n: number) => {
+    mon(side).hp = (n / maxHP(side)) * 100;
+  };
+  const hpText = (side: TurnSide, before: number, after: number) =>
+    `${before} → ${after} / ${maxHP(side)} HP (${((after / maxHP(side)) * 100).toFixed(1)}%)`;
+  const event = (phase: TurnEvent['phase'], text: string) => events.push({ phase, text });
+  const heal = (side: TurnSide, amount: number, source: string) => {
+    if (hp(side) <= 0) return;
+    const before = hp(side),
+      gain = Math.min(maxHP(side) - before, Math.max(1, Math.floor(amount)));
+    setHP(side, before + gain);
+    event(
+      'recovery',
+      `${name(side)} · ${source}: +${gain} HP (+${((gain / maxHP(side)) * 100).toFixed(1)}%). ${hpText(side, before, before + gain)}${gain === 0 ? ' · already at full HP' : ''}`,
+    );
+  };
+  const holdsItem = (side: TurnSide) =>
+    !mon(side).itemSuppressed && mon(side).ability !== 'Klutz';
+  /** Sitrus/Oran Berry: eaten as soon as the holder is at half HP or less. */
+  const pinchBerry = (side: TurnSide) => {
+    const other: TurnSide = side === 'player' ? 'foe' : 'player';
+    const item = mon(side).item;
+    if (!['Sitrus Berry', 'Oran Berry'].includes(item) || !holdsItem(side)) return;
+    if (hp(side) <= 0 || hp(side) > maxHP(side) / 2) return;
+    if (mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return;
+    mon(side).previousItem = item;
+    mon(side).item = '';
+    heal(side, item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : 10, `${item} consumed`);
+  };
+  return { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem, pinchBerry };
+}
+export type TurnTools = ReturnType<typeof turnTools>;
+
+/**
+ * A switch: the outgoing Pokémon's exit abilities, entry hazards for the incoming one and its
+ * entry abilities (Intimidate, Download, weather). Returns the battle after the switch.
+ */
+export function switchOut(
+  start: Battle,
+  t: TurnTools,
+  warnings: string[],
+  side: TurnSide,
+  a: TurnAction,
+  setB: (b: Battle) => void,
+): Battle {
+  const { mon, maxHP, name, event, heal, hp } = t;
+  const target: TurnSide = side === 'player' ? 'foe' : 'player';
+  let b = start;
+  const outgoing = name(side);
+  if (mon(side).ability === 'Regenerator')
+    heal(side, maxHP(side) / 3, 'Regenerator on switching out');
+  if (mon(side).ability === 'Natural Cure') mon(side).status = '';
+  const entry = switchEntry(b, side, a.switchIndex!);
+  b = entry.battle;
+  setB(b); // the helpers read the battle through the caller, so they see the switched-in Pokémon
+  event('action', `${outgoing} switches to ${name(side)}.`);
+  entry.report.events.forEach((text) => event('action', `${name(side)} · ${text}.`));
+  warnings.push(
+    ...entry.report.warnings.filter((text) => !text.startsWith('Entry abilities')),
+  );
+  if (hp(side) > 0 && b.mode === 'rnb') {
+    const source = pokemon(mon(side), b.mode),
+      opponent = pokemon(mon(target), b.mode);
+    source.abilityOn = true;
+    checkIntimidate(generation(b.mode), source, opponent);
+    checkDownload(source, opponent);
+    mon(target).boosts = { ...mon(target).boosts, ...opponent.boosts };
+    mon(side).boosts = { ...mon(side).boosts, ...source.boosts };
+    // Entry effects are already stored; keep the calculator from applying them a second time.
+    mon(side).abilityOn = false;
+    const weather: Record<string, [string, string]> = {
+      Drizzle: ['Rain', 'Damp Rock'],
+      Drought: ['Sun', 'Heat Rock'],
+      'Sand Stream': ['Sand', 'Smooth Rock'],
+      'Snow Warning': ['Hail', 'Icy Rock'],
+    };
+    if (
+      weather[source.ability] &&
+      !['Harsh Sunshine', 'Heavy Rain', 'Strong Winds'].includes(b.weather)
+    ) {
+      const [kind, rock] = weather[source.ability];
+      b.weather = kind;
+      b.effectTurns = { ...b.effectTurns, weather: source.item === rock ? 8 : 5 };
+      event('action', `${source.ability}: ${kind}, ${b.effectTurns.weather} turns.`);
+    }
+    if (
+      ![
+        'Intimidate',
+        'Download',
+        ...Object.keys(weather),
+        'Regenerator',
+        'Natural Cure',
+        'Levitate',
+        'Magic Guard',
+        'Klutz',
+        'Clear Body',
+        'Overgrow',
+        'Blaze',
+        'Torrent',
+        'Swarm',
+        'Swift Swim',
+        'Chlorophyll',
+        'Sand Rush',
+      ].includes(source.ability)
+    )
+      warnings.push(`${source.ability}: any additional entry effect is not modeled.`);
+  }
+  return b;
+}
+
+/**
+ * Everything that follows a move's damage: flinch, secondary effects, pinch berries, drain,
+ * recoil, contact abilities and items, Shell Bell and Life Orb.
+ */
+export function afterHit(
+  b: Battle,
+  t: TurnTools,
+  warnings: string[],
+  hit: { side: TurnSide; a: TurnAction; actual: number; first: TurnSide; flinched: Set<TurnSide> },
+) {
+  const { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem } = t;
+  const { side, a, actual, first, flinched } = hit;
+  const target: TurnSide = side === 'player' ? 'foe' : 'player';
+  const source = mon(side);
+  const data = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  if (actual > 0 && hp(target) > 0 && side === first && source.ability !== 'Sheer Force') {
+    const flinch = secondaryEffects(moveEffects(a.move)).find((e) => e.volatileStatus === 'flinch');
+    if (flinch) {
+      const chance = Math.min(100, (flinch.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
+      const blocker =
+        ['Inner Focus', 'Shield Dust'].includes(mon(target).ability) ? mon(target).ability
+        : mon(target).item === 'Covert Cloak' && holdsItem(target) ? 'Covert Cloak' : '';
+      if (blocker) event('action', `${name(target)} · ${blocker} prevents flinching.`);
+      else if (chance >= 100) {
+        flinched.add(target);
+        event('action', `${name(target)} flinches.`);
+      } else event('note', `${chance}% chance ${name(target)} flinches · not assumed.`);
+    }
+  }
+  if (actual > 0) {
+    const fx = moveEffects(a.move);
+    const sheer = source.ability === 'Sheer Force';
+    if (fx?.self?.boosts) applyBoosts(b, source, source, fx.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+    if (!sheer && hp(target) > 0) {
+      const shielded = mon(target).ability === 'Shield Dust' || (mon(target).item === 'Covert Cloak' && holdsItem(target));
+      for (const sec of secondaryEffects(fx)) {
+        if (sec.volatileStatus === 'flinch') continue;
+        const chance = Math.min(100, (sec.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
+        const onSelf = !!sec.self;
+        if (!onSelf && shielded) continue;
+        const what = sec.status ? `${name(target)} gets ${STATUS_NAMES[sec.status]}`
+          : sec.boosts ? `${name(target)}'s ${Object.entries(sec.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
+          : sec.self?.boosts ? `${name(side)}'s ${Object.entries(sec.self.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
+          : sec.volatileStatus ? `${name(target)} gets ${sec.volatileStatus}` : '';
+        if (!what) continue;
+        if (chance < 100) { event('note', `${chance}% chance ${what} · not assumed.`); continue; }
+        if (sec.status) {
+          const why = statusBlocked(b, source, mon(target), sec.status, a.move);
+          if (!why) { inflict(mon(target), sec.status); event('action', `${name(target)} is ${STATUS_NAMES[sec.status]}.`); }
+        } else if (sec.boosts) applyBoosts(b, mon(target), source, sec.boosts, true, target === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+        else if (sec.self?.boosts) applyBoosts(b, source, source, sec.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+        else event('note', `${what} · not simulated yet.`);
+      }
+    }
+  }
+  if (
+    hp(target) > 0 &&
+    hp(target) <= maxHP(target) / 2 &&
+    actual > 0 &&
+    !mon(target).itemSuppressed &&
+    mon(target).ability !== 'Klutz' &&
+    mon(side).ability !== 'Unnerve'
+  ) {
+    const item = mon(target).item;
+    if (['Sitrus Berry', 'Oran Berry'].includes(item)) {
+      if (data?.multihit)
+        warnings.push(`${a.move}: berry triggers during multiple hits need review.`);
+      mon(target).previousItem = item;
+      mon(target).item = '';
+      heal(
+        target,
+        item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(target) / 4)) : 10,
+        `${item} consumed`,
+      );
+    }
+  }
+  const lose = (s: TurnSide, n: number, reason: string) => {
+    const before = hp(s),
+      loss = Math.min(before, Math.max(1, Math.floor(n)));
+    if (!before) return;
+    setHP(s, before - loss);
+    event(
+      'action',
+      `${name(s)} · ${reason}: −${loss} HP. ${hpText(s, before, hp(s))}${hp(s) === 0 ? ' · fainted' : ''}.`,
+    );
+  };
+  if (actual > 0 && a.outcome !== 'manual' && data?.drain) {
+    const gain = Math.max(1, Math.round((actual * data.drain[0]) / data.drain[1]));
+    if (mon(target).ability === 'Liquid Ooze') lose(side, gain, 'Liquid Ooze');
+    else
+      heal(
+        side,
+        gain *
+          (source.item === 'Big Root' && !source.itemSuppressed && source.ability !== 'Klutz'
+            ? 1.3
+            : 1),
+        `${a.move} drain`,
+      );
+  }
+  if (
+    actual > 0 &&
+    a.outcome !== 'manual' &&
+    data?.recoil &&
+    !['Rock Head', 'Magic Guard'].includes(source.ability)
+  )
+    lose(side, Math.round((actual * data.recoil[0]) / data.recoil[1]), `${a.move} recoil`);
+  if (
+    actual > 0 &&
+    data?.flags?.contact &&
+    source.ability !== 'Magic Guard' &&
+    source.ability !== 'Long Reach' &&
+    !(source.item === 'Protective Pads' && !source.itemSuppressed && source.ability !== 'Klutz')
+  ) {
+    if (['Rough Skin', 'Iron Barbs'].includes(mon(target).ability))
+      lose(side, maxHP(side) / 8, mon(target).ability);
+    if (
+      mon(target).item === 'Rocky Helmet' &&
+      !mon(target).itemSuppressed &&
+      mon(target).ability !== 'Klutz'
+    )
+      lose(side, maxHP(side) / 6, 'Rocky Helmet');
+    if (data.multihit)
+      warnings.push(
+        `${a.move}: contact triggers are aggregated once; per-hit contact damage needs review.`,
+      );
+  }
+  if (
+    source.item === 'Shell Bell' &&
+    actual > 0 &&
+    source.ability !== 'Klutz' &&
+    !source.itemSuppressed &&
+    generation(b.mode).num >= 3
+  )
+    heal(side, actual / 8, 'Shell Bell immediately after damage');
+  if (
+    actual > 0 &&
+    source.item === 'Life Orb' &&
+    !source.itemSuppressed &&
+    !['Klutz', 'Magic Guard', 'Sheer Force'].includes(source.ability)
+  )
+    lose(side, maxHP(side) / 10, 'Life Orb');
+  if (actual > 0 && source.ability === 'Sheer Force' && source.item === 'Life Orb')
+    warnings.push(
+      'Sheer Force Life Orb interaction needs a move-specific secondary-effect check.',
+    );
+  if (a.outcome === 'manual')
+    warnings.push(
+      `${a.move}: only the entered damage is applied; any other effects in the note require manual edits.`,
+    );
+}

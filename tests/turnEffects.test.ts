@@ -97,3 +97,27 @@ test('Safeguard set in a turn stops a sure secondary status and counts down',()=
   assert.ok(!r.battle.foes[0].status,r.events.map(e=>e.text).join('\n'));
   assert.ok(r.events.some(e=>e.text==='Enemy Safeguard: 5 → 4 turns.'),r.events.map(e=>e.text).join('\n'));
 });
+
+test('a switch heals Regenerator on the way out and sets Drizzle rain on the way in',()=>{
+  const out=makeMon('Slowpoke','rnb',{level:30,ability:'Regenerator',moves:['Water Gun']});out.hp=40;
+  const b=battle(out,makeMon('Machop','rnb',{level:30,moves:['Karate Chop']}));
+  b.team.push(makeMon('Pelipper','rnb',{level:30,ability:'Drizzle',item:'Damp Rock',moves:['Water Gun']}));
+  const r=resolveTurn(b,{player:{...move(''),outcome:'switch',switchIndex:1} as TurnAction,foe:move('Karate Chop'),first:'auto',remaining:{}});
+  const text=r.events.map(e=>e.text).join('\n');
+  assert.equal(r.error,undefined,r.error);
+  assert.equal(r.battle.active,1);
+  assert.ok(r.battle.team[0].hp>40,text);
+  assert.equal(r.battle.weather,'Rain');
+  assert.equal(r.battle.effectTurns?.weather,7,text);
+  assert.match(text,/Machop uses Karate Chop · max roll: \d+ HP \([\d.]+%\) to Pelipper/);
+});
+
+test('contact punishers, Life Orb, drain and recoil follow the hit',()=>{
+  const b=battle(makeMon('Machop','rnb',{level:30,item:'Life Orb',moves:['Karate Chop']}),makeMon('Ferroseed','rnb',{level:30,ability:'Iron Barbs',item:'Rocky Helmet',moves:['Tackle']}));
+  const text=resolveTurn(b,{player:move('Karate Chop'),foe:move('Tackle'),first:'auto',remaining:{}}).events.map(e=>e.text).join('\n');
+  for(const what of ['Iron Barbs','Rocky Helmet','Life Orb'])assert.match(text,new RegExp(`Machop · ${what}: −\\d+ HP`));
+  const d=battle(makeMon('Oddish','rnb',{level:30,moves:['Giga Drain']}),makeMon('Zigzagoon','rnb',{level:30,moves:['Take Down']}));
+  const t2=resolveTurn(d,{player:move('Giga Drain','min'),foe:move('Take Down'),first:'auto',remaining:{}}).events.map(e=>e.text).join('\n');
+  assert.match(t2,/Zigzagoon · Take Down recoil: −\d+ HP/);
+  assert.match(t2,/Oddish · Giga Drain drain: \+\d+ HP/);
+});
