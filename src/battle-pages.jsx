@@ -154,7 +154,7 @@ export function liveBadges(battle,side) {
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
   badges.push(...volatileEffects(mon.volatileStatus));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
-  for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind']])
+  for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind'],['isSafeguard','Safeguard'],['isMist','Mist']])
     if(field[k])badges.push({text:label+(turns(k)?' · '+turns(k):''),tone:'good'});
   if(field.isSR)badges.push({text:'Stealth Rock',tone:'bad'});
   if(field.spikes)badges.push({text:'Spikes ×'+field.spikes,tone:'bad'});

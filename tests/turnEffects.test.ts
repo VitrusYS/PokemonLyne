@@ -88,3 +88,12 @@ test('a fainted Pokémon leaves an empty slot; only a living one can be sent in'
   assert.equal(next.opponent,1);
   assert.equal(next.emptyFoe,false);
 });
+
+test('Safeguard set in a turn stops a sure secondary status and counts down',()=>{
+  const b=battle(makeMon('Pachirisu','rnb',{level:30,moves:['Nuzzle']}),makeMon('Lapras','rnb',{level:30,moves:['Safeguard']}));
+  const r=resolveTurn(b,{player:move('Nuzzle'),foe:move('Safeguard'),first:'foe',remaining:{}});
+  assert.equal(r.error,undefined,r.error);
+  assert.equal(r.battle.foeSide.isSafeguard,true);
+  assert.ok(!r.battle.foes[0].status,r.events.map(e=>e.text).join('\n'));
+  assert.ok(r.events.some(e=>e.text==='Enemy Safeguard: 5 → 4 turns.'),r.events.map(e=>e.text).join('\n'));
+});

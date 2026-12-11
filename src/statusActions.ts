@@ -6,11 +6,19 @@ export const STATUS_NAMES: Record<string, string> = { par: 'paralyzed', brn: 'bu
 const name = (m: Mon) => m.nickname || m.species;
 const STAT_NAMES: Record<string, string> = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', accuracy: 'accuracy', evasion: 'evasion' };
 
+const sideOf = (b: Battle, m: Mon): 'playerSide' | 'foeSide' => (b.team.includes(m) ? 'playerSide' : 'foeSide');
+/** Safeguard on the target's side stops status and confusion from the other side; Infiltrator ignores it. */
+function safeguarded(b: Battle, own: Mon, target: Mon): boolean {
+  const side = sideOf(b, target);
+  return !!(b as any)[side]?.isSafeguard && side !== sideOf(b, own) && own.ability !== 'Infiltrator';
+}
+
 /** Why a status can't land on the target, or '' when it can. */
 export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, move: string): string {
   const types = pokemon(target, b.mode).types;
   const powder = ['Poison Powder', 'Sleep Powder', 'Spore', 'Stun Spore'].includes(move);
   if (target.status) return 'it already has a status';
+  if (safeguarded(b, own, target)) return 'Safeguard';
   if (target.ability === 'Comatose') return 'Comatose';
   if (grounded(b, target) && b.terrain === 'Misty') return 'Misty Terrain';
   if (target.ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) return 'Leaf Guard';
@@ -54,7 +62,7 @@ export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<
         : target.ability === 'Hyper Cutter' && stat === 'atk' ? 'Hyper Cutter'
         : target.ability === 'Big Pecks' && stat === 'def' ? 'Big Pecks'
         : target.ability === 'Keen Eye' && stat === 'accuracy' ? 'Keen Eye'
-        : (b as any)[targetSide]?.isMist ? 'Mist' : '';
+        : (b as any)[targetSide]?.isMist && source.ability !== 'Infiltrator' ? 'Mist' : '';
       if (guard) { events.push(`${name(target)}'s ${STAT_NAMES[stat]} isn't lowered (${guard})`); continue; }
       if (target.ability === 'Mirror Armor') { events.push(`Mirror Armor reflects the ${STAT_NAMES[stat]} drop · not simulated`); continue; }
     }
@@ -75,7 +83,6 @@ export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<
     target.boosts[stat] = Math.min(6, before + 2);
     events.push(`${target.ability}: ${name(target)}'s ${STAT_NAMES[stat]} +${target.boosts[stat] - before}`);
   }
-  void source;
   return events;
 }
 
@@ -173,6 +180,8 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     'Light Screen': 'isLightScreen',
     'Aurora Veil': 'isAuroraVeil',
     Tailwind: 'isTailwind',
+    Safeguard: 'isSafeguard',
+    Mist: 'isMist',
   };
   if (screens[move]) {
     const key = screens[move];
@@ -182,7 +191,9 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     b.effectTurns[ownSide + '.' + key] =
       move === 'Tailwind'
         ? 4
-        : own.item === 'Light Clay' && !own.itemSuppressed && own.ability !== 'Klutz'
+        : move === 'Safeguard' || move === 'Mist'
+          ? 5
+          : own.item === 'Light Clay' && !own.itemSuppressed && own.ability !== 'Klutz'
           ? 8
           : 5;
     return [`${move}: ${b.effectTurns[ownSide + '.' + key]} turns`];
@@ -245,7 +256,11 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     }
     if (effect.volatileStatus) {
       handled = true;
-      events.push(`${effect.volatileStatus === 'confusion' ? 'Confusion' : effect.volatileStatus} isn't simulated yet`);
+      events.push(
+        effect.volatileStatus === 'confusion' && safeguarded(b, own, target)
+          ? 'Confusion failed: Safeguard'
+          : `${effect.volatileStatus === 'confusion' ? 'Confusion' : effect.volatileStatus} isn't simulated yet`,
+      );
     }
     if (handled) return events;
   }

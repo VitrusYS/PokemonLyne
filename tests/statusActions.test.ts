@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMon, pokemon, type Battle, type Mon } from '../src/engine';
 import { statusAction, statusBlocked, applyBoosts } from '../src/statusActions';
+import { advanceTurn } from '../src/turns';
+import { switchEntry } from '../src/battleEffects';
 
 const battle = (player: Mon, foe: Mon, extra: Partial<Battle> = {}): Battle =>
   ({
@@ -195,4 +197,58 @@ test('other status moves fall back to their catalog effect', () => {
   const b = battle(mon('Zigzagoon'), mon('Poochyena'));
   assert.deepEqual(statusAction(b, 'player', 'Growl'), ["Poochyena's Attack -1 (now -1)"]);
   assert.deepEqual(statusAction(b, 'player', 'Confuse Ray'), ["Confusion isn't simulated yet"]);
+});
+
+test('Safeguard and Mist go up on the user side for 5 turns and fail while up', () => {
+  const b = battle(mon('Zigzagoon'), mon('Poochyena'));
+  assert.deepEqual(statusAction(b, 'player', 'Safeguard'), ['Safeguard: 5 turns']);
+  assert.equal(b.playerSide.isSafeguard, true);
+  assert.equal(b.effectTurns!['playerSide.isSafeguard'], 5);
+  assert.deepEqual(statusAction(b, 'player', 'Safeguard'), ['Safeguard already active']);
+  // Light Clay only extends screens.
+  const clay = battle(mon('Zigzagoon'), mon('Poochyena', { item: 'Light Clay' }));
+  assert.deepEqual(statusAction(clay, 'foe', 'Mist'), ['Mist: 5 turns']);
+  assert.equal(clay.foeSide.isMist, true);
+  assert.deepEqual(statusAction(clay, 'foe', 'Mist'), ['Mist already active']);
+});
+
+test('Safeguard stops status from the other side, not from Infiltrator', () => {
+  const b = battle(mon('Grimer'), mon('Zigzagoon'), { foeSide: { isSafeguard: true } as any });
+  assert.deepEqual(statusAction(b, 'player', 'Toxic'), ['Status failed: Safeguard']);
+  assert.ok(!b.foes[0].status);
+  assert.equal(statusBlocked(b, b.team[0], b.foes[0], 'brn', 'Scald'), 'Safeguard');
+  assert.deepEqual(statusAction(b, 'player', 'Confuse Ray'), ['Confusion failed: Safeguard']);
+  // The user's own side being safeguarded doesn't matter.
+  const own = battle(mon('Grimer'), mon('Zigzagoon'), { playerSide: { isSafeguard: true } as any });
+  assert.deepEqual(statusAction(own, 'player', 'Toxic'), ['Zigzagoon: badly poisoned']);
+  const infiltrator = battle(mon('Grimer', { ability: 'Infiltrator' }), mon('Zigzagoon'), { foeSide: { isSafeguard: true } as any });
+  assert.deepEqual(statusAction(infiltrator, 'player', 'Toxic'), ['Zigzagoon: badly poisoned']);
+});
+
+test('Mist stops stat drops from the other side, not from Infiltrator', () => {
+  const b = battle(mon('Zigzagoon'), mon('Poochyena'));
+  statusAction(b, 'foe', 'Mist');
+  assert.deepEqual(statusAction(b, 'player', 'Growl'), ["Poochyena's Attack isn't lowered (Mist)"]);
+  const infiltrator = battle(mon('Zigzagoon', { ability: 'Infiltrator' }), mon('Poochyena'), { foeSide: { isMist: true } as any });
+  assert.deepEqual(statusAction(infiltrator, 'player', 'Growl'), ["Poochyena's Attack -1 (now -1)"]);
+});
+
+test('Safeguard and Mist run out after 5 turns', () => {
+  let b = battle(mon('Zigzagoon'), mon('Poochyena'));
+  statusAction(b, 'player', 'Safeguard');
+  statusAction(b, 'foe', 'Mist');
+  for (let i = 0; i < 4; i++) b = advanceTurn(b);
+  assert.equal(b.playerSide.isSafeguard, true);
+  assert.equal(b.effectTurns!['playerSide.isSafeguard'], 1);
+  b = advanceTurn(b);
+  assert.equal(b.playerSide.isSafeguard, false);
+  assert.equal(b.foeSide.isMist, false);
+});
+
+test('Safeguard keeps Toxic Spikes from poisoning a Pokémon that switches in', () => {
+  const b = battle(mon('Zigzagoon'), mon('Poochyena'), { playerSide: { toxicSpikes: 1 } as any });
+  b.team.push(mon('Wurmple'));
+  assert.equal(switchEntry(b, 'player', 1).battle.team[1].status, 'psn');
+  (b.playerSide as any).isSafeguard = true;
+  assert.ok(!switchEntry(b, 'player', 1).battle.team[1].status);
 });

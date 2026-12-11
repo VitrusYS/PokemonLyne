@@ -73,6 +73,8 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
     ['isLightScreen', 'Light Screen'],
     ['isAuroraVeil', 'Aurora Veil'],
     ['isTailwind', 'Tailwind'],
+    ['isSafeguard', 'Safeguard'],
+    ['isMist', 'Mist'],
   ] as const)
     if (known('foeSide.' + key) && enemySide[key]) failed.push(move);
   if (target?.tauntTurnsRemaining) failed.push('Taunt');
