@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMon, type Battle, type Mon } from '../src/engine';
 import { sleepTalkMoves } from '../src/sleep';
+import { activationChoices } from '../src/activation';
 import { resolveTurn, type TurnAction } from '../src/turns';
 
 const battle = (player: Mon, foe: Mon): Battle =>
@@ -66,4 +67,34 @@ test('Sleep Talk while awake fails', () => {
   assert.ok(!r.error, r.error);
   assert.equal(r.battle.foes[0].hp, 100);
   assert.ok(r.events.some((e) => e.text === 'Snorlax uses Sleep Talk · it fails: it only works while asleep.'));
+});
+
+test('with action checks chosen, Sleep Talk still calls its move while asleep', () => {
+  const r = resolveTurn(battle(sleeper(), foe()), {
+    player: act('Sleep Talk', { calledMove: 'Body Slam', activation: {} }),
+    foe: act('Growl'),
+    first: 'player',
+    remaining: {},
+  });
+  assert.ok(!r.error, r.error);
+  assert.ok(r.events.some((e) => e.text === 'Snorlax uses Sleep Talk · calls Body Slam (1 in 2).'), r.events.map((e) => e.text).join('\n'));
+});
+
+test('with action checks chosen, Snore while awake fails and spends its PP', () => {
+  const r = resolveTurn(battle(sleeper({ status: '', sleepTurnsRemaining: undefined }), foe()), {
+    player: act('Snore', { activation: {} }),
+    foe: act('Growl'),
+    first: 'player',
+    remaining: {},
+  });
+  assert.ok(!r.error, r.error);
+  assert.ok(r.events.some((e) => e.text === 'Snorlax uses Snore · it fails: it only works while asleep.'));
+  assert.equal(r.battle.team[0].pp![1], 14);
+});
+
+test('the explorer branches a sleeping Sleep Talk user like any acting Pokémon', () => {
+  const b = battle(sleeper(), foe());
+  const { choices, error } = activationChoices(b, 'player', 'Sleep Talk');
+  assert.equal(error, undefined);
+  assert.equal(choices.length, 1);
 });
