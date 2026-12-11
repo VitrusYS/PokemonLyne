@@ -27,7 +27,8 @@ export function describeAction(battle: Battle, side: 'player' | 'foe', action: T
     action.critical && 'crit',
     action.rollIndex !== undefined ? `roll ${action.rollIndex + 1}${rolls ? '/' + rolls : ''}` : outcomeText[action.outcome],
   ].filter(Boolean);
-  return `${action.move}${details.length ? ` (${details.join(', ')})` : ''}`;
+  const move = action.calledMove ? `${action.move} → ${action.calledMove}` : action.move;
+  return `${move}${details.length ? ` (${details.join(', ')})` : ''}`;
 }
 
 /** Ids of a node and every planned turn that follows from it. */

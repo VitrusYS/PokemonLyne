@@ -1,5 +1,5 @@
 import {nextPlannedMove} from './readiness';
-import {sleepText} from './sleep';
+import {sleepText,sleepTalkMoves} from './sleep';
 import {actionCue,confusionTurns,isConfused} from './actionChance';
 import {confusionDamageRolls} from './activation';
 import {WildPanel} from './wild-panel';
@@ -95,6 +95,9 @@ const actionOptions = (battle,side,action,crit) => {
   if(action.kind==='switch')return [{...base,outcome:'switch',switchIndex:action.index}];
   const move=activeMon(battle,side).moves[action.slot], result=matchMoves(battle,side,crit)[action.slot];
   if(!move || !result) return [];
+  // Sleep Talk calls one of the other moves at random: each is its own branch.
+  if(move==='Sleep Talk'&&activeMon(battle,side).status==='slp'&&sleepTalkMoves(activeMon(battle,side)).length)
+    return sleepTalkMoves(activeMon(battle,side)).map(calledMove=>({...base,move,critical:crit,outcome:'max',calledMove}));
   if(!action.range || !result.rolls.length)return [{...base,move,critical:crit,outcome:'max'}];
   return [...new Set(action.range)].map(roll=>({...base,move,critical:crit,outcome:'max',rollIndex:result.rolls.indexOf(roll)})).filter(a=>a.rollIndex>=0);
 };
