@@ -5,6 +5,7 @@ import { INFATUATION_BITS, snapOutChance } from './actionChance';
 import { moveEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit } from './turnSteps';
+import { resolveHits, splitHits } from './multiHit';
 import {
   battleSpeeds,
   clone,
@@ -245,6 +246,43 @@ export function resolveTurn(
     );
   const tools = turnTools(() => b, events);
   const { mon, hp, maxHP, name, setHP, hpText, event, heal, pinchBerry } = tools;
+  /** A multi-hit move, one hit at a time (see multiHit.ts). Returns what the hits did. */
+  const multiHit = (side: TurnSide, target: TurnSide, a: TurnAction, amount: number, hits: number, minimumHP: number, moveName: string) => {
+    const defender = mon(target);
+    const before = hp(target);
+    const sash = defender.item === 'Focus Sash' && tools.holdsItem(target);
+    const sturdy =
+      defender.ability === 'Sturdy' &&
+      !['Mold Breaker', 'Teravolt', 'Turboblaze'].includes(mon(side).ability);
+    const berryItem = defender.item;
+    const result = resolveHits({
+      hp: before,
+      maxHP: maxHP(target),
+      perHit: splitHits(amount, hits),
+      endure: b.mode === 'rnb' ? (sash ? 'Focus Sash' : sturdy ? 'Sturdy' : undefined) : undefined,
+      berryHeal: tools.berryHeal(target),
+      minimumHP,
+    });
+    setHP(target, result.hp);
+    const count = result.landed < hits ? `${result.landed} of ${hits} hits, the rest not needed` : `${hits} hits`;
+    event(
+      'action',
+      `${name(side)} uses ${moveName}${a.critical ? ' · critical hit' : ''} · ${a.outcome} roll, ${count}: ${result.dealt} HP (${((result.dealt / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, result.hp)}${!result.hp ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
+    );
+    if (result.endured) {
+      event('action', `${name(target)} · ${result.endured} holds on through the first hit${result.landed > 1 ? ', not the next one' : ''}.`);
+      if (result.endured === 'Focus Sash') {
+        defender.previousItem = defender.item;
+        defender.item = '';
+      }
+    }
+    if (result.berry) {
+      defender.previousItem = berryItem;
+      defender.item = '';
+      event('recovery', `${name(target)} · ${berryItem} eaten after hit ${result.berry.afterHit}: +${result.berry.gain} HP.`);
+    }
+    return result;
+  };
   const flinched = new Set<TurnSide>();
   const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
   try {
@@ -486,6 +524,7 @@ export function resolveTurn(
         continue;
       }
       let amount: number;
+      let hits = 1;
       if (a.outcome === 'manual') amount = a.manualDamage;
       else {
         const r = damage(b, side, a.move, a.critical);
@@ -513,6 +552,7 @@ export function resolveTurn(
             : a.outcome === 'min'
               ? r.min
               : r.max;
+        hits = r.hits ?? 1;
         if (r.hits && r.hits > 1)
           warnings.push(
             `${a.move}: all ${r.hits} selected hits are assumed to connect; source-engine multi-hit limitations apply.`,
@@ -521,6 +561,11 @@ export function resolveTurn(
       const before = hp(target);
       const moveData = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
       let minimumHP = ['False Swipe', 'Hold Back'].includes(a.move) ? 1 : 0;
+      if (moveData?.multihit && hits > 1 && a.outcome !== 'manual') {
+        const landed = multiHit(side, target, a, amount, hits, minimumHP, moveData.name);
+        afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed });
+        continue;
+      }
       if (
         b.mode === 'rnb' &&
         amount >= before &&
@@ -537,15 +582,11 @@ export function resolveTurn(
           !['Mold Breaker', 'Teravolt', 'Turboblaze'].includes(mon(side).ability) &&
           !['Sunsteel Strike', 'Moongeist Beam', 'Photon Geyser'].includes(a.move);
         if (sash || sturdy) {
-          if (moveData?.multihit)
-            warnings.push(`${a.move}: multi-hit survival triggers are not resolved per hit.`);
-          else {
-            minimumHP = 1;
-            event('action', `${name(target)} · ${sash ? 'Focus Sash' : 'Sturdy'} leaves 1 HP.`);
-            if (sash) {
-              defender.previousItem = defender.item;
-              defender.item = '';
-            }
+          minimumHP = 1;
+          event('action', `${name(target)} · ${sash ? 'Focus Sash' : 'Sturdy'} leaves 1 HP.`);
+          if (sash) {
+            defender.previousItem = defender.item;
+            defender.item = '';
           }
         }
       }
