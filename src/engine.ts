@@ -53,6 +53,8 @@ export type Mon = {
   disableTurnsRemaining?: number;
   disabledMove?: string;
   tauntTurnsRemaining?: number;
+  /** Torment: can't use the same move twice in a row; ends on switching out. Planned turns only. */
+  tormented?: boolean;
   choiceMove?: string;
   firstTurn?: boolean;
   previousMove?: string;
@@ -219,6 +221,7 @@ export function moveRestriction(
   if (slot >= 0 && mon.pp?.[slot] === 0) return 'No PP';
   if (mon.disableTurnsRemaining && mon.disabledMove === name) return 'Disabled';
   if (mon.encoreTurnsRemaining && mon.encoreMove && mon.encoreMove !== name) return 'Encore';
+  if (mon.tormented && name !== 'Struggle' && mon.previousMove === name) return 'Tormented';
   if (
     mon.choiceMove &&
     ['Choice Band', 'Choice Specs', 'Choice Scarf'].includes(mon.item) &&

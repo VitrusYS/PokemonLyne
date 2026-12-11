@@ -89,3 +89,32 @@ test('a Disable before the target moves stops that move', () => {
   assert.ok(r.events.some((e) => e.text === 'Zigzagoon cannot use Tackle: it is disabled; no PP spent.'));
   assert.equal(r.battle.team[0].hp, 100);
 });
+
+test('Torment blocks repeating the last move until the target switches out', () => {
+  const b = battle(mon('Sableye'), mon('Zigzagoon', { moves: ['Tackle', 'Growl', '', ''], previousMove: 'Tackle' }));
+  assert.deepEqual(statusAction(b, 'player', 'Torment'), ["Zigzagoon: tormented, can't use a move twice in a row"]);
+  assert.equal(b.foes[0].tormented, true);
+  assert.deepEqual(statusAction(b, 'player', 'Torment'), ['Torment failed: already tormented']);
+  const fresh = battle(mon('Sableye'), mon('Zigzagoon'));
+  assert.deepEqual(statusAction(fresh, 'player', 'Torment'), ["Zigzagoon: tormented, can't use a move twice in a row"]);
+  const herb = battle(mon('Sableye'), mon('Zigzagoon', { item: 'Mental Herb' }));
+  assert.deepEqual(statusAction(herb, 'player', 'Torment'), ["Zigzagoon: tormented, can't use a move twice in a row · Mental Herb cures it"]);
+  assert.equal(herb.foes[0].tormented, undefined);
+});
+
+test('a Torment before the target moves stops a repeat of its last move this turn; other moves still work', () => {
+  const start = () =>
+    battle(mon('Sableye', { moves: ['Torment', 'Scratch', '', ''] }), mon('Zigzagoon', { moves: ['Growl', 'Tackle', '', ''], previousMove: 'Growl' }));
+  const r = resolveTurn(start(), { player: act('Torment'), foe: act('Growl'), first: 'player', remaining: {} });
+  assert.ok(!r.error, r.error);
+  assert.ok(r.events.some((e) => e.text === 'Zigzagoon cannot use Growl: tormented, it used it last turn; no PP spent.'), JSON.stringify(r.events));
+  assert.equal(r.battle.foes[0].boosts.atk, 0);
+
+  const other = resolveTurn(start(), { player: act('Torment'), foe: act('Tackle'), first: 'player', remaining: {} });
+  assert.ok(!other.error, other.error);
+  assert.equal(other.battle.foes[0].previousMove, 'Tackle');
+  assert.equal(other.battle.foes[0].tormented, true);
+  // Next turn Tackle is the repeat and is refused when chosen.
+  const next = resolveTurn(other.battle, { player: act('Scratch'), foe: act('Tackle'), first: 'player', remaining: {} });
+  assert.match(next.error ?? '', /cannot use Tackle: Tormented/);
+});
