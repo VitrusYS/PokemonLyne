@@ -36,18 +36,24 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
   };
   const holdsItem = (side: TurnSide) =>
     !mon(side).itemSuppressed && mon(side).ability !== 'Klutz';
-  /** Sitrus/Oran Berry: eaten as soon as the holder is at half HP or less. */
-  const pinchBerry = (side: TurnSide) => {
+  /** The HP a held Sitrus/Oran Berry would give back, or 0 when it can't be eaten now. */
+  const berryHeal = (side: TurnSide) => {
     const other: TurnSide = side === 'player' ? 'foe' : 'player';
     const item = mon(side).item;
-    if (!['Sitrus Berry', 'Oran Berry'].includes(item) || !holdsItem(side) || mon(side).healBlockTurnsRemaining) return;
-    if (hp(side) <= 0 || hp(side) > maxHP(side) / 2) return;
-    if (mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return;
+    if (!['Sitrus Berry', 'Oran Berry'].includes(item) || !holdsItem(side) || mon(side).healBlockTurnsRemaining) return 0;
+    if (mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return 0;
+    return item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : 10;
+  };
+  /** Sitrus/Oran Berry: eaten as soon as the holder is at half HP or less. */
+  const pinchBerry = (side: TurnSide) => {
+    const item = mon(side).item;
+    const gain = berryHeal(side);
+    if (!gain || hp(side) <= 0 || hp(side) > maxHP(side) / 2) return;
     mon(side).previousItem = item;
     mon(side).item = '';
-    heal(side, item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : 10, `${item} consumed`);
+    heal(side, gain, `${item} consumed`);
   };
-  return { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem, pinchBerry };
+  return { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem, berryHeal, pinchBerry };
 }
 export type TurnTools = ReturnType<typeof turnTools>;
 
@@ -146,10 +152,19 @@ export function afterHit(
   b: Battle,
   t: TurnTools,
   warnings: string[],
-  hit: { side: TurnSide; a: TurnAction; actual: number; first: TurnSide; flinched: Set<TurnSide> },
+  hit: {
+    side: TurnSide;
+    a: TurnAction;
+    actual: number;
+    first: TurnSide;
+    flinched: Set<TurnSide>;
+    /** Multi-hit moves: the hits that connected. Their berry was already handled per hit. */
+    landed?: number;
+  },
 ) {
   const { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem } = t;
   const { side, a, actual, first, flinched } = hit;
+  const landed = hit.landed ?? 1;
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
   const source = mon(side);
   const data = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
@@ -195,6 +210,7 @@ export function afterHit(
     }
   }
   if (
+    hit.landed === undefined &&
     hp(target) > 0 &&
     hp(target) <= maxHP(target) / 2 &&
     actual > 0 &&
@@ -205,8 +221,6 @@ export function afterHit(
   ) {
     const item = mon(target).item;
     if (['Sitrus Berry', 'Oran Berry'].includes(item)) {
-      if (data?.multihit)
-        warnings.push(`${a.move}: berry triggers during multiple hits need review.`);
       mon(target).previousItem = item;
       mon(target).item = '';
       heal(
@@ -252,21 +266,23 @@ export function afterHit(
     source.ability !== 'Long Reach' &&
     !(source.item === 'Protective Pads' && !source.itemSuppressed && source.ability !== 'Klutz');
   if (contact && hp(side) > 0)
-    contactChances(b, source, mon(target), hp(target) > 0).forEach((note) => event('note', note));
-  if (contact && source.ability !== 'Magic Guard') {
-    if (['Rough Skin', 'Iron Barbs'].includes(mon(target).ability))
-      lose(side, maxHP(side) / 8, mon(target).ability);
-    if (
-      mon(target).item === 'Rocky Helmet' &&
-      !mon(target).itemSuppressed &&
-      mon(target).ability !== 'Klutz'
-    )
-      lose(side, maxHP(side) / 6, 'Rocky Helmet');
-    if (data?.multihit)
-      warnings.push(
-        `${a.move}: contact triggers are aggregated once; per-hit contact damage needs review.`,
-      );
-  }
+    contactChances(b, source, mon(target), hp(target) > 0).forEach((note) =>
+      event('note', landed > 1 ? note.replace(' · not assumed.', `, on each of ${landed} hits · not assumed.`) : note),
+    );
+  // Rough Skin, Iron Barbs and Rocky Helmet hurt once per contact hit, until the attacker faints.
+  if (contact && source.ability !== 'Magic Guard')
+    for (let i = 1; i <= landed && hp(side) > 0; i++) {
+      const after = landed > 1 ? ` (hit ${i})` : '';
+      if (['Rough Skin', 'Iron Barbs'].includes(mon(target).ability))
+        lose(side, maxHP(side) / 8, mon(target).ability + after);
+      if (
+        hp(side) > 0 &&
+        mon(target).item === 'Rocky Helmet' &&
+        !mon(target).itemSuppressed &&
+        mon(target).ability !== 'Klutz'
+      )
+        lose(side, maxHP(side) / 6, 'Rocky Helmet' + after);
+    }
   if (
     source.item === 'Shell Bell' &&
     actual > 0 &&
