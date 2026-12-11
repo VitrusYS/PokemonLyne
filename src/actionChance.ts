@@ -31,7 +31,7 @@ export type ActionCue = {
   noChoice?: boolean;
 };
 
-type Input = Pick<Mon, 'status' | 'sleepTurnsRemaining' | 'ability' | 'moves' | 'volatileStatus' | 'confusionTurnsRemaining' | 'previousMove' | 'firstTurn'> & {
+type Input = Pick<Mon, 'status' | 'sleepTurnsRemaining' | 'ability' | 'moves' | 'volatileStatus' | 'confusionTurnsRemaining' | 'confusionTurnsElapsed' | 'previousMove' | 'firstTurn'> & {
   nickname?: string;
   species: string;
 };
@@ -43,6 +43,17 @@ type Options = {
 /** Confusion turns left, from the decoded counter or the raw bits of older feeds. */
 export const confusionTurns = (mon: Pick<Mon, 'volatileStatus' | 'confusionTurnsRemaining'>) =>
   mon.confusionTurnsRemaining ?? (mon.volatileStatus ?? 0) & CONFUSION_BITS;
+
+/** Confused at all, including a confusion whose counter wasn't read (inflicted in a planned turn). */
+export const isConfused = (mon: Pick<Mon, 'volatileStatus' | 'confusionTurnsRemaining' | 'confusionTurnsElapsed'>) =>
+  confusionTurns(mon) > 0 || mon.confusionTurnsElapsed !== undefined;
+
+/**
+ * Chance that a confusion with an unread counter ends on this action. The game draws the counter
+ * from 2–5 and lowers it before each action, so the first action is always confused and the
+ * fifth never is: after `elapsed` confused actions the chance is 1 in (5 − elapsed).
+ */
+export const snapOutChance = (elapsed: number) => (elapsed < 1 ? 0 : 1 / (5 - Math.min(4, elapsed)));
 
 /** Undefined when nothing stops the Pokémon (or the sleep counter wasn't read). */
 export function actionCue(mon: Input, options: Options = {}): ActionCue | undefined {
@@ -80,12 +91,19 @@ export function actionCue(mon: Input, options: Options = {}): ActionCue | undefi
     parts.push("Paralyzed · 25% it can't move");
   }
   const confusion = confusionTurns(mon);
+  const [low, high] = options.selfHit ?? [];
+  const damage = low === undefined ? '' : ` (${low === high ? low : `${low}–${high}`} HP)`;
   if (confusion === 1) parts.push('Snaps out of confusion this turn');
   else if (confusion > 1) {
     acts *= 1 - CONFUSION_SELF_HIT;
-    const [low, high] = options.selfHit ?? [];
-    const damage = low === undefined ? '' : ` (${low === high ? low : `${low}–${high}`} HP)`;
     parts.push(`Confused · 33% it hits itself${damage}`);
+  } else if (mon.confusionTurnsElapsed !== undefined) {
+    const snap = snapOutChance(mon.confusionTurnsElapsed);
+    if (snap >= 1) parts.push('Snaps out of confusion this turn');
+    else {
+      acts *= 1 - (1 - snap) * CONFUSION_SELF_HIT;
+      parts.push(`Confused${snap ? ` · ${Math.round(snap * 100)}% it snaps out` : ''} · 33% it hits itself${damage}`);
+    }
   }
   if (bits & INFATUATION_BITS) {
     acts *= 0.5;

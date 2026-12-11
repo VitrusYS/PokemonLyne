@@ -1,6 +1,7 @@
 import { type Battle, type Mon, pokemon } from './engine';
 import { grounded } from './battleEffects';
 import { moveEffects } from './moveEffects';
+import { isConfused } from './actionChance';
 
 export const STATUS_NAMES: Record<string, string> = { par: 'paralyzed', brn: 'burned', psn: 'poisoned', tox: 'badly poisoned', slp: 'asleep', frz: 'frozen' };
 const name = (m: Mon) => m.nickname || m.species;
@@ -50,6 +51,34 @@ export function inflict(target: Mon, status: string) {
     delete target.sleepTurnsRemaining; // Duration is random; it isn't guessed.
     target.sleepTurnsElapsed = 0;
   }
+}
+/**
+ * Confuses the target, or says why it can't be. The game draws the counter (2–5) at random, so the
+ * planned Pokémon is confused with an unread counter. A held Persim or Lum Berry cures it at once.
+ */
+export function confuse(b: Battle, own: Mon, target: Mon, move: string): string {
+  const effect = moveEffects(move),
+    types = pokemon(target, b.mode).types;
+  const why = isConfused(target) ? 'already confused'
+    : target.ability === 'Own Tempo' ? 'Own Tempo'
+    : safeguarded(b, own, target) ? 'Safeguard'
+    : grounded(b, target) && b.terrain === 'Misty' ? 'Misty Terrain'
+    : effect?.category !== 'Status' ? ''
+    : effect.flags?.sound && target.ability === 'Soundproof' ? 'Soundproof'
+    : own.ability === 'Prankster' && types.includes('Dark') ? 'Dark types ignore Prankster moves'
+    : '';
+  if (why) return `Confusion failed: ${why}`;
+  delete target.confusionTurnsRemaining;
+  if (target.volatileStatus !== undefined) target.volatileStatus = (target.volatileStatus & ~7) >>> 0;
+  target.confusionTurnsElapsed = 0;
+  const berry = target.item;
+  if (['Persim Berry', 'Lum Berry'].includes(berry) && !target.itemSuppressed && target.ability !== 'Klutz' && own.ability !== 'Unnerve') {
+    delete target.confusionTurnsElapsed;
+    target.previousItem = berry;
+    target.item = '';
+    return `${name(target)}: confused · ${berry} cures it`;
+  }
+  return `${name(target)}: confused`;
 }
 /** Stat stage changes with the usual ability checks. `byFoe` is true when the opponent causes them. */
 export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<string, number>, byFoe: boolean, targetSide: 'playerSide' | 'foeSide'): string[] {
@@ -257,9 +286,9 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     if (effect.volatileStatus) {
       handled = true;
       events.push(
-        effect.volatileStatus === 'confusion' && safeguarded(b, own, target)
-          ? 'Confusion failed: Safeguard'
-          : `${effect.volatileStatus === 'confusion' ? 'Confusion' : effect.volatileStatus} isn't simulated yet`,
+        effect.volatileStatus === 'confusion'
+          ? confuse(b, own, target, move)
+          : `${effect.volatileStatus} isn't simulated yet`,
       );
     }
     if (handled) return events;

@@ -1,6 +1,6 @@
 import {nextPlannedMove} from './readiness';
 import {sleepText} from './sleep';
-import {actionCue,confusionTurns} from './actionChance';
+import {actionCue,confusionTurns,isConfused} from './actionChance';
 import {confusionDamageRolls} from './activation';
 import {WildPanel} from './wild-panel';
 import {residualDamage,switchEntry} from './battleEffects';
@@ -16,7 +16,7 @@ import {volatileEffects} from './volatileEffects';
 /** Lowest and highest confusion self-hit damage, when the Pokémon is confused and it can be calculated. */
 function selfHitRange(battle,side) {
   const mon=activeMon(battle,side);
-  if(!mon||confusionTurns(mon)<2)return undefined;
+  if(!mon||!isConfused(mon)||confusionTurns(mon)===1)return undefined;
   try{const rolls=confusionDamageRolls(battle,side);return rolls&&[rolls[rolls.length-1],rolls[0]];}catch{return undefined;}
 }
 
@@ -148,6 +148,7 @@ export function liveBadges(battle,side) {
     if(n)badges.push({text:`${label} ${n>0?'+':''}${n}`,tone:n>0?'good':'bad'});
   }
   if(mon.confusionTurnsRemaining)badges.push({text:`Confused · ${mon.confusionTurnsRemaining}`,tone:'bad'});
+  else if(mon.confusionTurnsElapsed!==undefined)badges.push({text:'Confused',tone:'bad'});
   if(mon.tauntTurnsRemaining)badges.push({text:`Taunt · ${mon.tauntTurnsRemaining}`,tone:'bad'});
   if(mon.encoreTurnsRemaining)badges.push({text:`Encore · ${mon.encoreMove||'?'} · ${mon.encoreTurnsRemaining}`,tone:'bad'});
   if(mon.disableTurnsRemaining)badges.push({text:`Disabled · ${mon.disabledMove||'?'} · ${mon.disableTurnsRemaining}`,tone:'bad'});

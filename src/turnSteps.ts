@@ -1,4 +1,4 @@
-import { applyBoosts, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
+import { applyBoosts, confuse, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
 import { switchEntry } from './battleEffects';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
@@ -185,6 +185,7 @@ export function afterHit(
           if (!why) { inflict(mon(target), sec.status); event('action', `${name(target)} is ${STATUS_NAMES[sec.status]}.`); }
         } else if (sec.boosts) applyBoosts(b, mon(target), source, sec.boosts, true, target === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
         else if (sec.self?.boosts) applyBoosts(b, source, source, sec.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+        else if (sec.volatileStatus === 'confusion') event('action', confuse(b, source, mon(target), a.move) + '.');
         else event('note', `${what} · not simulated yet.`);
       }
     }

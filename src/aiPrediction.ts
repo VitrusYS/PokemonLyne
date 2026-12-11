@@ -1,5 +1,5 @@
 import { moveRestriction } from './engine';
-import { confusionTurns, INFATUATION_BITS } from './actionChance';
+import { isConfused, INFATUATION_BITS } from './actionChance';
 import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
 import { type Battle, engine, generation, pokemon } from './engine';
 
@@ -40,7 +40,7 @@ export function automaticAIOptions(b: Battle): Record<string, boolean> {
     playerLastMonAiOpt: b.team.filter((m) => m.hp > 0).length === 1,
     ...(own?.tauntTurnsRemaining !== undefined ? { tauntAiOpt: !!own.tauntTurnsRemaining } : {}),
     // Confusion from the decoded counter or the raw status2 bits; infatuation only from the bits.
-    ...(own && (confusionTurns(own) || ((own.volatileStatus ?? 0) & INFATUATION_BITS))
+    ...(own && (isConfused(own) || ((own.volatileStatus ?? 0) & INFATUATION_BITS))
       ? { playerCharmedOrConfusedAiOpt: true }
       : {}),
   };
@@ -80,7 +80,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (target?.tauntTurnsRemaining) failed.push('Taunt');
   if (target?.encoreTurnsRemaining) failed.push('Encore');
   if (target?.disableTurnsRemaining) failed.push('Disable');
-  if (target && confusionTurns(target))
+  if (target && isConfused(target))
     failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
   if (known('playerSide.isSeeded') && side.isSeeded) failed.push('Leech Seed');
   if (known('foeSide.isSubstitute') && enemySide.isSubstitute) failed.push('Substitute');

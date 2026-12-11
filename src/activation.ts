@@ -1,7 +1,7 @@
 import { clone, pokemon, statWithModifier, type Battle, type Mon } from './engine';
 import moveFacts from './data/move-rng.json';
 import type { TurnActivation, TurnSide } from './turns';
-import { CONFUSION_SELF_HIT } from './actionChance';
+import { CONFUSION_SELF_HIT, snapOutChance } from './actionChance';
 
 const active = (b: Battle, side: TurnSide) =>
   side === 'player' ? b.team[b.active] : b.foes[b.opponent];
@@ -20,9 +20,20 @@ const thawMove = (move: string) =>
     move.toLowerCase().replace(/[^a-z0-9]/g, '')
   ]?.thawsUser;
 export const setConfusion = (m: Mon, n: number) => {
+  delete m.confusionTurnsElapsed;
   m.confusionTurnsRemaining = n;
   if (m.volatileStatus !== undefined) m.volatileStatus = ((m.volatileStatus & ~7) | n) >>> 0;
 };
+
+/**
+ * One confused action with an unread counter: counts it, and once four confused actions have
+ * passed the counter is known to end on the next one.
+ */
+export function countUnknownConfusion(m: Mon) {
+  const elapsed = (m.confusionTurnsElapsed ?? 0) + 1;
+  if (elapsed >= 4) setConfusion(m, 1);
+  else m.confusionTurnsElapsed = elapsed;
+}
 
 /** Supported neutral 40-BP typeless self-hit. Special stat/item/field modifiers stay unresolved. */
 export function confusionDamageRolls(b: Battle, side: TurnSide): number[] | undefined {
@@ -133,11 +144,26 @@ export function applyActivation(
     m.volatileStatus = (m.volatileStatus! & ~8) >>> 0;
     return { blocked: 'flinched', events: [...events, 'Flinches'] };
   }
-  const confusion = confusionCount(m);
+  const confusion = confusionCount(m),
+    unknown = m.confusionTurnsElapsed;
+  let confused = false;
   if (confusion > 0) {
     setConfusion(m, confusion - 1);
     if (confusion === 1) events.push('Snaps out of confusion');
-    else if (selected.confusion === 'selfHit') {
+    else confused = true;
+  } else if (unknown !== undefined) {
+    if (selected.confusion === 'snapOut') {
+      if (snapOutChance(unknown) === 0)
+        return fail("Confusion can't end on its first turn.");
+      delete m.confusionTurnsElapsed;
+      events.push('Snaps out of confusion');
+    } else {
+      countUnknownConfusion(m);
+      confused = true;
+    }
+  }
+  if (confused) {
+    if (selected.confusion === 'selfHit') {
       const rolls = confusionDamageRolls(b, side);
       if (!rolls) return fail('Confusion self-hit stat/item/field modifiers need manual review.');
       if (selected.selfHitRollIndex === undefined)
@@ -209,30 +235,45 @@ export function activationChoices(
       continue;
     }
     // The action resolver applies wake/thaw before accuracy, crits and damage.
-    const confusion = confusionCount(m);
-    if (confusion > 1) {
-      const chance = CONFUSION_SELF_HIT;
-      const rolls = confusionDamageRolls(b, side);
-      // Include one unresolved self-hit choice when special modifiers are not supported.
-      for (let i = 0; i < (rolls ? 16 : 1); i++)
-        choices.push({
-          activation: { ...base.activation, confusion: 'selfHit', selfHitRollIndex: i },
-          probability: (base.probability * chance) / (rolls ? 16 : 1),
+    const confusion = confusionCount(m),
+      unknown = confusion === 0 && m.confusionTurnsElapsed !== undefined;
+    const snap = unknown ? snapOutChance(m.confusionTurnsElapsed!) : 0;
+    const afterConfusion: ActivationChoice[] = [];
+    if (snap > 0)
+      afterConfusion.push({
+        activation: { ...base.activation, confusion: 'snapOut' },
+        probability: base.probability * snap,
+      });
+    if (snap < 1) {
+      if (confusion > 1 || unknown) {
+        const chance = CONFUSION_SELF_HIT,
+          stays = base.probability * (1 - snap);
+        const rolls = confusionDamageRolls(b, side);
+        // Include one unresolved self-hit choice when special modifiers are not supported.
+        for (let i = 0; i < (rolls ? 16 : 1); i++)
+          choices.push({
+            activation: { ...base.activation, confusion: 'selfHit', selfHitRollIndex: i },
+            probability: (stays * chance) / (rolls ? 16 : 1),
+          });
+        afterConfusion.push({
+          activation: { ...base.activation, confusion: 'act' },
+          probability: stays * (1 - chance),
         });
-      base.activation = { ...base.activation, confusion: 'act' };
-      base.probability *= 1 - chance;
+      } else afterConfusion.push(base);
     }
     const acting: ActivationChoice[] = [];
-    if (m.status === 'par') {
-      choices.push({
-        activation: { ...base.activation, paralysis: 'blocked' },
-        probability: base.probability / 4,
-      });
-      acting.push({
-        activation: { ...base.activation, paralysis: 'act' },
-        probability: (base.probability * 3) / 4,
-      });
-    } else acting.push(base);
+    for (const next of afterConfusion) {
+      if (m.status === 'par') {
+        choices.push({
+          activation: { ...next.activation, paralysis: 'blocked' },
+          probability: next.probability / 4,
+        });
+        acting.push({
+          activation: { ...next.activation, paralysis: 'act' },
+          probability: (next.probability * 3) / 4,
+        });
+      } else acting.push(next);
+    }
     for (const choice of acting) {
       if (!((m.volatileStatus ?? 0) & INFATUATED)) choices.push(choice);
       else

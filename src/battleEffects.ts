@@ -35,6 +35,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'evasion',
     'volatileStatus',
     'confusionTurnsRemaining',
+    'confusionTurnsElapsed',
     'trappingTurnsRemaining',
     'trappingMove',
     'encoreTurnsRemaining',

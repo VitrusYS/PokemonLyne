@@ -40,6 +40,8 @@ export type Mon = {
   sleepTurnsElapsed?: number;
   sleepTurnsRemaining?: number;
   confusionTurnsRemaining?: number;
+  /** Confused with a counter nobody read (inflicted in a planned turn): confused actions so far. */
+  confusionTurnsElapsed?: number;
   trappingTurnsRemaining?: number;
   trappingMove?: string;
   encoreTurnsRemaining?: number;
