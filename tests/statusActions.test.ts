@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMon, pokemon, type Battle, type Mon } from '../src/engine';
 import { statusAction, statusBlocked, applyBoosts } from '../src/statusActions';
-import { advanceTurn } from '../src/turns';
+import { advanceTurn, resolveTurn, type TurnAction } from '../src/turns';
 import { switchEntry } from '../src/battleEffects';
 
 const battle = (player: Mon, foe: Mon, extra: Partial<Battle> = {}): Battle =>
@@ -251,4 +251,62 @@ test('Safeguard keeps Toxic Spikes from poisoning a Pokémon that switches in', 
   assert.equal(switchEntry(b, 'player', 1).battle.team[1].status, 'psn');
   (b.playerSide as any).isSafeguard = true;
   assert.ok(!switchEntry(b, 'player', 1).battle.team[1].status);
+});
+
+test('a held status berry cures the status it is made for as soon as it lands', () => {
+  const cheri = battle(mon('Pikachu'), mon('Zigzagoon', { item: 'Cheri Berry' }));
+  assert.deepEqual(statusAction(cheri, 'player', 'Thunder Wave'), ['Zigzagoon: paralyzed · Cheri Berry cures it']);
+  assert.equal(cheri.foes[0].status, '');
+  assert.equal(cheri.foes[0].item, '');
+  assert.equal(cheri.foes[0].previousItem, 'Cheri Berry');
+
+  const lum = battle(mon('Shroomish'), mon('Zigzagoon', { item: 'Lum Berry' }));
+  assert.deepEqual(statusAction(lum, 'player', 'Hypnosis'), ['Zigzagoon: asleep · Lum Berry cures it']);
+  assert.equal(lum.foes[0].status, '');
+  assert.equal(lum.foes[0].sleepTurnsElapsed, undefined);
+
+  const wrong = battle(mon('Grimer'), mon('Zigzagoon', { item: 'Rawst Berry' }));
+  assert.deepEqual(statusAction(wrong, 'player', 'Toxic'), ['Zigzagoon: badly poisoned']);
+  assert.equal(wrong.foes[0].item, 'Rawst Berry');
+});
+
+test('Unnerve and Klutz keep the status berry from being eaten', () => {
+  const unnerve = battle(mon('Pikachu', { ability: 'Unnerve' }), mon('Zigzagoon', { item: 'Cheri Berry' }));
+  assert.deepEqual(statusAction(unnerve, 'player', 'Thunder Wave'), ['Zigzagoon: paralyzed']);
+  assert.equal(unnerve.foes[0].item, 'Cheri Berry');
+  const klutz = battle(mon('Pikachu'), mon('Lopunny', { ability: 'Klutz', item: 'Cheri Berry' }));
+  assert.deepEqual(statusAction(klutz, 'player', 'Thunder Wave'), ['Lopunny: paralyzed']);
+});
+
+test('a status berry also cures Toxic Spikes poison on switch-in', () => {
+  const b = battle(mon('Zigzagoon'), mon('Grimer'), { playerSide: { toxicSpikes: 1 } as any });
+  b.team.push(mon('Poochyena', { item: 'Pecha Berry' }));
+  const entered = switchEntry(b, 'player', 1);
+  assert.equal(entered.battle.team[1].status, '');
+  assert.equal(entered.battle.team[1].item, '');
+  assert.ok(entered.report.events.some((e) => e.includes('Pecha Berry')));
+});
+
+test('a guaranteed status from a damaging move is cured by the matching berry', () => {
+  const act = (move: string) => ({ move, outcome: 'min', critical: false, manualDamage: 0, note: '' }) as TurnAction;
+  const b = battle(mon('Pikachu', { level: 50, moves: ['Nuzzle'] }), mon('Snorlax', { level: 50, item: 'Cheri Berry', moves: ['Growl'] }));
+  const r = resolveTurn(b, { player: act('Nuzzle'), foe: act('Growl'), first: 'player', remaining: {} });
+  assert.ok(!r.error, r.error);
+  assert.equal(r.battle.foes[0].status, '');
+  assert.equal(r.battle.foes[0].previousItem, 'Cheri Berry');
+  assert.ok(r.events.some((e) => e.text === 'Snorlax: paralyzed · Cheri Berry cures it.'));
+});
+
+test('Synchronize passes burn, paralysis and poison back, unless the user is immune', () => {
+  const b = battle(mon('Pikachu', { ability: 'Static' }), mon('Ralts', { ability: 'Synchronize' }));
+  b.team[0] = mon('Zigzagoon');
+  assert.deepEqual(statusAction(b, 'player', 'Thunder Wave'), ['Ralts: paralyzed · Synchronize: Zigzagoon: paralyzed']);
+  assert.equal(b.team[0].status, 'par');
+
+  const immune = battle(mon('Pikachu'), mon('Ralts', { ability: 'Synchronize' }));
+  assert.deepEqual(statusAction(immune, 'player', 'Thunder Wave'), ["Ralts: paralyzed · Synchronize fails: Electric types can't be paralyzed"]);
+
+  const sleep = battle(mon('Zigzagoon'), mon('Ralts', { ability: 'Synchronize' }));
+  assert.deepEqual(statusAction(sleep, 'player', 'Hypnosis'), ['Ralts: asleep']);
+  assert.ok(!sleep.team[0].status);
 });
