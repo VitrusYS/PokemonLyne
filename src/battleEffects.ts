@@ -68,6 +68,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'disableTurnsRemaining',
     'disabledMove',
     'tauntTurnsRemaining',
+    'tormented',
     'choiceMove',
     'previousMove',
     'protectPreviousTwo',

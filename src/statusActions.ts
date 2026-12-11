@@ -163,15 +163,17 @@ export function contactChances(b: Battle, attacker: Mon, defender: Mon, defender
   return notes;
 }
 /**
- * Taunt, Encore and Disable. Timers count down at the end of each turn like the game's: Taunt gets
- * 4 when the target already moved this turn (else 3), Encore 3, Disable 4. Mental Herb cures at once.
+ * Taunt, Encore, Disable and Torment. Timers count down at the end of each turn like the game's:
+ * Taunt gets 4 when the target already moved this turn (else 3), Encore 3, Disable 4. Torment has
+ * no timer and lasts until the target switches out. Mental Herb cures at once.
  */
-export function restrict(own: Mon, target: Mon, kind: 'taunt' | 'encore' | 'disable', targetActed: boolean): string {
-  const move = kind === 'taunt' ? 'Taunt' : kind === 'encore' ? 'Encore' : 'Disable';
+export function restrict(own: Mon, target: Mon, kind: 'taunt' | 'encore' | 'disable' | 'torment', targetActed: boolean): string {
+  const move = kind === 'taunt' ? 'Taunt' : kind === 'encore' ? 'Encore' : kind === 'disable' ? 'Disable' : 'Torment';
   const last = target.previousMove,
     slot = last ? target.moves.indexOf(last) : -1;
   const why = target.ability === 'Aroma Veil' ? 'Aroma Veil'
     : kind === 'taunt' ? (target.tauntTurnsRemaining ? 'already taunted' : target.ability === 'Oblivious' ? 'Oblivious' : '')
+    : kind === 'torment' ? (target.tormented ? 'already tormented' : '')
     : kind === 'encore' && target.encoreTurnsRemaining ? 'already encored'
     : kind === 'disable' && target.disableTurnsRemaining ? 'a move is already disabled'
     : !last || slot < 0 || last === 'Struggle' ? 'no last move to target'
@@ -183,6 +185,9 @@ export function restrict(own: Mon, target: Mon, kind: 'taunt' | 'encore' | 'disa
   if (kind === 'taunt') {
     target.tauntTurnsRemaining = targetActed ? 4 : 3;
     text = `${name(target)}: taunted for 3 turns`;
+  } else if (kind === 'torment') {
+    target.tormented = true;
+    text = `${name(target)}: tormented, can't use a move twice in a row`;
   } else if (kind === 'encore') {
     target.encoreTurnsRemaining = 3;
     target.encoreMove = last;
@@ -194,6 +199,7 @@ export function restrict(own: Mon, target: Mon, kind: 'taunt' | 'encore' | 'disa
   }
   if (holdsItem(target, 'Mental Herb')) {
     delete target.tauntTurnsRemaining;
+    delete target.tormented;
     delete target.encoreTurnsRemaining;
     delete target.encoreMove;
     delete target.disableTurnsRemaining;
@@ -418,8 +424,8 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
           ? confuse(b, own, target, move)
           : effect.volatileStatus === 'attract'
             ? attract(b, own, target)
-            : ['taunt', 'encore', 'disable'].includes(effect.volatileStatus)
-              ? restrict(own, target, effect.volatileStatus as 'taunt' | 'encore' | 'disable', targetActed)
+            : ['taunt', 'encore', 'disable', 'torment'].includes(effect.volatileStatus)
+              ? restrict(own, target, effect.volatileStatus as 'taunt' | 'encore' | 'disable' | 'torment', targetActed)
               : `${effect.volatileStatus} isn't simulated yet`,
       );
     }

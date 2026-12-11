@@ -81,6 +81,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (target?.tauntTurnsRemaining) failed.push('Taunt');
   if (target?.encoreTurnsRemaining) failed.push('Encore');
   if (target?.disableTurnsRemaining) failed.push('Disable');
+  if (target?.tormented) failed.push('Torment');
   if (target && isConfused(target))
     failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
   const user = b.foes[b.opponent];
