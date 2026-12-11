@@ -147,3 +147,41 @@ test('the input battle is never changed', () => {
   resolveEndTurn(b);
   assert.equal(JSON.stringify(b), before);
 });
+
+test('Flame Orb and Toxic Orb give their status at the end of the turn, not to an immune holder', () => {
+  const r = resolveEndTurn(battle(mon('Zigzagoon', { item: 'Flame Orb', ability: 'Guts' }), mon('Poochyena')));
+  assert.equal(r.battle.team[0].status, 'brn');
+  assert.equal(hpOf(r.battle.team[0]), maxOf(r.battle.team[0]), 'no burn damage the turn the orb activates');
+  assert.ok(r.events.some((e) => e.text === 'Zigzagoon: burned · Flame Orb.'));
+
+  const toxic = resolveEndTurn(battle(mon('Shroomish', { item: 'Toxic Orb', ability: 'Poison Heal' }), mon('Poochyena')));
+  assert.equal(toxic.battle.team[0].status, 'tox');
+  assert.equal(toxic.battle.team[0].toxicCounter, 0);
+
+  const fire = resolveEndTurn(battle(mon('Torchic', { item: 'Flame Orb' }), mon('Poochyena')));
+  assert.ok(!fire.battle.team[0].status);
+  const already = resolveEndTurn(battle(mon('Zigzagoon', { item: 'Flame Orb', status: 'par' }), mon('Poochyena')));
+  assert.equal(already.battle.team[0].status, 'par');
+});
+
+test('Speed Boost raises Speed after a turn on the field, not on the turn it came in', () => {
+  const acted = resolveEndTurn(battle(mon('Ninjask', { ability: 'Speed Boost', firstTurn: false }), mon('Poochyena')));
+  assert.equal(acted.battle.team[0].boosts.spe, 1);
+  assert.ok(acted.events.some((e) => e.text === "Ninjask · Speed Boost: Speed +1 (now +1)."));
+  const fresh = battle(mon('Ninjask', { ability: 'Speed Boost' }), mon('Poochyena'));
+  fresh.team[0].firstTurn = true;
+  assert.equal(resolveEndTurn(fresh).battle.team[0].boosts.spe, 0);
+  const capped = battle(mon('Ninjask', { ability: 'Speed Boost' }), mon('Poochyena'));
+  capped.team[0].firstTurn = false;
+  capped.team[0].boosts.spe = 6;
+  assert.equal(resolveEndTurn(capped).battle.team[0].boosts.spe, 6);
+});
+
+test('Hydration cures status in rain; Shed Skin is only a chance', () => {
+  const rain = resolveEndTurn(battle(mon('Lotad', { ability: 'Hydration', status: 'par' }), mon('Poochyena'), { weather: 'Rain' }));
+  assert.equal(rain.battle.team[0].status, '');
+  assert.ok(rain.events.some((e) => e.text === 'Lotad · Hydration cures its paralysis.'));
+  const shed = resolveEndTurn(battle(mon('Silcoon', { ability: 'Shed Skin', status: 'par' }), mon('Poochyena')));
+  assert.equal(shed.battle.team[0].status, 'par');
+  assert.ok(shed.events.some((e) => e.phase === 'note' && e.text.includes('Shed Skin')));
+});

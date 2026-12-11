@@ -1,5 +1,8 @@
 import { type Battle, type Mon, battleSpeeds, clone, pokemon } from './engine';
 import { fieldUnknown, grounded, residualDamage } from './battleEffects';
+import { inflict, statusBlocked } from './statusActions';
+
+const CURED: Record<string, string> = { par: 'paralysis', brn: 'burn', psn: 'poison', tox: 'poison', slp: 'sleep', frz: 'freeze' };
 
 type Side = 'player' | 'foe';
 export type EndTurnEvent = { phase: 'recovery' | 'timer' | 'note'; text: string };
@@ -43,13 +46,29 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
     warnings.push(
       'Equal-speed residual order assumes your Pokémon first; order-sensitive residual KOs need both branches.',
     );
+  // Weather expires before its final damage check in the matched Run & Bun ROM.
+  const weatherExpires = battle.effectTurns?.weather === 1;
+  const suppressed = order.some(
+    (s) => hp(s) > 0 && ['Cloud Nine', 'Air Lock'].includes(mon(s).ability),
+  );
+  // Hydration and Shed Skin act before poison and burn damage.
+  for (const s of order) {
+    const m = mon(s);
+    if (!hp(s) || !m.status) continue;
+    if (m.ability === 'Hydration' && !suppressed && !weatherExpires && ['Rain', 'Heavy Rain'].includes(battle.weather)) {
+      events.push({ phase: 'timer', text: `${label(s)} · Hydration cures its ${CURED[m.status]}.` });
+      m.status = '';
+      delete m.toxicCounter;
+      delete m.sleepTurnsElapsed;
+      delete m.sleepTurnsRemaining;
+    } else if (m.ability === 'Shed Skin')
+      events.push({ phase: 'note', text: `${label(s)} · Shed Skin: 30% chance to cure its ${CURED[m.status]} · not assumed.` });
+  }
   const forecasts = Object.fromEntries(order.map((s) => [s, residualDamage(battle, s)])) as Record<
     Side,
     ReturnType<typeof residualDamage>
   >;
   for (const s of order) warnings.push(...forecasts[s].warnings);
-  // Weather expires before its final damage check in the matched Run & Bun ROM.
-  const weatherExpires = battle.effectTurns?.weather === 1;
   for (const s of order) {
     if (!weatherExpires)
       for (const source of forecasts[s].sources.filter((x) =>
@@ -57,9 +76,6 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
       ))
         change(s, -source[range], source.name);
   }
-  const suppressed = order.some(
-    (s) => hp(s) > 0 && ['Cloud Nine', 'Air Lock'].includes(mon(s).ability),
-  );
   for (const s of order) {
     if (!hp(s)) continue;
     const m = mon(s),
@@ -127,6 +143,17 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
         }
       }
     }
+    if (hp(s) > 0 && m.ability === 'Speed Boost' && m.firstTurn === false && m.boosts.spe < 6) {
+      m.boosts.spe++;
+      events.push({ phase: 'timer', text: `${label(s)} · Speed Boost: Speed +1 (now +${m.boosts.spe}).` });
+    }
+    if (hp(s) > 0 && m.ability === 'Moody')
+      events.push({ phase: 'note', text: `${label(s)} · Moody raises one stat by 2 and lowers another · not simulated.` });
+    // The orbs act last, so the new status does no damage this turn.
+    const orb = held(s, 'Flame Orb') ? 'Flame Orb' : held(s, 'Toxic Orb') ? 'Toxic Orb' : '';
+    const orbStatus = orb === 'Flame Orb' ? 'brn' : 'tox';
+    if (hp(s) > 0 && orb && !statusBlocked(battle, m, m, orbStatus, ''))
+      events.push({ phase: 'timer', text: `${inflict(m, orbStatus)} · ${orb}.` });
     // Sleep and confusion count attempted actions, not end-of-turn ticks.
     const side = s === 'player' ? 'playerSide' : 'foeSide';
     if (fieldUnknown(battle, side + '.isSeeded'))
