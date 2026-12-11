@@ -130,6 +130,39 @@ export function attract(b: Battle, own: Mon, target: Mon): string {
   return text;
 }
 /**
+ * Chance notes for abilities that trigger on contact: the defender's Static, Flame Body, Poison
+ * Point, Effect Spore and Cute Charm hit the attacker; the attacker's Poison Touch hits the
+ * defender. Each is a 30% roll (Effect Spore: 9% poison, 10% paralysis, 11% sleep), so nothing is
+ * applied; only chances that can still land are listed. The caller checks contact, Long Reach and
+ * Protective Pads.
+ */
+export function contactChances(b: Battle, attacker: Mon, defender: Mon, defenderAlive: boolean): string[] {
+  const notes: string[] = [];
+  const status = (by: Mon, on: Mon, s: string, chance: number, why: string) => {
+    if (!statusBlocked(b, by, on, s, '')) notes.push(`${chance}% chance ${name(on)} ${s === 'slp' ? 'falls asleep' : 'gets ' + STATUS_NAMES[s]} (${why}) · not assumed.`);
+  };
+  const ability = defender.ability;
+  if (ability === 'Static') status(defender, attacker, 'par', 30, ability);
+  if (ability === 'Flame Body') status(defender, attacker, 'brn', 30, ability);
+  if (ability === 'Poison Point') status(defender, attacker, 'psn', 30, ability);
+  if (ability === 'Effect Spore') {
+    const types = pokemon(attacker, b.mode).types;
+    const immune = types.includes('Grass') || attacker.ability === 'Overcoat' || holdsItem(attacker, 'Safety Goggles');
+    if (!immune) {
+      status(defender, attacker, 'psn', 9, ability);
+      status(defender, attacker, 'par', 10, ability);
+      status(defender, attacker, 'slp', 11, ability);
+    }
+  }
+  if (ability === 'Cute Charm' && !((attacker.volatileStatus ?? 0) & INFATUATION_BITS) && !['Oblivious', 'Aroma Veil'].includes(attacker.ability)) {
+    const opposite = oppositeGenders(attacker, defender);
+    if (opposite) notes.push(`30% chance ${name(attacker)} gets infatuated (Cute Charm) · not assumed.`);
+    else if (opposite === undefined) notes.push(`30% chance ${name(attacker)} gets infatuated (Cute Charm) if their genders differ · not assumed.`);
+  }
+  if (attacker.ability === 'Poison Touch' && defenderAlive) status(attacker, defender, 'psn', 30, 'Poison Touch');
+  return notes;
+}
+/**
  * Taunt, Encore and Disable. Timers count down at the end of each turn like the game's: Taunt gets
  * 4 when the target already moved this turn (else 3), Encore 3, Disable 4. Mental Herb cures at once.
  */

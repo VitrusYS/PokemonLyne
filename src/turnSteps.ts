@@ -1,4 +1,4 @@
-import { applyBoosts, confuse, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
+import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
 import { switchEntry } from './battleEffects';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
@@ -174,7 +174,7 @@ export function afterHit(
         const chance = Math.min(100, (sec.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
         const onSelf = !!sec.self;
         if (!onSelf && shielded) continue;
-        const what = sec.status ? `${name(target)} gets ${STATUS_NAMES[sec.status]}`
+        const what = sec.status ? `${name(target)} ${sec.status === 'slp' ? 'falls asleep' : 'gets ' + STATUS_NAMES[sec.status]}`
           : sec.boosts ? `${name(target)}'s ${Object.entries(sec.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
           : sec.self?.boosts ? `${name(side)}'s ${Object.entries(sec.self.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
           : sec.volatileStatus ? `${name(target)} gets ${sec.volatileStatus}` : '';
@@ -241,13 +241,14 @@ export function afterHit(
     !['Rock Head', 'Magic Guard'].includes(source.ability)
   )
     lose(side, Math.round((actual * data.recoil[0]) / data.recoil[1]), `${a.move} recoil`);
-  if (
+  const contact =
     actual > 0 &&
-    data?.flags?.contact &&
-    source.ability !== 'Magic Guard' &&
+    !!data?.flags?.contact &&
     source.ability !== 'Long Reach' &&
-    !(source.item === 'Protective Pads' && !source.itemSuppressed && source.ability !== 'Klutz')
-  ) {
+    !(source.item === 'Protective Pads' && !source.itemSuppressed && source.ability !== 'Klutz');
+  if (contact && hp(side) > 0)
+    contactChances(b, source, mon(target), hp(target) > 0).forEach((note) => event('note', note));
+  if (contact && source.ability !== 'Magic Guard') {
     if (['Rough Skin', 'Iron Barbs'].includes(mon(target).ability))
       lose(side, maxHP(side) / 8, mon(target).ability);
     if (
@@ -256,7 +257,7 @@ export function afterHit(
       mon(target).ability !== 'Klutz'
     )
       lose(side, maxHP(side) / 6, 'Rocky Helmet');
-    if (data.multihit)
+    if (data?.multihit)
       warnings.push(
         `${a.move}: contact triggers are aggregated once; per-hit contact damage needs review.`,
       );
