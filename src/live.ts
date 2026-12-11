@@ -4,6 +4,8 @@ import { generation } from './engine';
 import { type Battle, type Mon, makeMon, names, pokemon, STATS, statTable } from './engine';
 import { recognizeTrainer } from './trainerRecognition';
 import { SUBSTITUTE_BIT } from './volatileEffects';
+import { applyLiveField, applyLiveSides, integer } from './liveField';
+import { importPcStorage } from './livePc';
 
 // ROM IDs are deliberately not used as calculator/PokeAPI IDs.
 const normalize = (s: string) =>
@@ -28,8 +30,6 @@ function canonical(
   if (!found) throw new Error(`Unsupported ${kind} name: ${value}. No substitute was imported.`);
   return found;
 }
-const integer = (n: unknown, min: number, max: number) =>
-  typeof n === 'number' && Number.isInteger(n) && n >= min && n <= max;
 export type LiveRecord = {
   id: string;
   slot: number;
@@ -372,59 +372,10 @@ export function importLiveSnapshot(s: any): LiveState {
   // Information that doesn't affect the shown matchup (PC read problems, doubles partners).
   const notices: string[] = [];
   if (s.storage != null) {
-    const pc = s.storage;
     try {
-      if (pc.status === 'unavailable') {
-        if (typeof pc.reason !== 'string' || pc.reason.length > 300 || pc.boxes !== undefined)
-          throw new Error('Invalid unavailable PC state');
-        battle.pc = { status: 'unavailable', reason: pc.reason };
-      } else {
-        if (
-          pc.status !== 'complete' ||
-          !integer(pc.currentBox, 1, 14) ||
-          !Array.isArray(pc.boxes) ||
-          pc.boxes.length !== 14
-        )
-          throw new Error('Invalid PC boxes');
-        const ids = new Set(player.map((m) => m.id));
-        battle.pc = { status: 'complete', currentBox: pc.currentBox, boxes: [] };
-        pc.boxes.forEach((box: any, i: number) => {
-          if (
-            box?.index !== i + 1 ||
-            typeof box.name !== 'string' ||
-            box.name.length > 32 ||
-            !integer(box.wallpaper, 0, 255) ||
-            !Array.isArray(box.pokemon) ||
-            box.pokemon.length > 30
-          )
-            throw new Error('Invalid PC box');
-          battle.pc!.boxes!.push({ index: box.index, name: box.name, wallpaper: box.wallpaper });
-          const slots = new Set<number>();
-          for (const record of box.pokemon) {
-            if (
-              !record ||
-              !integer(record.slot, 1, 30) ||
-              slots.has(record.slot) ||
-              ids.has(record.id) ||
-              !integer(record.experience, 0, 0xffffffff) ||
-              typeof record.isEgg !== 'boolean' ||
-              typeof record.nickname !== 'string' ||
-              record.nickname.length > 32 ||
-              ['hp', 'maxHP', 'status', 'statusName'].some((k) => record[k] !== undefined)
-            )
-              throw new Error('Invalid boxed Pokémon');
-            // Box records do not contain current HP/status/stats. Prepare a healed set for
-            // calculations, using the normal engine, never an invented memory HP value.
-            const mon = convert({ ...record, slot: 1, hp: 1, maxHP: 1, statusName: '' }, 'player');
-            mon.hp = 100;
-            delete mon.battleStats;
-            mon.pcSlot = { box: box.index, slot: record.slot };
-            battle.box!.push(mon);
-            slots.add(record.slot);
-            ids.add(record.id);
-          }
-        });
-      }
+      const pc = importPcStorage(s.storage, player.map((m) => m.id), convert);
+      battle.pc = pc.pc;
+      battle.box = pc.box;
     } catch (error) {
       battle.box = [];
       battle.pc = { status: 'unavailable', reason: (error as Error).message };
@@ -525,104 +476,8 @@ export function importLiveSnapshot(s: any): LiveState {
       'enemyChoice',
     ],
   };
-  if (b.phase === 'active' && s.field != null) {
-    const f = s.field;
-    if (
-      typeof f !== 'object' ||
-      Array.isArray(f) ||
-      ![null, '', 'Rain', 'Sun', 'Sand', 'Hail'].includes(f.weather) ||
-      (f.weatherTurnsRemaining !== null && !integer(f.weatherTurnsRemaining, 1, 8)) ||
-      (!['Rain', 'Sun', 'Sand', 'Hail'].includes(f.weather) && f.weatherTurnsRemaining !== null)
-    )
-      throw new Error('Invalid live weather');
-    if (f.terrain !== undefined) {
-      if (
-        ![null, '', 'Electric', 'Psychic', 'Misty', 'Grassy'].includes(f.terrain) ||
-        (f.terrainTurnsRemaining != null && (!integer(f.terrainTurnsRemaining, 1, 8) || !f.terrain))
-      )
-        throw new Error('Invalid live terrain');
-      if (f.terrain !== null) {
-        battle.terrain = f.terrain;
-        battle.liveInfo.unknown = battle.liveInfo.unknown.filter((k) => k !== 'terrain');
-        if (f.terrainTurnsRemaining != null)
-          battle.effectTurns = { ...battle.effectTurns, terrain: f.terrainTurnsRemaining };
-      }
-    } else if (f.terrainTurnsRemaining != null) throw new Error('Terrain timer without terrain');
-    if (f.trickRoom !== undefined) {
-      if (
-        (f.trickRoom !== null && typeof f.trickRoom !== 'boolean') ||
-        (f.trickRoomTurnsRemaining != null &&
-          (!integer(f.trickRoomTurnsRemaining, 1, 5) || f.trickRoom !== true))
-      )
-        throw new Error('Invalid live Trick Room');
-      if (f.trickRoom !== null) {
-        battle.trickRoom = f.trickRoom;
-        battle.liveInfo.unknown = battle.liveInfo.unknown.filter((k) => k !== 'trickRoom');
-        if (f.trickRoomTurnsRemaining != null)
-          battle.effectTurns = { ...battle.effectTurns, trickRoom: f.trickRoomTurnsRemaining };
-      }
-    } else if (f.trickRoomTurnsRemaining != null)
-      throw new Error('Trick Room timer without effect');
-    if (f.weather !== null) {
-      battle.weather = f.weather;
-      battle.liveInfo.unknown = battle.liveInfo.unknown.filter((k) => k !== 'weather');
-      if (f.weatherTurnsRemaining !== null)
-        battle.effectTurns = { ...battle.effectTurns, weather: f.weatherTurnsRemaining };
-    }
-  }
-  if (b.phase === 'active' && s.field?.sides != null) {
-    const sides = s.field.sides;
-    if (typeof sides !== 'object' || Array.isArray(sides)) throw new Error('Invalid live sides');
-    for (const [source, target] of [
-      ['player', 'playerSide'],
-      ['enemy', 'foeSide'],
-    ] as const) {
-      const side = sides[source];
-      if (
-        !side ||
-        typeof side !== 'object' ||
-        Array.isArray(side) ||
-        !side.turns ||
-        typeof side.turns !== 'object' ||
-        Array.isArray(side.turns)
-      )
-        throw new Error('Invalid live side effects');
-      for (const key of [
-        'isReflect',
-        'isLightScreen',
-        'isAuroraVeil',
-        'isTailwind',
-        'isSR',
-        'spikes',
-      ]) {
-        const value = side[key];
-        if (
-          value !== null &&
-          (key === 'spikes' ? !integer(value, 0, 3) : typeof value !== 'boolean')
-        )
-          throw new Error('Invalid live side effect');
-        if (value !== null) {
-          battle[target][key] = value;
-          battle.liveInfo.unknown = battle.liveInfo.unknown.filter((k) => k !== target + '.' + key);
-        }
-      }
-      for (const key of ['toxicSpikes', 'isStickyWeb', 'isSeeded']) {
-        const value = side[key];
-        if (value === undefined || value === null) continue;
-        if (key === 'toxicSpikes' ? !integer(value, 0, 2) : typeof value !== 'boolean')
-          throw new Error('Invalid live hazard');
-        battle[target][key] = value;
-        battle.liveInfo.unknown = battle.liveInfo.unknown.filter((k) => k !== target + '.' + key);
-      }
-      for (const key of ['isReflect', 'isLightScreen', 'isAuroraVeil', 'isTailwind']) {
-        const turns = side.turns[key];
-        if (turns !== null && (!integer(turns, 1, 8) || side[key] !== true))
-          throw new Error('Invalid live side duration');
-        if (turns !== null)
-          battle.effectTurns = { ...battle.effectTurns, [target + '.' + key]: turns };
-      }
-    }
-  }
+  if (b.phase === 'active' && s.field != null) applyLiveField(battle, s.field);
+  if (b.phase === 'active' && s.field?.sides != null) applyLiveSides(battle, s.field.sides);
   // Substitute is a status2 bit on the active battler; singles only (doubles have two per side).
   if (b.phase === 'active' && !battle.doubles)
     for (const [source, target] of [
