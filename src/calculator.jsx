@@ -4,6 +4,7 @@ import {predictEnemyMoves} from './aiPrediction';
 import {choices,fields,gen,keyOf,statLabels,terrains,types,weather} from './catalog';
 import movePP from './data/move-pp.json';
 import {movePriority,speedOrder} from './speedOrder';
+import {fixedGender} from './gender';
 import {colorStyle,Heading,ItemArt,Sprite,Tags} from './shared';
 
 const sides=['player','foe'];
@@ -144,6 +145,7 @@ function SideEditor({battle,side,onChange,crit,action,choose,odds}) {
       <label>Type <select value={(mon.currentTypes||p?.types||[])[0]||'Normal'} onChange={e=>update({...mon,currentTypes:[e.target.value,(mon.currentTypes||p?.types||[])[1]].filter(Boolean)})}>{types.map(t=><option key={t}>{t}</option>)}</select></label>
       <label>Second type <select value={(mon.currentTypes||p?.types||[])[1]||''} onChange={e=>update({...mon,currentTypes:[(mon.currentTypes||p?.types||[])[0]||'Normal',e.target.value].filter(Boolean)})}><option value="">None</option>{types.map(t=><option key={t}>{t}</option>)}</select></label>
       <label>Nature <select value={mon.nature} onChange={e=>update(changedSet(mon,{nature:e.target.value}))}>{choices.natures.map(n=><option key={n}>{n}</option>)}</select></label>
+      {!fixedGender(mon.species)&&<label>Gender <select value={mon.gender==='M'||mon.gender==='F'?mon.gender:''} onChange={e=>update({...mon,gender:e.target.value||undefined})}><option value="">Unknown</option><option value="M">Male</option><option value="F">Female</option></select></label>}
       <div><span className="muted">Ability</span><MovePicker label={side+' ability'} value={mon.ability} items={choices.abilities} onPick={ability=>update({...mon,ability,abilityOn:false})}/></div>
       <div><span className="muted">Item</span><MovePicker label={side+' item'} value={mon.item} items={['',...choices.items]} onPick={item=>update({...mon,item,itemSuppressed:false})}/></div>
       <label>Status <select value={mon.status} onChange={e=>update({...mon,status:e.target.value})}>{Object.entries(statuses).map(([id,n])=><option value={id} key={id}>{n}</option>)}</select></label>

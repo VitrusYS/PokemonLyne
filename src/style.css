@@ -358,6 +358,7 @@ button.danger{border-color:#b7746b;background:#5a302b}
 .mon-details{margin-top:12px;display:grid;gap:12px}
 .mon-details>header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
 .mon-details h2{font-size:20px}
+.gender-sign{margin-left:.3em;font-weight:400;color:var(--muted)}
 .held-item{display:inline-flex;align-items:center;gap:4px;margin-left:8px;color:var(--muted)}
 .held-item img{width:22px;height:22px}
 .details-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}

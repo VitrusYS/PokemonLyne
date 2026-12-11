@@ -1,7 +1,8 @@
 import { type Battle, type Mon, pokemon } from './engine';
 import { grounded, statusBerry } from './battleEffects';
 import { moveEffects } from './moveEffects';
-import { isConfused } from './actionChance';
+import { INFATUATION_BITS, isConfused } from './actionChance';
+import { oppositeGenders } from './gender';
 
 export const STATUS_NAMES: Record<string, string> = { par: 'paralyzed', brn: 'burned', psn: 'poisoned', tox: 'badly poisoned', slp: 'asleep', frz: 'frozen' };
 const name = (m: Mon) => m.nickname || m.species;
@@ -91,6 +92,42 @@ export function confuse(b: Battle, own: Mon, target: Mon, move: string): string 
     return `${name(target)}: confused · ${berry} cures it`;
   }
   return `${name(target)}: confused`;
+}
+/** Why Attract or Captivate can't work on the target, or '' when it can. */
+function genderBlocked(own: Mon, target: Mon): string {
+  const opposite = oppositeGenders(own, target);
+  if (opposite === undefined) return 'needs the opposite gender, and a gender is unknown';
+  if (!opposite) return 'needs the opposite gender';
+  return target.ability === 'Oblivious' ? 'Oblivious' : '';
+}
+/**
+ * Infatuates the target with `own`, or says why it can't. The game keeps one bit per battler it is
+ * infatuated with (singles: 0 = player, 1 = foe). Mental Herb cures it at once; Destiny Knot
+ * infatuates the user back.
+ */
+export function attract(b: Battle, own: Mon, target: Mon): string {
+  const why = (target.volatileStatus ?? 0) & INFATUATION_BITS ? 'already infatuated'
+    : genderBlocked(own, target) || (target.ability === 'Aroma Veil' ? 'Aroma Veil' : '');
+  if (why) return `Attract failed: ${why}`;
+  const bit = (m: Mon) => (1 << (16 + (b.team.includes(m) ? 0 : 1))) >>> 0;
+  target.volatileStatus = ((target.volatileStatus ?? 0) | bit(own)) >>> 0;
+  const holds = (m: Mon, item: string) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz';
+  let text = `${name(target)}: infatuated`;
+  if (holds(target, 'Mental Herb')) {
+    target.volatileStatus = (target.volatileStatus & ~INFATUATION_BITS) >>> 0;
+    target.previousItem = target.item;
+    target.item = '';
+    return `${text} · Mental Herb cures it`;
+  }
+  if (
+    holds(target, 'Destiny Knot') &&
+    !((own.volatileStatus ?? 0) & INFATUATION_BITS) &&
+    !['Oblivious', 'Aroma Veil'].includes(own.ability)
+  ) {
+    own.volatileStatus = ((own.volatileStatus ?? 0) | bit(target)) >>> 0;
+    text += ` · Destiny Knot: ${name(own)}: infatuated`;
+  }
+  return text;
 }
 /** Stat stage changes with the usual ability checks. `byFoe` is true when the opponent causes them. */
 export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<string, number>, byFoe: boolean, targetSide: 'playerSide' | 'foeSide'): string[] {
@@ -279,6 +316,10 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     if (hitsTarget && effect.flags?.reflectable && target.ability === 'Magic Bounce' && !bounced) return bounce(b, side, move);
     if (hitsTarget && effect.flags?.protect && b[targetSide].isProtected) return ['Blocked by Protect'];
     if (hitsTarget && b[targetSide].isSubstitute && !effect.flags?.bypasssub) return ['Blocked by Substitute'];
+    if (move === 'Captivate') {
+      const why = genderBlocked(own, target);
+      if (why) return [`Captivate failed: ${why}`];
+    }
     const events: string[] = [];
     let handled = false;
     if (effect.status) {
@@ -299,7 +340,9 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
       events.push(
         effect.volatileStatus === 'confusion'
           ? confuse(b, own, target, move)
-          : `${effect.volatileStatus} isn't simulated yet`,
+          : effect.volatileStatus === 'attract'
+            ? attract(b, own, target)
+            : `${effect.volatileStatus} isn't simulated yet`,
       );
     }
     if (handled) return events;
