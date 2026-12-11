@@ -1,6 +1,7 @@
 // Whether a Pokémon gets to act this turn because of its status: recharging (Hyper Beam and
 // friends), asleep (counter read from the game), frozen (20% thaw per turn), confused (1 in 3
-// self-hit), paralyzed (25% full paralysis) or infatuated (50%). Several effects multiply.
+// self-hit), paralyzed (25% full paralysis), infatuated (50%) or loafing (Truant, the turn after
+// it used a move). Several effects multiply.
 import type { Mon } from './engine';
 import { wakeTurns } from './sleep';
 
@@ -30,7 +31,7 @@ export type ActionCue = {
   noChoice?: boolean;
 };
 
-type Input = Pick<Mon, 'status' | 'sleepTurnsRemaining' | 'ability' | 'moves' | 'volatileStatus' | 'confusionTurnsRemaining' | 'previousMove'> & {
+type Input = Pick<Mon, 'status' | 'sleepTurnsRemaining' | 'ability' | 'moves' | 'volatileStatus' | 'confusionTurnsRemaining' | 'previousMove' | 'firstTurn'> & {
   nickname?: string;
   species: string;
 };
@@ -48,6 +49,7 @@ export function actionCue(mon: Input, options: Options = {}): ActionCue | undefi
   const moves = (mon.moves ?? []).filter(Boolean);
   const bits = mon.volatileStatus ?? 0;
   if (bits & RECHARGE_BIT) return { acts: 0, text: "Must recharge · can't move", noChoice: true };
+  if (loafs(mon)) return { acts: 0, text: "Loafing around this turn · can't move", noChoice: true };
   let acts = 1;
   const parts: string[] = [];
   let usable: string[] | undefined;
@@ -91,6 +93,15 @@ export function actionCue(mon: Input, options: Options = {}): ActionCue | undefi
   }
   if (!parts.length) return undefined;
   return { acts, text: parts.join('; '), ...(usable?.length ? { usable } : {}), ...(locked ? { noChoice: true } : {}) };
+}
+
+/**
+ * Truant acts and loafs on alternate turns. The game reports the move used last turn only when it
+ * saw that move's PP drop, so a known last move means it acted and loafs now. After a loafing turn
+ * the last move is unknown, so there is no cue then rather than a guess.
+ */
+function loafs(mon: Input) {
+  return mon.ability === 'Truant' && mon.firstTurn === false && !!mon.previousMove;
 }
 
 /** The move repeats on its own this turn; the move name only where the game's last move is it. */

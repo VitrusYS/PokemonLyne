@@ -60,3 +60,18 @@ test('locked into a move: rampage, Uproar, Bide and two-turn moves take no choic
   // Paralysis still applies on top.
   assert.equal(actionCue(mon({ volatileStatus: 0x1000, status: 'par' }))?.acts, 0.75);
 });
+
+test('Truant: a Pokémon that used a move last turn loafs this turn; unknown or first turn out says nothing', () => {
+  const slaking = (extra: object) => mon({ species: 'Slaking', ability: 'Truant', moves: ['Body Slam', 'Earthquake'], ...extra });
+  assert.deepEqual(actionCue(slaking({ previousMove: 'Body Slam', firstTurn: false })), {
+    acts: 0,
+    text: "Loafing around this turn · can't move",
+    noChoice: true,
+  });
+  assert.equal(actionCue(slaking({ previousMove: '', firstTurn: true })), undefined);
+  assert.equal(actionCue(slaking({ firstTurn: false })), undefined);
+  // The game's first-turn flag wins over a stale last move.
+  assert.equal(actionCue(slaking({ previousMove: 'Body Slam', firstTurn: true })), undefined);
+  // Without Truant the last move means nothing.
+  assert.equal(actionCue(mon({ previousMove: 'Tackle', firstTurn: false })), undefined);
+});
