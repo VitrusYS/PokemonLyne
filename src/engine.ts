@@ -75,6 +75,8 @@ export type Battle = {
     warnings: string[];
     trainerCandidates?: string[];
     battleType?: 'wild' | 'trainer' | 'unknown';
+    /** Double battles: team/foes index of the second active Pokémon on each side. */
+    partners?: { player?: number; foe?: number };
     /** Retained party evidence from the observed battle exit, separate from live opponents. */
     ending?: { battleType: 'wild' | 'trainer' | 'unknown'; team: Mon[]; foes: Mon[] };
   };

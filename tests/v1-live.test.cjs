@@ -548,3 +548,23 @@ test('A reader update whose foe lost more HP than any normal Tackle is recorded 
   assert.equal(run.monStats['live-owned-own1'].critsLanded, 1);
   assert.equal(run.monStats['live-owned-own1'].critsTaken, undefined);
 });
+
+test('Live double battles keep both actives; the partners are listed for the Live page', () => {
+  const s = liveFixture(),
+    own2 = s.party[1],
+    foe2 = { ...structuredClone(s.battle.enemyParty[0]), id: 'foe2', slot: 2, speciesName: 'Zigzagoon' };
+  s.battle.enemyParty.push(foe2);
+  const boosts = { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0 };
+  s.battle.battlerCount = 4;
+  s.battle.battlers.push(
+    { ...structuredClone(own2), side: 'player', position: 2, boosts },
+    { ...structuredClone(foe2), side: 'enemy', position: 3, boosts },
+  );
+  const r = live.importLiveSnapshot(s);
+  assert.equal(r.battle.doubles, true);
+  assert.equal(r.battle.active, 0);
+  assert.equal(r.battle.opponent, 0);
+  assert.deepEqual(r.battle.liveInfo.partners, { player: 1, foe: 1 });
+  // Singles have no partners.
+  assert.equal(live.importLiveSnapshot(liveFixture()).battle.liveInfo.partners, undefined);
+});
