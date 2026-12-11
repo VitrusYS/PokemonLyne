@@ -87,8 +87,12 @@ export function useBridge(enabled) {
         try {
           const envelope=JSON.parse(event.data);
           if (envelope.apiVersion !== 1) throw new Error('Unsupported bridge response');
-          if(envelope.connection==='live') journal.current.push(envelope.snapshot);
-          else if(envelope.observationSnapshot) journal.current.push(envelope.observationSnapshot);
+          // Recording and the live view fail separately: a broken observation buffer only loses
+          // recorded turns, it doesn't hide a readable current state.
+          try {
+            if(envelope.connection==='live') journal.current.push(envelope.snapshot);
+            else if(envelope.observationSnapshot) journal.current.push(envelope.observationSnapshot);
+          } catch {}
           setFeed({label:envelope.connection==='live'?'Connected':envelope.connection,
             state:envelope.connection==='live'?importLiveSnapshot(envelope.snapshot):null});
         } catch {setFeed({label:'Invalid bridge response',state:null});}
