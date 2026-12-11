@@ -134,3 +134,21 @@ test('wild battles where a Pokémon died on a route become replays, matched by t
   assert.deepEqual(unrecorded[0].deaths.map((d) => d.monId), ['p2']);
   assert.equal(unrecorded[0].turns.length, 0);
 });
+
+test('a death seen at a wild battle exit stays with that battle when the next one starts right after', () => {
+  const t = [mon('Treecko', 'p1')], f = [mon('Zigzagoon', 'w1')], g = [mon('Wurmple', 'w2')];
+  const wild = (b: Battle) => ({ ...b, liveInfo: { ...b.liveInfo, battleType: 'wild' } }) as Battle;
+  const run = {
+    ...emptyRun(),
+    deaths: { p1: { monId: 'p1', species: 'Treecko', level: 12, at: 9000, areaKey: 'route102' } },
+    recorded: {
+      a: [node('a1', wild(battle(t, f, 1)), 1000, [], 'wild:zigzagoon'), node('a2', wild(battle(t, f, 2)), 3000, [], 'wild:zigzagoon')],
+      // The next encounter starts three seconds after the exit was seen.
+      b: [node('b1', wild(battle(t, g, 1)), 12000, [], 'wild:wurmple')],
+    },
+  } as any;
+  const replays = wildDeathReplays(run, 'route102');
+  assert.equal(replays.length, 1);
+  assert.equal(replays[0].foe, 'Zigzagoon');
+  assert.deepEqual(replays[0].turns.map((r) => r.node.id), ['a1', 'a2']);
+});

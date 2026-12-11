@@ -140,7 +140,9 @@ export function wildDeathReplays(run: RunData, areaKey: string): WildReplay[] {
   for (const death of deaths) {
     const line = lines
       .filter((l) => l[0].at! - SLACK <= death.at && death.at <= (l.at(-1)!.at ?? l[0].at!) + EXIT_SLACK)
-      .sort((a, b) => b[0].at! - a[0].at!)[0];
+      // A battle already running when the death was seen wins over one that began just after it.
+      .sort((a, b) => Number(a[0].at! <= death.at) - Number(b[0].at! <= death.at) || a[0].at! - b[0].at!)
+      .at(-1);
     const key = line ?? death;
     groups.set(key, [...(groups.get(key) ?? []), death]);
   }
