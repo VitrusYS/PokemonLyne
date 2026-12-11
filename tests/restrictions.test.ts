@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMon, type Battle, type Mon } from '../src/engine';
+import { makeMon, moveRestriction, type Battle, type Mon } from '../src/engine';
 import { statusAction } from '../src/statusActions';
+import { resolveEndTurn } from '../src/endTurn';
 import { advanceTurn, resolveTurn, type TurnAction } from '../src/turns';
 
 const battle = (player: Mon, foe: Mon): Battle =>
@@ -117,4 +118,33 @@ test('a Torment before the target moves stops a repeat of its last move this tur
   // Next turn Tackle is the repeat and is refused when chosen.
   const next = resolveTurn(other.battle, { player: act('Scratch'), foe: act('Tackle'), first: 'player', remaining: {} });
   assert.match(next.error ?? '', /cannot use Tackle: Tormented/);
+});
+
+test('Heal Block: no healing moves, berries or Leftovers for 5 turns', () => {
+  const b = battle(mon('Sableye'), mon('Zigzagoon', { moves: ['Recover', 'Giga Drain', 'Tackle', ''], item: 'Leftovers', hp: 40 }));
+  assert.deepEqual(statusAction(b, 'player', 'Heal Block'), ["Zigzagoon: can't heal for 5 turns"]);
+  assert.equal(b.foes[0].healBlockTurnsRemaining, 5);
+  assert.deepEqual(statusAction(b, 'player', 'Heal Block'), ['Heal Block failed: already blocked']);
+  assert.equal(moveRestriction(b.foes[0], 'rnb', 'Recover'), 'Heal Blocked');
+  assert.equal(moveRestriction(b.foes[0], 'rnb', 'Giga Drain'), 'Heal Blocked');
+  assert.equal(moveRestriction(b.foes[0], 'rnb', 'Tackle'), undefined);
+
+  const end = resolveEndTurn(b);
+  assert.equal(end.battle.foes[0].hp, 40);
+  assert.ok(end.events.some((e) => e.text === 'Zigzagoon · Leftovers at end of turn: no healing under Heal Block.'), JSON.stringify(end.events));
+  assert.equal(end.battle.foes[0].healBlockTurnsRemaining, 4);
+  let after = end.battle;
+  for (let i = 0; i < 4; i++) after = resolveEndTurn(after).battle;
+  assert.equal(after.foes[0].healBlockTurnsRemaining, 0);
+
+  const herb = battle(mon('Sableye'), mon('Zigzagoon', { item: 'Mental Herb' }));
+  assert.deepEqual(statusAction(herb, 'player', 'Heal Block'), ["Zigzagoon: can't heal for 5 turns · Mental Herb cures it"]);
+});
+
+test('a Heal Block before the target moves stops its healing move this turn', () => {
+  const b = battle(mon('Sableye', { moves: ['Heal Block', 'Scratch', '', ''] }), mon('Zigzagoon', { moves: ['Recover', 'Tackle', '', ''], hp: 50 }));
+  const r = resolveTurn(b, { player: act('Heal Block'), foe: act('Recover'), first: 'player', remaining: {} });
+  assert.ok(!r.error, r.error);
+  assert.ok(r.events.some((e) => e.text === 'Zigzagoon cannot use Recover: Heal Block; no PP spent.'), JSON.stringify(r.events));
+  assert.equal(r.battle.foes[0].hp, 50);
 });

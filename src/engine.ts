@@ -1,6 +1,7 @@
 import * as standard from '@smogon/calc';
 import type { GameLocation } from './location';
 import { genderOf } from './gender';
+import moveCatalog from './data/move-effects.json';
 import * as rnb from '../vendor/run-and-bun/src/adaptable';
 import { Generations as RnbGenerations } from '../vendor/run-and-bun/src/data';
 import { getFinalSpeed as rnbSpeed } from '../vendor/run-and-bun/src/mechanics/util';
@@ -55,6 +56,8 @@ export type Mon = {
   tauntTurnsRemaining?: number;
   /** Torment: can't use the same move twice in a row; ends on switching out. Planned turns only. */
   tormented?: boolean;
+  /** Heal Block: no healing and no moves that heal. Planned turns only. */
+  healBlockTurnsRemaining?: number;
   choiceMove?: string;
   firstTurn?: boolean;
   previousMove?: string;
@@ -211,6 +214,9 @@ export function pokemon(mon: Mon, mode: string): any {
   return p;
 }
 
+const healingMove = (name: string) =>
+  !!(moveCatalog.moves as Record<string, { flags?: Record<string, number> }>)[name.toLowerCase().replace(/[^a-z0-9]/g, '')]?.flags?.heal;
+
 /** Availability annotation; damage calculations stay editable for hypothetical planning. */
 export function moveRestriction(
   mon: Mon,
@@ -222,6 +228,7 @@ export function moveRestriction(
   if (mon.disableTurnsRemaining && mon.disabledMove === name) return 'Disabled';
   if (mon.encoreTurnsRemaining && mon.encoreMove && mon.encoreMove !== name) return 'Encore';
   if (mon.tormented && name !== 'Struggle' && mon.previousMove === name) return 'Tormented';
+  if (mon.healBlockTurnsRemaining && healingMove(name)) return 'Heal Blocked';
   if (
     mon.choiceMove &&
     ['Choice Band', 'Choice Specs', 'Choice Scarf'].includes(mon.item) &&

@@ -345,16 +345,20 @@ export function resolveTurn(
         continue;
       }
       if (side !== first && !['manual', 'skip', 'switch'].includes(a.outcome)) {
-        // Encore, Taunt, Disable or Torment from the first mover changes this action before it happens.
+        // Encore, Taunt, Disable, Torment or Heal Block from the first mover changes this action before it happens.
         const own = mon(side);
         if (own.encoreTurnsRemaining && own.encoreMove && own.encoreMove !== a.move) {
           event('note', `${name(side)} is encored: it uses ${own.encoreMove} instead of ${a.move}.`);
           a = { ...a, move: own.encoreMove };
         }
         const reason = moveRestriction(own, b.mode, a.move);
-        if (reason === 'Taunted' || reason === 'Disabled' || reason === 'Tormented') {
+        if (reason && ['Taunted', 'Disabled', 'Tormented', 'Heal Blocked'].includes(reason)) {
           own.firstTurn = false;
-          const why = reason === 'Taunted' ? 'taunted' : reason === 'Disabled' ? 'it is disabled' : 'tormented, it used it last turn';
+          const why =
+            reason === 'Taunted' ? 'taunted'
+            : reason === 'Disabled' ? 'it is disabled'
+            : reason === 'Tormented' ? 'tormented, it used it last turn'
+            : 'Heal Block';
           event('action', `${name(side)} cannot use ${a.move}: ${why}; no PP spent.`);
           continue;
         }
@@ -448,6 +452,7 @@ export function resolveTurn(
             !mon(side).itemSuppressed &&
             mon(side).ability !== 'Klutz' &&
             mon(target).ability !== 'Unnerve' &&
+            !mon(side).healBlockTurnsRemaining &&
             ['Oran Berry', 'Sitrus Berry'].includes(mon(side).item)
           ) {
             const item = mon(side).item;
