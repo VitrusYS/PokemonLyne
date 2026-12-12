@@ -165,6 +165,7 @@ export function liveBadges(battle,side) {
   if(mon.perishCount!==undefined)badges.push({text:mon.perishCount?`Perish count ${mon.perishCount}`:'Perish count 0 · faints this turn',tone:'bad'});
   if(mon.aquaRing)badges.push({text:'Aqua Ring',tone:'good'});
   if(mon.ingrained)badges.push({text:'Rooted',tone:'good'});
+  if(mon.stockpile?.count)badges.push({text:'Stockpile ×'+mon.stockpile.count,tone:'good'});
   if(mon.noRetreat)badges.push({text:'No Retreat · can\'t switch',tone:'bad'});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
   badges.push(...volatileEffects(mon.volatileStatus).map(x=>x.text==='Substitute'&&mon.substituteHp?{...x,text:`Substitute · ${mon.substituteHp} HP`}:x));

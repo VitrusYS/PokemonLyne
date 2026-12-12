@@ -79,6 +79,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'ingrained',
     'noRetreat',
     'substituteHp',
+    'stockpile',
     'roost',
     'choiceMove',
     'previousMove',

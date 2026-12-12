@@ -91,7 +91,10 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   const user = b.foes[b.opponent];
   if (user?.aquaRing) failed.push('Aqua Ring');
   if (user?.noRetreat) failed.push('No Retreat');
-  if (user && (user.boosts.atk === 6 || user.hp <= 50)) failed.push('Belly Drum');
+  if (user?.stockpile?.count === 3) failed.push('Stockpile');
+  if (user?.moves.includes('Swallow') && !user.stockpile?.count && !b.liveInfo) failed.push('Swallow');
+  if (user?.moves.includes('Nightmare') && target && target.status !== 'slp' && target.ability !== 'Comatose') failed.push('Nightmare');
+  if (user?.moves.includes('Belly Drum') && (user.boosts.atk === 6 || user.hp <= 50)) failed.push('Belly Drum');
   if (known('gravity') && b.gravity) failed.push('Gravity');
   if (known('terrain') && b.terrain) failed.push(`${b.terrain} Terrain`);
   if (user?.ingrained) failed.push('Ingrain');

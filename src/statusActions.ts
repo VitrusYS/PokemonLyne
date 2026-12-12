@@ -290,11 +290,26 @@ export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<
   return events;
 }
 
+/** Nightmare: a sleeping target loses 1/4 of its max HP at the end of each turn until it wakes. */
+function nightmare(target: Mon): string {
+  if (target.status !== 'slp' && target.ability !== 'Comatose') return `Nightmare failed: ${name(target)} isn't asleep`;
+  if ((target.volatileStatus ?? 0) & NIGHTMARE_BIT) return `Nightmare failed: ${name(target)} already has one`;
+  target.volatileStatus = ((target.volatileStatus ?? 0) | NIGHTMARE_BIT) >>> 0;
+  return `${name(target)} has a nightmare: −1/4 max HP each turn while it sleeps`;
+}
 /** Setup moves whose stat changes come from the move data; this adds what else they do. */
 const SELF_SETUP: Record<string, (b: Battle, own: Mon) => string> = {
   defensecurl: () => '',
   minimize: (_b, own) => `Stomp, Body Slam and Heavy Slam now hit ${name(own)} for double damage`,
   charge: (_b, own) => `${name(own)}'s next Electric move has double power`,
+  stockpile: (b, own) => {
+    const pile = own.stockpile ?? { count: 0, def: 0, spd: 0 };
+    if (pile.count >= 3) return 'Stockpile failed: it already has 3';
+    const before = { def: own.boosts.def, spd: own.boosts.spd };
+    const text = applyBoosts(b, own, own, { def: 1, spd: 1 }, false, sideOf(b, own));
+    own.stockpile = { count: pile.count + 1, def: pile.def + own.boosts.def - before.def, spd: pile.spd + own.boosts.spd - before.spd };
+    return [`${name(own)} stockpiles ${own.stockpile.count}`, ...text].join(' · ');
+  },
 };
 
 type Side = 'player' | 'foe';
@@ -473,6 +488,8 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
             ? attract(b, own, target)
           : effect.volatileStatus === 'yawn'
             ? yawn(b, own, target)
+          : effect.volatileStatus === 'nightmare'
+            ? nightmare(target)
           : effect.volatileStatus in SELF_SETUP
             ? SELF_SETUP[effect.volatileStatus](b, own)
             : effect.volatileStatus in RESTRICTION_MOVES

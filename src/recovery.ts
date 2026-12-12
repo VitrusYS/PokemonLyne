@@ -1,5 +1,5 @@
 // Healing and cleansing status moves in planned turns: Recover and friends, weather healing,
-// Rest, Wish, Aqua Ring/Ingrain, Strength Sap, Pain Split, Refresh, Heal Bell/Aromatherapy,
+// Rest, Swallow, Wish, Aqua Ring/Ingrain, Strength Sap, Pain Split, Refresh, Heal Bell/Aromatherapy,
 // Psycho Shift and Haze. Amounts follow the game: rounded down, at least 1 HP.
 import { type Battle, type Mon, pokemon, statWithModifier } from './engine';
 import { moveEffects } from './moveEffects';
@@ -24,6 +24,15 @@ function restore(b: Battle, m: Mon, amount: number, source: string): string {
   const after = Math.min(max, now + Math.max(1, amount));
   setHp(b, m, after);
   return `${source}: +${after - now} HP (${after} / ${max})`;
+}
+/** Swallow and Spit Up use up the stockpile: the Defense and Sp. Def it raised go back down. */
+export function releaseStockpile(m: Mon): string[] {
+  const pile = m.stockpile;
+  if (!pile) return [];
+  m.boosts.def = Math.max(-6, Math.min(6, m.boosts.def - pile.def));
+  m.boosts.spd = Math.max(-6, Math.min(6, m.boosts.spd - pile.spd));
+  delete m.stockpile;
+  return [`${name(m)}'s stockpile is used up · Defense and Sp. Def lose what it gave`];
 }
 /** Big Root raises HP drained or restored by roots and rings by 30%. */
 export const bigRoot = (m: Mon, amount: number) => (held(m, 'Big Root') ? Math.floor(amount * 1.3) : amount);
@@ -83,6 +92,13 @@ export function recoveryAction(b: Battle, side: Side, move: string): string[] | 
       if (foe.now >= foe.max) return [`Heal Pulse failed: ${name(target)}'s HP is already full`];
       const share = own.ability === 'Mega Launcher' ? 0.75 : 0.5;
       return [restore(b, target, Math.floor(foe.max * share), `Heal Pulse on ${name(target)}`)];
+    }
+    case 'Swallow': {
+      const pile = own.stockpile;
+      if (!pile?.count) return ['Swallow failed: nothing stockpiled'];
+      if (now >= max) return ['Swallow failed: HP is already full'];
+      const text = [restore(b, own, Math.floor((max * [0, 1, 2, 4][pile.count]) / 4), 'Swallow')];
+      return [...text, ...releaseStockpile(own)];
     }
     case 'Rest': {
       if (now >= max) return ['Rest failed: HP is already full'];
