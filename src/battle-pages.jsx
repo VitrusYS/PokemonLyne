@@ -2,6 +2,7 @@ import {nextPlannedMove} from './readiness';
 import {sleepText,sleepTalkMoves} from './sleep';
 import {guardOf,protectStreak} from './protect';
 import {acupressureStats} from './statusActions';
+import {calledMoveChoices} from './callMoves';
 import {actionCue,confusionTurns,isConfused} from './actionChance';
 import {confusionDamageRolls} from './activation';
 import {WildPanel} from './wild-panel';
@@ -110,6 +111,10 @@ const actionChoices = (battle,side,action,crit) => {
   // Sleep Talk calls one of the other moves at random: each is its own branch.
   if(move==='Sleep Talk'&&activeMon(battle,side).status==='slp'&&sleepTalkMoves(activeMon(battle,side)).length)
     return sleepTalkMoves(activeMon(battle,side)).map(calledMove=>({...base,move,critical:crit,outcome:'max',calledMove}));
+  // Assist picks a party move at random, and Copycat from Live may copy either side: each is a branch.
+  const called=calledMoveChoices(battle,side,move);
+  if(called&&called.length>1)
+    return called.map(calledMove=>({...base,move,critical:crit,outcome:'max',calledMove}));
   // Acupressure raises a random stat: each stat it can still raise is its own branch.
   if(move==='Acupressure'&&acupressureStats(activeMon(battle,side)).length)
     return acupressureStats(activeMon(battle,side)).map(raisedStat=>({...base,move,critical:crit,outcome:'max',raisedStat}));
@@ -190,6 +195,7 @@ export function liveBadges(battle,side) {
   if(mon.octolocked)badges.push({text:'Octolock',tone:'bad'});
   if(mon.stockpile?.count)badges.push({text:'Stockpile ×'+mon.stockpile.count,tone:'good'});
   if(mon.noRetreat)badges.push({text:'No Retreat · can\'t switch',tone:'bad'});
+  if(mon.transformed)badges.push({text:`Transformed · ${mon.transformed.species}`});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
   badges.push(...volatileEffects(mon.volatileStatus).map(x=>x.text==='Substitute'&&mon.substituteHp?{...x,text:`Substitute · ${mon.substituteHp} HP`}:x));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});

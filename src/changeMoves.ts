@@ -18,7 +18,7 @@ const FIXED = ['Multitype', 'Stance Change', 'Schooling', 'Comatose', 'Shields D
 const UNCOPYABLE = [...FIXED, 'Trace', 'Forecast', 'Flower Gift', 'Illusion', 'Imposter', 'Receiver', 'Power of Alchemy', 'Wonder Guard', 'Neutralizing Gas', 'Hunger Switch'];
 
 /** Gives `m` a new ability for as long as it stays in; the original returns on its next switch-in. */
-function setAbility(m: Mon, ability: string) {
+export function setAbility(m: Mon, ability: string) {
   if (m.originalAbility === undefined) m.originalAbility = m.ability;
   m.ability = ability;
   m.abilityOn = false;

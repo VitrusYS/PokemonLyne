@@ -63,6 +63,8 @@ export type Mon = {
   /** Aqua Ring and Ingrain: 1/16 HP back at the end of each turn; Ingrain also keeps it in. Planned turns only. */
   /** Ability before Worry Seed, Skill Swap and similar changed it; it returns on the next switch-in. */
   originalAbility?: string;
+  /** Transform: what it copied, and its own moves and PP, which come back on its next switch-in. Planned turns only. */
+  transformed?: { species: string; moves: string[]; pp?: number[] };
   aquaRing?: boolean;
   /** Perish Song: the game's perish count (3, 2, 1, 0); it faints at the end of the turn it is 0. Planned turns only. */
   perishCount?: number;
@@ -149,6 +151,8 @@ export type Battle = {
   /** Mud Sport / Water Sport: Electric / Fire moves have about 1/3 power while they last. */
   mudSport?: boolean;
   waterSport?: boolean;
+  /** The last move anyone used in this battle (Copycat); unknown for positions read from Live. */
+  lastMoveUsed?: string;
   playerSide: Record<string, any>;
   foeSide: Record<string, any>;
 };
