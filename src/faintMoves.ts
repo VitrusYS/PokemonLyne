@@ -1,4 +1,4 @@
-// Moves that decide who stays in and who faints: Destiny Bond, Perish Song, Mean Look/Block/
+// Moves that decide who stays in and who faints: Destiny Bond, Grudge, Perish Song, Mean Look/Block/
 // Spider Web, Healing Wish and Lunar Dance. Destiny Bond and the escape block use the game's own
 // status2 bits, so a bond or trap read from Live works in planned turns too.
 import { type Battle, type Mon, pokemon } from './engine';
@@ -34,6 +34,9 @@ export function faintMoveAction(b: Battle, side: Side, move: string): string[] |
       const spared = target.ability === 'Soundproof' ? ` · ${name(target)}: Soundproof` : '';
       return [`Perish Song: ${hit.map(name).join(' and ')} faint${hit.length === 1 ? 's' : ''} after three more turns unless switched out${spared}`];
     }
+    case 'Grudge':
+      own.grudge = true;
+      return [`${name(own)}: Grudge · a move that knocks it out before it moves again loses all its PP`];
     case 'Mean Look':
     case 'Block':
     case 'Spider Web': {
@@ -60,6 +63,15 @@ export const faintMoveFailed = (text: string) => /^(Healing Wish|Lunar Dance) fa
 /** The bond ends as soon as its user moves again. */
 export function endBond(m: Mon) {
   if (has(m, DESTINY_BOND_BIT)) set(m, DESTINY_BOND_BIT, false);
+  delete m.grudge;
+}
+/** Grudge: the move that knocked `victim` out loses all its PP. Returns the text, or '' when nothing happens. */
+export function grudgeTriggers(victim: Mon, attacker: Mon, move: string): string {
+  if (victim === attacker || !victim.grudge) return '';
+  const slot = attacker.moves.indexOf(move);
+  if (slot < 0 || !attacker.pp) return '';
+  attacker.pp[slot] = 0;
+  return `${name(attacker)}'s ${move} lost all its PP · Grudge`;
 }
 /** After a move knocked `victim` out: whether its Destiny Bond takes the attacker down. */
 export const bondTriggers = (victim: Mon, attacker: Mon) => victim !== attacker && has(victim, DESTINY_BOND_BIT);

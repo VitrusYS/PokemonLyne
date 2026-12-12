@@ -104,3 +104,16 @@ test('Healing Wish: the user faints and the next hurt Pokémon to come in is ful
   assert.ok(lone.battle.team[0].hp > 0);
   assert.ok(lone.events.some((e) => e.text.includes('Healing Wish failed: no Pokémon left to switch in')));
 });
+
+test('Grudge: the move that knocks the user out before it moves again loses all its PP', () => {
+  const b = battle(mon('Machamp', { moves: ['Knock Off', 'Tackle'] }), mon('Duskull', { level: 10, moves: ['Grudge'] }));
+  const r = resolveTurn(b, { player: act('Knock Off'), foe: act('Grudge'), first: 'foe', remaining: {} });
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(hp(r.battle, r.battle.foes[0]), 0);
+  assert.equal(r.battle.team[0].pp![0], 0);
+  assert.equal(r.battle.team[0].pp![1], 10);
+  assert.ok(r.events.some((e) => e.text === "Machamp's Knock Off lost all its PP · Grudge."), JSON.stringify(r.events));
+  // Moving again ends it.
+  const later = resolveTurn(b, { player: act('Knock Off'), foe: act('Grudge'), first: 'player', remaining: {} });
+  assert.equal(later.battle.team[0].pp![0], 9);
+});

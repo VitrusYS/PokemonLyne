@@ -79,6 +79,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'perishCount',
     'ingrained',
     'noRetreat',
+    'grudge',
     'magnetRiseTurnsRemaining',
     'telekinesisTurnsRemaining',
     'embargoTurnsRemaining',
