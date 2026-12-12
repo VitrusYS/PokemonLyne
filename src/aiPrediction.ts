@@ -1,5 +1,5 @@
 import { moveRestriction } from './engine';
-import { isConfused, INFATUATION_BITS } from './actionChance';
+import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
 import { oppositeGenders } from './gender';
 import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
 import { type Battle, engine, generation, pokemon } from './engine';
@@ -95,6 +95,8 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   }
   if (known('playerSide.isSeeded') && side.isSeeded) failed.push('Leech Seed');
   if (known('foeSide.isSubstitute') && enemySide.isSubstitute) failed.push('Substitute');
+  if (target && user && ((target.volatileStatus ?? 0) & UPROAR_BITS || (user.volatileStatus ?? 0) & UPROAR_BITS))
+    failed.push('Spore', 'Sleep Powder', 'Hypnosis', 'Sing', 'Grass Whistle', 'Lovely Kiss', 'Dark Void', 'Yawn');
   if (target?.status)
     failed.push(
       'Thunder Wave',

@@ -76,3 +76,16 @@ test('a planned Yawn turn: the target sleeps at the end of the following turn', 
   assert.ok(!two.error, two.error);
   assert.equal(two.battle.foes[0].status, 'slp');
 });
+
+test('nobody falls asleep during an Uproar', () => {
+  const b = battle(mon('Slowpoke'), mon('Zigzagoon', { volatileStatus: 0x20 }));
+  assert.deepEqual(statusAction(b, 'player', 'Yawn'), ['Yawn failed: an Uproar is going on']);
+  assert.deepEqual(statusAction(b, 'player', 'Hypnosis'), ['Status failed: an Uproar is going on']);
+});
+
+test('the enemy AI counts sleep moves as failing during an Uproar', () => {
+  const b = battle(mon('Zigzagoon', { volatileStatus: 0x10 }), mon('Slowpoke', { moves: ['Yawn', 'Hypnosis', '', ''] }));
+  const flags = repeatEffectOptions(b);
+  assert.equal(flags['knownFailure:Hypnosis'], true);
+  assert.equal(flags['knownFailure:Yawn'], true);
+});

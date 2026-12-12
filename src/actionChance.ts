@@ -14,7 +14,7 @@ const CONFUSION_BITS = 0x7;
 export const INFATUATION_BITS = 0xf0000;
 const RECHARGE_BIT = 0x400000;
 const RAMPAGE_BITS = 0xc00;
-const UPROAR_BITS = 0x70;
+export const UPROAR_BITS = 0x70;
 const BIDE_BITS = 0x300;
 /** Two-turn moves, Rollout, rampages, Uproar and Bide: the move repeats without a choice. */
 const MULTI_TURN_BIT = 0x1000;
