@@ -6,6 +6,7 @@ import { moveEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit, contactRecoilPerHit } from './turnSteps';
 import { resolveHits, splitHits } from './multiHit';
+import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import {
   battleSpeeds,
   clone,
@@ -39,6 +40,8 @@ export type TurnAction = {
   activation?: TurnActivation;
   /** Sleep Talk: the move it calls (the game picks one at random; each is its own branch). */
   calledMove?: string;
+  /** A protecting move used right after another one that worked: whether it works again. */
+  protect?: 'works' | 'fails';
 };
 export type TurnInput = {
   player: TurnAction;
@@ -168,6 +171,7 @@ export function validateTurnInput(input: any): input is TurnInput {
       (a.rollIndex === undefined ||
         (Number.isInteger(a.rollIndex) && a.rollIndex >= 0 && a.rollIndex < 256)) &&
       (a.calledMove === undefined || (typeof a.calledMove === 'string' && a.move === 'Sleep Talk')) &&
+      (a.protect === undefined || ['works', 'fails'].includes(a.protect)) &&
       Number.isInteger(a.manualDamage) &&
       a.manualDamage >= 0 &&
       a.manualDamage <= 10000 &&
@@ -291,6 +295,16 @@ export function resolveTurn(
     return result;
   };
   const flinched = new Set<TurnSide>();
+  /** Protect, Endure and the other shields that worked this turn. */
+  const guards: Partial<Record<TurnSide, Guard>> = {};
+  /** Explosion-type moves: the user faints ('always' even when it misses; 'ifHit' only when it lands). */
+  const selfKO = (side: TurnSide, move: string, landed: boolean) => {
+    const kind = moveEffects(move)?.selfdestruct;
+    if (!kind || (kind === 'ifHit' && !landed) || !hp(side)) return;
+    const before = hp(side);
+    setHP(side, 0);
+    event('action', `${name(side)} faints from using ${move}. ${hpText(side, before, 0)}`);
+  };
   const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
   try {
     b.effectTurns = { ...b.effectTurns, ...input.remaining };
@@ -505,6 +519,7 @@ export function resolveTurn(
           continue;
         }
       }
+      const streak = protectStreak(mon(side));
       mon(side).previousMove = a.move;
       const slot = mon(side).moves.indexOf(a.move);
       if (mon(side).pp && slot >= 0)
@@ -529,11 +544,27 @@ export function resolveTurn(
         event('action', `${name(side)} uses Sleep Talk · calls ${a.calledMove} (1 in ${callable.length}).`);
         a = { ...a, move: a.calledMove, calledMove: undefined };
       }
+      if (guardOf(a.move)) {
+        const used = useGuard(tools, side, a, streak, side !== first);
+        if (used.guard) guards[side] = used.guard;
+        event('action', used.text + '.');
+        continue;
+      }
+      if (moveEffects(a.move)?.selfdestruct === 'always' && [mon(side), mon(target)].some((m) => m.ability === 'Damp')) {
+        event('action', `${name(side)} uses ${a.move} · it fails: Damp stops it.`);
+        continue;
+      }
+      if (a.outcome !== 'manual' && guardBlocks(b, guards[target], mon(side), a.move)) {
+        blockedMove(b, tools, side, a.move, guards[target]!).forEach((text) => event('action', text + '.'));
+        selfKO(side, a.move, false);
+        continue;
+      }
       if (a.outcome === 'miss') {
         event(
           'action',
           `${name(side)} uses ${a.move} · assumed miss, 0 damage${a.note ? ` · ${a.note}` : ''}.`,
         );
+        selfKO(side, a.move, false);
         continue;
       }
       let amount: number;
@@ -546,11 +577,18 @@ export function resolveTurn(
           const effect = statusAction(b, side, a.move, false, side !== first);
           if (effect) {
             effect.forEach((text) => event('action', `${name(side)} uses ${a.move} · ${text}.`));
+            if (!effect.some((text) => /^(Blocked|Status failed)/.test(text))) selfKO(side, a.move, true);
             continue;
           }
         }
         if (r.category === 'Status') {
-          event('action', `${name(side)} uses ${a.move} · its effect isn't simulated yet; set it in the Full calculator if it matters.`);
+          event(
+            'action',
+            ['Healing Wish', 'Lunar Dance'].includes(a.move)
+              ? `${name(side)} uses ${a.move} · the next Pokémon to come in is fully healed (not simulated; set it in the Full calculator).`
+              : `${name(side)} uses ${a.move} · its effect isn't simulated yet; set it in the Full calculator if it matters.`,
+          );
+          selfKO(side, a.move, true);
           continue;
         }
         if (r.category === 'Manual')
@@ -573,16 +611,19 @@ export function resolveTurn(
       }
       const before = hp(target);
       const moveData = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
-      let minimumHP = ['False Swipe', 'Hold Back'].includes(a.move) ? 1 : 0;
+      let minimumHP = ['False Swipe', 'Hold Back'].includes(a.move) || guards[target] === 'Endure' ? 1 : 0;
       if (moveData?.multihit && hits > 1 && a.outcome !== 'manual') {
         const landed = multiHit(side, target, a, amount, hits, minimumHP, moveData.name);
+        if (guards[target] === 'Endure' && hp(target) === 1 && landed.dealt) event('action', `${name(target)} endures the hit.`);
         afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed });
+        selfKO(side, a.move, landed.dealt > 0);
         continue;
       }
       if (
         b.mode === 'rnb' &&
         amount >= before &&
         before === maxHP(target) &&
+        !minimumHP &&
         a.outcome !== 'manual'
       ) {
         const defender = mon(target);
@@ -609,11 +650,13 @@ export function resolveTurn(
         'action',
         `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
       );
+      if (guards[target] === 'Endure' && amount >= before && before > 1) event('action', `${name(target)} endures the hit.`);
       if (amount > 0 && moveEffects(a.move)?.flags?.recharge) {
         mon(side).volatileStatus = ((mon(side).volatileStatus ?? 0) | MUST_RECHARGE) >>> 0;
         event('action', `${name(side)} must recharge next turn.`);
       }
       afterHit(b, tools, warnings, { side, a, actual, first, flinched });
+      selfKO(side, a.move, amount > 0);
     }
     const residual = resolveEndTurn(b);
     events.push(...residual.events);
@@ -621,7 +664,10 @@ export function resolveTurn(
     b = residual.battle;
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
     // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.
-    for (const side of ['player', 'foe'] as TurnSide[]) {
+    const wiped = (side: TurnSide) =>
+      !hp(side) && !(side === 'player' ? b.team : b.foes).some((m, i) => i !== (side === 'player' ? b.active : b.opponent) && m.hp > 0);
+    if (wiped('player') && wiped('foe')) event('note', 'Both sides have no Pokémon left.');
+    else for (const side of ['player', 'foe'] as TurnSide[]) {
       if (hp(side) > 0) continue;
       const roster = side === 'player' ? b.team : b.foes;
       const index = side === 'player' ? b.active : b.opponent;

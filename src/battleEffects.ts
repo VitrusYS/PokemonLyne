@@ -73,6 +73,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'choiceMove',
     'previousMove',
     'protectPreviousTwo',
+    'protectStreak',
   ] as const)
     delete m[key];
   m.firstTurn = true;
@@ -232,6 +233,9 @@ export function residualDamage(b: Battle, side: 'player' | 'foe', m?: Mon) {
     add(`${m.trappingMove || 'Trapping'} (Binding Band unknown)`, maxHP / 8, maxHP / 6);
   const key = keyFor(side);
   if (!fieldUnknown(b, key + '.isSeeded') && b[key].isSeeded) add('Leech Seed', maxHP / 8);
+  const bits = m.volatileStatus ?? 0;
+  if (bits & (1 << 27) && (m.status === 'slp' || m.ability === 'Comatose')) add('Nightmare', maxHP / 4);
+  if (bits & (1 << 28)) add('Curse', maxHP / 4);
   if (held(m, 'Sticky Barb')) add('Sticky Barb', maxHP / 8);
   if (held(m, 'Black Sludge') && !p.types.includes('Poison')) add('Black Sludge', maxHP / 8);
   return {

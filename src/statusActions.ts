@@ -4,6 +4,10 @@ import { moveEffects } from './moveEffects';
 import { INFATUATION_BITS, isConfused } from './actionChance';
 import { oppositeGenders } from './gender';
 
+/** Game status2 bits for a curse (1/4 HP each turn) and Nightmare (1/4 HP each turn while asleep). */
+export const CURSED_BIT = 1 << 28;
+export const NIGHTMARE_BIT = 1 << 27;
+
 export const STATUS_NAMES: Record<string, string> = { par: 'paralyzed', brn: 'burned', psn: 'poisoned', tox: 'badly poisoned', slp: 'asleep', frz: 'frozen' };
 const name = (m: Mon) => m.nickname || m.species;
 const STAT_NAMES: Record<string, string> = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed', accuracy: 'accuracy', evasion: 'evasion' };
@@ -44,6 +48,22 @@ export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, 
     if (powder && (types.includes('Grass') || target.ability === 'Overcoat' || (target.item === 'Safety Goggles' && !target.itemSuppressed && target.ability !== 'Klutz'))) return 'immune to powder';
   }
   return '';
+}
+/**
+ * Curse: a Ghost type cuts its own HP in half to curse the target (1/4 of its max HP each
+ * turn until it switches out); any other type raises Attack and Defense and lowers Speed.
+ */
+export function curse(b: Battle, own: Mon, target: Mon): string {
+  const user = pokemon(own, b.mode);
+  if (!user.types.includes('Ghost'))
+    return applyBoosts(b, own, own, { atk: 1, def: 1, spe: -1 }, false, sideOf(b, own)).join(' · ');
+  if ((target.volatileStatus ?? 0) & CURSED_BIT) return `It failed: ${name(target)} is already cursed`;
+  const max = user.maxHP() as number,
+    before = user.originalCurHP as number,
+    after = Math.max(0, before - Math.max(1, Math.floor(max / 2)));
+  own.hp = (after / max) * 100;
+  target.volatileStatus = ((target.volatileStatus ?? 0) | CURSED_BIT) >>> 0;
+  return `${name(own)} cuts its HP to curse ${name(target)} (${before} → ${after} / ${max} HP${after ? '' : ' · fainted'}); ${name(target)} loses 1/4 of its HP each turn`;
 }
 /**
  * Gives the target the status and returns the event text. A held berry made for the status
@@ -431,6 +451,8 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
       events.push(
         effect.volatileStatus === 'confusion'
           ? confuse(b, own, target, move)
+          : effect.volatileStatus === 'curse'
+            ? curse(b, own, target)
           : effect.volatileStatus === 'attract'
             ? attract(b, own, target)
             : effect.volatileStatus in RESTRICTION_MOVES
