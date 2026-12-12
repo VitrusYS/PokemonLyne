@@ -1,7 +1,7 @@
 import { type Battle, type Mon, pokemon } from './engine';
 import { grounded, statusBerry } from './battleEffects';
 import { moveEffects } from './moveEffects';
-import { INFATUATION_BITS, isConfused } from './actionChance';
+import { INFATUATION_BITS, UPROAR_BITS, isConfused } from './actionChance';
 import { oppositeGenders } from './gender';
 
 /** Game status2 bits for a curse (1/4 HP each turn) and Nightmare (1/4 HP each turn while asleep). */
@@ -40,6 +40,7 @@ export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, 
   if (status === 'frz' && target.ability === 'Magma Armor') return 'Magma Armor';
   if (status === 'slp' && ['Insomnia', 'Vital Spirit', 'Sweet Veil'].includes(target.ability)) return target.ability;
   if (status === 'slp' && grounded(b, target) && b.terrain === 'Electric') return 'Electric Terrain';
+  if (status === 'slp' && [b.team[b.active], b.foes[b.opponent]].some((m) => (m?.volatileStatus ?? 0) & UPROAR_BITS)) return 'an Uproar is going on';
   const effect = moveEffects(move);
   if (effect?.category === 'Status') {
     if (own.ability === 'Prankster' && types.includes('Dark')) return 'Dark types ignore Prankster moves';
