@@ -162,11 +162,14 @@ export function liveBadges(battle,side) {
   if(mon.tormented)badges.push({text:'Tormented',tone:'bad'});
   if(mon.healBlockTurnsRemaining)badges.push({text:`Heal Block · ${mon.healBlockTurnsRemaining}`,tone:'bad'});
   if(mon.yawnTurnsRemaining)badges.push({text:mon.yawnTurnsRemaining>1?'Drowsy · sleeps end of next turn':'Drowsy · sleeps end of this turn',tone:'bad'});
+  if(mon.aquaRing)badges.push({text:'Aqua Ring',tone:'good'});
+  if(mon.ingrained)badges.push({text:'Rooted',tone:'good'});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
   badges.push(...volatileEffects(mon.volatileStatus));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
   for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind'],['isSafeguard','Safeguard'],['isMist','Mist']])
     if(field[k])badges.push({text:label+(turns(k)?' · '+turns(k):''),tone:'good'});
+  if(field.wishTurns)badges.push({text:field.wishTurns>1?'Wish · heals end of next turn':'Wish · heals end of this turn',tone:'good'});
   if(field.isSR)badges.push({text:'Stealth Rock',tone:'bad'});
   if(field.spikes)badges.push({text:'Spikes ×'+field.spikes,tone:'bad'});
   if(field.toxicSpikes)badges.push({text:'Toxic Spikes ×'+field.toxicSpikes,tone:'bad'});

@@ -60,6 +60,11 @@ export type Mon = {
   healBlockTurnsRemaining?: number;
   /** Yawn: drowsy; falls asleep when this reaches 0 at the end of a turn (2 → 1 → asleep). Planned turns only. */
   yawnTurnsRemaining?: number;
+  /** Aqua Ring and Ingrain: 1/16 HP back at the end of each turn; Ingrain also keeps it in. Planned turns only. */
+  aquaRing?: boolean;
+  ingrained?: boolean;
+  /** Roost used this turn by a Flying type: the types to give back when the turn ends. */
+  roost?: { types?: string[] };
   choiceMove?: string;
   firstTurn?: boolean;
   previousMove?: string;

@@ -3,6 +3,7 @@ import { grounded, statusBerry } from './battleEffects';
 import { moveEffects } from './moveEffects';
 import { INFATUATION_BITS, UPROAR_BITS, isConfused } from './actionChance';
 import { oppositeGenders } from './gender';
+import { recoveryAction } from './recovery';
 
 /** Game status2 bits for a curse (1/4 HP each turn) and Nightmare (1/4 HP each turn while asleep). */
 export const CURSED_BIT = 1 << 28;
@@ -348,16 +349,6 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     b[targetSide].isSeeded = true;
     return [`${name(target)}: Leech Seed`];
   }
-  const recovery = ['Recover', 'Soft-Boiled', 'Slack Off', 'Milk Drink'];
-  if (recovery.includes(move)) {
-    if (own.healBlockTurnsRemaining) return [`${move} failed: Heal Block`];
-    const p = pokemon(own, b.mode),
-      before = p.originalCurHP;
-    if (before >= p.maxHP()) return [`${move} failed: HP is already full`];
-    const after = Math.min(p.maxHP(), before + Math.max(1, Math.floor(p.maxHP() / 2)));
-    own.hp = (after * 100) / p.maxHP();
-    return [`${move}: +${after - before} HP`];
-  }
   const weather: Record<string, [string, string]> = {
     'Rain Dance': ['Rain', 'Damp Rock'],
     'Sunny Day': ['Sun', 'Heat Rock'],
@@ -442,6 +433,8 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
       const why = genderBlocked(own, target);
       if (why) return [`Captivate failed: ${why}`];
     }
+    const healing = recoveryAction(b, side, move);
+    if (healing) return healing;
     const events: string[] = [];
     let handled = false;
     if (effect.status) {
