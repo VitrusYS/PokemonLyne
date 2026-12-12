@@ -1,11 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
-import {isEliteFour,leagueHidden,ivTone,levelCapFor,natureTitle,natureTone,areas,areaFor,claimKey,familyFor,fields,nextTrainer,rosterFor,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
+import {isEliteFour,leagueHidden,ivTone,levelCapFor,natureTitle,natureTone,areas,areaFor,claimKey,fields,nextTrainer,rosterFor,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
 import {computeStats} from './stats';
 import {hasOpenEncounters,methodAccess} from './access';
 import {useMatchups} from './matchup-panel';
 import {Sprite,TrainerArt,pathFor} from './shared';
 import {TimelineView} from './timeline/TimelineView';
 import {recall,remember} from './trail';
+import {isDupe} from './dupes';
 import {TYPE_COLORS} from './typeColors';
 
 /** Type colours for a Pokémon's box: --t1 and --t2 (same as --t1 for a single type). */
@@ -32,9 +33,7 @@ function DeathMarks({deaths}) {
   return <span className="death-marks">{deaths.map(d=><span key={d.monId} title={`${d.nickname||d.species} died${d.killer?` to ${d.killer.species}${d.killer.move?' ('+d.killer.move+')':''}`:''}`}>
     <Sprite name={d.species}/></span>)}</span>;
 }
-export function isDupe(run,name) {
-  return [...run.party,...run.box,...Object.values(run.claims).filter(v=>v.outcome==='Caught')].some(mon=>familyFor(mon.species)===familyFor(name));
-}
+export {isDupe};
 const trainerOrder=trainers.map(t=>t.id);
 export const accessOf=(method,run)=>methodAccess(method.id,run,trainerOrder);
 export const LockIcon=()=><svg viewBox="0 0 11 12" aria-hidden="true"><path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" strokeWidth="1.5"/><rect x="1" y="5" width="9" height="7" rx="1.5" fill="currentColor"/></svg>;

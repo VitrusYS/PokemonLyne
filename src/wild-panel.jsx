@@ -1,7 +1,8 @@
 import {useMemo} from 'react';
 import {catchProbability} from './catchProbability';
 import {catchOptions} from './catching';
-import {familyFor, speciesFor} from './catalog';
+import {speciesFor} from './catalog';
+import {dupeOwner} from './dupes';
 import {ItemArt, Sprite, Tags} from './shared';
 
 // The three common balls first, then situational ones (handoff order).
@@ -9,17 +10,6 @@ const BALLS = ['Poké Ball', 'Great Ball', 'Ultra Ball', 'Quick Ball', 'Timer Ba
 const statusLabels = {slp: 'Asleep', par: 'Paralyzed', brn: 'Burned', psn: 'Poisoned', tox: 'Badly poisoned', frz: 'Frozen'};
 const percent = n => (n >= 0.995 && n < 1 ? '>99' : Math.round(n * 100)) + '%';
 const date = time => new Date(time).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'});
-
-/** The owned Pokémon (alive, dead or a recorded catch) whose evolution family covers this species. */
-export function dupeOwner(run, species) {
-  const family = familyFor(species);
-  const owned = [...run.party, ...run.box].find(m => familyFor(m.species) === family);
-  if (owned) return {name: owned.nickname || owned.species, species: owned.species, dead: !!(owned.dead || run.deaths?.[owned.id])};
-  const death = Object.values(run.deaths ?? {}).find(d => familyFor(d.species) === family);
-  if (death) return {name: death.nickname || death.species, species: death.species, dead: true};
-  const claim = Object.values(run.claims).find(c => c?.outcome === 'Caught' && c.species && familyFor(c.species) === family);
-  return claim ? {name: claim.nickname || claim.species, species: claim.species, dead: false} : undefined;
-}
 
 export function WildPanel({battle, run, area, claim}) {
   const foe = battle.foes[battle.opponent];
