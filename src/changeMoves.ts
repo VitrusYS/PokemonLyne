@@ -70,6 +70,13 @@ export function changeMoveAction(b: Battle, side: Side, move: string): string[] 
     case 'After You':
     case 'Quash':
     case 'Ally Switch':
+    // Moves that only help or redirect for a partner do nothing without one.
+    case 'Helping Hand':
+    case 'Follow Me':
+    case 'Rage Powder':
+    case 'Spotlight':
+    case 'Aromatic Mist':
+    case 'Coaching':
       return [`${move} fails in a single battle`];
     case 'Magic Powder': {
       const types = typesOf(b, target);

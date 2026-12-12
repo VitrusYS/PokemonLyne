@@ -198,3 +198,19 @@ test('Me First copies the target\'s damaging move with 1.5× power when its user
   const slow = battle(mon('Snorlax', { moves: ['Me First'] }), mon('Crobat', { moves: ['Wing Attack'] }));
   assert.match(texts(resolveTurn(slow, { player: act('Me First'), foe: act('Wing Attack', 'miss'), first: 'auto', remaining: {} })), /Me First · it fails: it moved last/);
 });
+
+test('Howl raises its user, not the opponent; partner-only moves fail in a single battle', () => {
+  const b = battle(mon('Poochyena'), mon('Zigzagoon'));
+  assert.deepEqual(statusAction(b, 'player', 'Howl'), ["Poochyena's Attack +1 (now +1)"]);
+  assert.equal(b.team[0].boosts.atk, 1);
+  assert.equal(b.foes[0].boosts.atk, 0);
+  for (const move of ['Helping Hand', 'Follow Me', 'Rage Powder', 'Spotlight', 'Aromatic Mist', 'Coaching']) {
+    const c = battle(mon('Clefairy'), mon('Zigzagoon'));
+    assert.deepEqual(statusAction(c, 'player', move), [`${move} fails in a single battle`]);
+    assert.deepEqual(c.foes[0].boosts, b.foes[0].boosts, move);
+  }
+  const moves = ['Helping Hand', 'Follow Me', 'Coaching', 'Howl'];
+  const failed = Object.keys(repeatEffectOptions(battle(mon('Snorlax'), mon('Electrike', { moves }))));
+  for (const move of moves.slice(0, 3)) assert.ok(failed.includes('knownFailure:' + move), move);
+  assert.ok(!failed.includes('knownFailure:Howl'));
+});
