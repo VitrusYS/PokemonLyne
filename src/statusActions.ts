@@ -86,6 +86,16 @@ export function inflict(target: Mon, status: string, by?: Mon, b?: Battle): stri
   return text;
 }
 /**
+ * Yawn makes the target drowsy: it falls asleep at the end of the next turn unless it gets a
+ * status first or switches out. It fails on a drowsy target and on one that can't fall asleep.
+ */
+export function yawn(b: Battle, own: Mon, target: Mon): string {
+  const why = target.yawnTurnsRemaining ? 'already drowsy' : statusBlocked(b, own, target, 'slp', 'Yawn');
+  if (why) return `Yawn failed: ${why}`;
+  target.yawnTurnsRemaining = 2;
+  return `${name(target)}: drowsy, falls asleep at the end of next turn`;
+}
+/**
  * Confuses the target, or says why it can't be. The game draws the counter (2–5) at random, so the
  * planned Pokémon is confused with an unread counter. A held Persim or Lum Berry cures it at once.
  */
@@ -455,6 +465,8 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
             ? curse(b, own, target)
           : effect.volatileStatus === 'attract'
             ? attract(b, own, target)
+          : effect.volatileStatus === 'yawn'
+            ? yawn(b, own, target)
             : effect.volatileStatus in RESTRICTION_MOVES
               ? restrict(own, target, effect.volatileStatus as Restriction, targetActed)
               : `${effect.volatileStatus} isn't simulated yet`,

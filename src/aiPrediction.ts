@@ -83,6 +83,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (target?.disableTurnsRemaining) failed.push('Disable');
   if (target?.tormented) failed.push('Torment');
   if (target?.healBlockTurnsRemaining) failed.push('Heal Block');
+  if (target?.yawnTurnsRemaining) failed.push('Yawn');
   if (target && isConfused(target))
     failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
   const user = b.foes[b.opponent];
@@ -110,6 +111,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
       'Grass Whistle',
       'Lovely Kiss',
       'Dark Void',
+      'Yawn',
     );
   // Rest cures the user's status; Protect can repeat, and Trick Room toggles.
   return Object.fromEntries(failed.map((move) => ['knownFailure:' + move, true]));
