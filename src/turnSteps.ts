@@ -187,6 +187,8 @@ export function afterHit(
     flinched: Set<TurnSide>;
     /** Multi-hit moves: the hits that connected. Their berry was already handled per hit. */
     landed?: number;
+    /** The hit went into a substitute: nothing reaches the target, only the user's own effects happen. */
+    intoSubstitute?: boolean;
   },
 ) {
   const { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem } = t;
@@ -195,7 +197,7 @@ export function afterHit(
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
   const source = mon(side);
   const data = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
-  if (actual > 0 && hp(target) > 0 && side === first && source.ability !== 'Sheer Force') {
+  if (actual > 0 && hp(target) > 0 && side === first && source.ability !== 'Sheer Force' && !hit.intoSubstitute) {
     const flinch = secondaryEffects(moveEffects(a.move)).find((e) => e.volatileStatus === 'flinch');
     if (flinch) {
       const chance = Math.min(100, (flinch.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
@@ -219,7 +221,7 @@ export function afterHit(
         if (sec.volatileStatus === 'flinch') continue;
         const chance = Math.min(100, (sec.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
         const onSelf = !!sec.self;
-        if (!onSelf && shielded) continue;
+        if (!onSelf && (shielded || hit.intoSubstitute)) continue;
         const what = sec.status ? `${name(target)} ${sec.status === 'slp' ? 'falls asleep' : 'gets ' + STATUS_NAMES[sec.status]}`
           : sec.boosts ? `${name(target)}'s ${Object.entries(sec.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
           : sec.self?.boosts ? `${name(side)}'s ${Object.entries(sec.self.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
@@ -238,6 +240,7 @@ export function afterHit(
   }
   if (
     hit.landed === undefined &&
+    !hit.intoSubstitute &&
     hp(target) > 0 &&
     hp(target) <= maxHP(target) / 2 &&
     actual > 0 &&
@@ -287,7 +290,7 @@ export function afterHit(
     !['Rock Head', 'Magic Guard'].includes(source.ability)
   )
     lose(side, Math.round((actual * data.recoil[0]) / data.recoil[1]), `${a.move} recoil`);
-  const contact = actual > 0 && makesContact(b, source, a.move);
+  const contact = actual > 0 && !hit.intoSubstitute && makesContact(b, source, a.move);
   if (contact && hp(side) > 0)
     contactChances(b, source, mon(target), hp(target) > 0).forEach((note) =>
       event('note', landed > 1 ? note.replace(' · not assumed.', `, on each of ${landed} hits · not assumed.`) : note),

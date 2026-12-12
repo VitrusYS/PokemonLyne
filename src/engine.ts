@@ -69,6 +69,8 @@ export type Mon = {
   ingrained?: boolean;
   /** No Retreat: it can't switch out until it faints. Planned turns only. */
   noRetreat?: boolean;
+  /** Substitute's HP when it was made in a planned turn; unknown for one read from the game. */
+  substituteHp?: number;
   /** Roost used this turn by a Flying type: the types to give back when the turn ends. */
   roost?: { types?: string[] };
   choiceMove?: string;

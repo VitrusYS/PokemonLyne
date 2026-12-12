@@ -8,6 +8,7 @@ import { faintMoveAction } from './faintMoves';
 import { changeMoveAction } from './changeMoves';
 import { fieldMoveAction } from './fieldMoves';
 import { swapMoveAction } from './swapMoves';
+import { substituteAction } from './substitute';
 
 /** Game status2 bits for a curse (1/4 HP each turn) and Nightmare (1/4 HP each turn while asleep). */
 export const CURSED_BIT = 1 << 28;
@@ -444,7 +445,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
       const why = genderBlocked(own, target);
       if (why) return [`Captivate failed: ${why}`];
     }
-    const healing = faintMoveAction(b, side, move) ?? recoveryAction(b, side, move) ?? changeMoveAction(b, side, move) ?? fieldMoveAction(b, side, move) ?? swapMoveAction(b, side, move);
+    const healing = substituteAction(b, side, move) ?? faintMoveAction(b, side, move) ?? recoveryAction(b, side, move) ?? changeMoveAction(b, side, move) ?? fieldMoveAction(b, side, move) ?? swapMoveAction(b, side, move);
     if (healing) return healing;
     const events: string[] = [];
     let handled = false;

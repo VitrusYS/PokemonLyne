@@ -167,7 +167,7 @@ export function liveBadges(battle,side) {
   if(mon.ingrained)badges.push({text:'Rooted',tone:'good'});
   if(mon.noRetreat)badges.push({text:'No Retreat · can\'t switch',tone:'bad'});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
-  badges.push(...volatileEffects(mon.volatileStatus));
+  badges.push(...volatileEffects(mon.volatileStatus).map(x=>x.text==='Substitute'&&mon.substituteHp?{...x,text:`Substitute · ${mon.substituteHp} HP`}:x));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
   for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind'],['isSafeguard','Safeguard'],['isMist','Mist']])
     if(field[k])badges.push({text:label+(turns(k)?' · '+turns(k):''),tone:'good'});
