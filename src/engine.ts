@@ -71,6 +71,8 @@ export type Mon = {
   noRetreat?: boolean;
   /** Substitute's HP when it was made in a planned turn; unknown for one read from the game. */
   substituteHp?: number;
+  /** Stockpile: how many times (1–3) and the Defense and Sp. Def stages it actually added. Planned turns only. */
+  stockpile?: { count: number; def: number; spd: number };
   /** Roost used this turn by a Flying type: the types to give back when the turn ends. */
   roost?: { types?: string[] };
   choiceMove?: string;

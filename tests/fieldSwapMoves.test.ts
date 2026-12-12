@@ -117,10 +117,30 @@ test('No Retreat raises every stat once and stops switching; Minimize and Charge
 
 test('the AI counts Gravity, a repeated terrain, Belly Drum at +6 and a second No Retreat as failing', async () => {
   const { repeatEffectOptions } = await import('../src/aiPrediction');
-  const b = battle(mon('Zigzagoon'), mon('Falinks', { noRetreat: true }));
+  const b = battle(mon('Zigzagoon'), mon('Falinks', { noRetreat: true, moves: ['Belly Drum', 'No Retreat'] }));
   b.gravity = true;
   b.terrain = 'Misty';
   b.foes[0].boosts.atk = 6;
   const options = repeatEffectOptions(b);
   for (const move of ['Gravity', 'Misty Terrain', 'Belly Drum', 'No Retreat']) assert.ok(options['knownFailure:' + move], move);
+});
+
+test('Stockpile up to 3, Swallow heals by the count and gives back the stages; Nightmare needs a sleeping target', async () => {
+  const { residualDamage } = await import('../src/battleEffects');
+  const b = battle(mon('Swalot', { hp: 40 }), mon('Zigzagoon'));
+  for (let i = 0; i < 3; i++) statusAction(b, 'player', 'Stockpile');
+  assert.equal(statusAction(b, 'player', 'Stockpile')![0], 'Stockpile failed: it already has 3');
+  assert.deepEqual([b.team[0].boosts.def, b.team[0].boosts.spd, b.team[0].stockpile?.count], [3, 3, 3]);
+  const out = statusAction(b, 'player', 'Swallow')!;
+  assert.match(out[0], /^Swallow: \+\d+ HP/);
+  assert.ok(Math.abs(b.team[0].hp - 100) < 0.01);
+  assert.deepEqual([b.team[0].boosts.def, b.team[0].boosts.spd, b.team[0].stockpile], [0, 0, undefined]);
+  assert.deepEqual(statusAction(b, 'player', 'Swallow'), ['Swallow failed: nothing stockpiled']);
+
+  const n = battle(mon('Gengar'), mon('Snorlax'));
+  assert.deepEqual(statusAction(n, 'player', 'Nightmare'), ["Nightmare failed: Snorlax isn't asleep"]);
+  n.foes[0].status = 'slp';
+  n.foes[0].sleepTurnsRemaining = 3;
+  assert.match(statusAction(n, 'player', 'Nightmare')![0], /has a nightmare/);
+  assert.ok(residualDamage(n, 'foe').sources.some((s: { name: string }) => s.name === 'Nightmare'));
 });
