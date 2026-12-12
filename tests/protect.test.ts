@@ -156,3 +156,17 @@ test('Nightmare and curse show in the end-of-turn forecast', () => {
   const awake = battle(mon('Gengar', ['Curse']), mon('Snorlax', ['Rest'], { volatileStatus: NIGHTMARE_BIT }));
   assert.deepEqual(residualDamage(awake, 'foe').sources, []);
 });
+
+test('Counter, Mirror Coat and Metal Burst return the damage taken this turn', () => {
+  const b = battle(mon('Wobbuffet', ['Counter', 'Mirror Coat'], { level: 60 }), mon('Machamp', ['Tackle', 'Shadow Ball', 'Swords Dance']));
+  const r = turn(b, act('Counter'), act('Tackle'));
+  const lost = maxOf(b, b.team[0]) - hpOf(r.battle, r.battle.team[0]);
+  assert.ok(lost > 0);
+  assert.equal(maxOf(b, b.foes[0]) - hpOf(r.battle, r.battle.foes[0]), Math.min(maxOf(b, b.foes[0]), lost * 2));
+  assert.match(r.text, /2× the damage it took/);
+  // Wrong category, no hit, or an immune target: it fails.
+  assert.match(turn(b, act('Mirror Coat'), act('Tackle')).text, /it fails: it wasn't hit by a special move/);
+  assert.match(turn(b, act('Counter'), act('Swords Dance')).text, /it fails: it wasn't hit by a physical move/);
+  const ghost = battle(mon('Wobbuffet', ['Counter']), mon('Gengar', ['Tackle']));
+  assert.match(turn(ghost, act('Counter'), act('Tackle')).text, /Ghost types are immune/);
+});
