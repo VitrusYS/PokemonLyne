@@ -1,6 +1,12 @@
+import { ESCAPE_BIT } from './faintMoves';
+import { FOCUS_ENERGY_BIT } from './changeMoves';
 import { moveRestriction } from './engine';
+import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
+import { oppositeGenders } from './gender';
 import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
 import { type Battle, engine, generation, pokemon } from './engine';
+import { assistChoices, copycatChoices, instructFails, mirrorMoveChoices } from './callMoves';
+import { MUST_RECHARGE } from './activation';
 
 export const AI_OPTIONS = {
   firstTurnOutAiOpt: 'Enemy is on its first turn out',
@@ -38,7 +44,12 @@ export function automaticAIOptions(b: Battle): Record<string, boolean> {
     lastMonAiOpt: b.foes.filter((m) => m.hp > 0).length === 1,
     playerLastMonAiOpt: b.team.filter((m) => m.hp > 0).length === 1,
     ...(own?.tauntTurnsRemaining !== undefined ? { tauntAiOpt: !!own.tauntTurnsRemaining } : {}),
-    ...(own?.confusionTurnsRemaining ? { playerCharmedOrConfusedAiOpt: true } : {}),
+    // Only planned turns know about Magnet Rise; the reader doesn't, so it is never assumed off.
+    ...(enemy?.magnetRiseTurnsRemaining ? { magnetRiseAiOpt: true } : {}),
+    // Confusion from the decoded counter or the raw status2 bits; infatuation only from the bits.
+    ...(own && (isConfused(own) || ((own.volatileStatus ?? 0) & INFATUATION_BITS))
+      ? { playerCharmedOrConfusedAiOpt: true }
+      : {}),
   };
 }
 export type PredictionSettings = {
@@ -69,15 +80,69 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
     ['isLightScreen', 'Light Screen'],
     ['isAuroraVeil', 'Aurora Veil'],
     ['isTailwind', 'Tailwind'],
+    ['isSafeguard', 'Safeguard'],
+    ['isMist', 'Mist'],
+    ['isLuckyChant', 'Lucky Chant'],
   ] as const)
     if (known('foeSide.' + key) && enemySide[key]) failed.push(move);
   if (target?.tauntTurnsRemaining) failed.push('Taunt');
   if (target?.encoreTurnsRemaining) failed.push('Encore');
   if (target?.disableTurnsRemaining) failed.push('Disable');
-  if (target?.confusionTurnsRemaining)
+  if (target?.tormented) failed.push('Torment');
+  if (target?.healBlockTurnsRemaining) failed.push('Heal Block');
+  if (target?.yawnTurnsRemaining) failed.push('Yawn');
+  if (target?.embargoTurnsRemaining) failed.push('Embargo');
+  if (target?.telekinesisTurnsRemaining) failed.push('Telekinesis');
+  if (target?.octolocked) failed.push('Octolock');
+  if (target && isConfused(target))
     failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
+  const user = b.foes[b.opponent];
+  if (user?.aquaRing) failed.push('Aqua Ring');
+  if (user?.noRetreat) failed.push('No Retreat');
+  if (user?.moves.includes('Stuff Cheeks') && !/ Berry$/.test(user.item)) failed.push('Stuff Cheeks');
+  if (user?.stockpile?.count === 3) failed.push('Stockpile');
+  if (user?.moves.includes('Swallow') && !user.stockpile?.count && !b.liveInfo) failed.push('Swallow');
+  if (user?.moves.includes('Nightmare') && target && target.status !== 'slp' && target.ability !== 'Comatose') failed.push('Nightmare');
+  if (user?.moves.includes('Belly Drum') && (user.boosts.atk === 6 || user.hp <= 50)) failed.push('Belly Drum');
+  if (known('gravity') && b.gravity) failed.push('Gravity');
+  if (known('terrain') && b.terrain) failed.push(`${b.terrain} Terrain`);
+  if (user?.ingrained) failed.push('Ingrain');
+  if (enemySide?.wishTurns) failed.push('Wish');
+  if (user?.previousMove === 'Destiny Bond') failed.push('Destiny Bond');
+  if (user?.imprisoning) failed.push('Imprison');
+  if (user?.transformed || target?.transformed) failed.push('Transform');
+  if (user?.moves.includes('Mirror Move') && !mirrorMoveChoices(b, 'foe').length) failed.push('Mirror Move');
+  if (user?.moves.includes('Assist') && !assistChoices(b, 'foe').length) failed.push('Assist');
+  if (user?.moves.includes('Copycat') && !copycatChoices(b, 'foe').length) failed.push('Copycat');
+  if (user && (user.volatileStatus ?? 0) & FOCUS_ENERGY_BIT) failed.push('Focus Energy');
+  // Moves that do nothing in this position: single-battle-only failures and missing targets.
+  // Only listed when the enemy knows them, so the option list stays short.
+  const knows = (move: string) => !!user?.moves.includes(move);
+  const fails = (move: string, why: boolean) => {
+    if (why && knows(move)) failed.push(move);
+  };
+  for (const move of ['After You', 'Quash', 'Ally Switch', 'Helping Hand', 'Follow Me', 'Rage Powder', 'Spotlight', 'Aromatic Mist', 'Coaching']) fails(move, true);
+  fails('Fairy Lock', known('fairyLock') && !!b.fairyLock);
+  fails('Purify', !!target && !target.status);
+  fails('Corrosive Gas', !!target && !target.item);
+  for (const move of ['Gear Up', 'Magnetic Flux']) fails(move, !!user && !['Plus', 'Minus'].includes(user.ability));
+  fails('Magic Powder', !!target && (pokemon(target, b.mode).types as string[]).join() === 'Psychic');
+  const grass = !!target && !!user && [user, target].some((m) => (pokemon(m, b.mode).types as string[]).includes('Grass'));
+  for (const move of ['Flower Shield', 'Rototiller']) fails(move, !!target && !!user && !grass);
+  fails('Conversion 2', !!target && !target.previousMove);
+  fails('Instruct', !!target && !!instructFails(target, !!((target.volatileStatus ?? 0) & MUST_RECHARGE)));
+  if (target && (target.volatileStatus ?? 0) & ESCAPE_BIT) failed.push('Mean Look', 'Block', 'Spider Web');
+  if (target?.perishCount !== undefined && user?.perishCount !== undefined) failed.push('Perish Song');
+  if (target && user) {
+    // Attract and Captivate need known opposite genders; unknown genders aren't counted as failure.
+    const notOpposite = oppositeGenders(user, target) === false || target.ability === 'Oblivious';
+    if (notOpposite || (target.volatileStatus ?? 0) & INFATUATION_BITS) failed.push('Attract');
+    if (notOpposite) failed.push('Captivate');
+  }
   if (known('playerSide.isSeeded') && side.isSeeded) failed.push('Leech Seed');
   if (known('foeSide.isSubstitute') && enemySide.isSubstitute) failed.push('Substitute');
+  if (target && user && ((target.volatileStatus ?? 0) & UPROAR_BITS || (user.volatileStatus ?? 0) & UPROAR_BITS))
+    failed.push('Spore', 'Sleep Powder', 'Hypnosis', 'Sing', 'Grass Whistle', 'Lovely Kiss', 'Dark Void', 'Yawn');
   if (target?.status)
     failed.push(
       'Thunder Wave',
@@ -94,6 +159,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
       'Grass Whistle',
       'Lovely Kiss',
       'Dark Void',
+      'Yawn',
     );
   // Rest cures the user's status; Protect can repeat, and Trick Room toggles.
   return Object.fromEntries(failed.map((move) => ['knownFailure:' + move, true]));
@@ -135,7 +201,7 @@ export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Pred
       unavailable:
         enemy.pp?.[slot] === 0 ||
         settings.excluded.includes(slot) ||
-        !!moveRestriction(enemy, b.mode, name, slot),
+        !!moveRestriction(enemy, b.mode, name, slot, own),
     }))
     .filter((m) => m.name);
   const available = slots.filter((m) => !m.unavailable);

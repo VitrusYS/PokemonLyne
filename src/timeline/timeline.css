@@ -1,0 +1,71 @@
+.tl-view{display:grid;gap:8px}
+.tl-canvas{position:relative;height:min(52vh,460px);min-height:300px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--base);--inv-zoom:1}
+.tl-canvas .react-flow{--xy-background-color:var(--base)}
+.tl-canvas .react-flow__pane{cursor:grab}
+.tl-canvas .react-flow__pane.dragging{cursor:grabbing}
+.tl-canvas .react-flow__node{cursor:default}
+.tl-card .tile{margin:0}
+/* Solid backing so the line behind never shows through a faded card. */
+.tl-card,.tl-medium{background-color:var(--base);border-radius:9px}
+.tl-card{display:block}
+
+/* Medium zoom: bigger name, trainer and team fill the card */
+.tl-medium{box-sizing:border-box;display:flex;flex-direction:column;gap:8px;padding:10px 12px;overflow:hidden}
+.tl-medium b{font-size:28px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-medium-body{display:flex;gap:8px;flex:1;min-height:0}
+.tl-medium-art{width:118px;height:118px;flex:none}
+.tl-medium-art .trainer-art{--art-size:104px}
+.tl-medium-team{display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:6px}
+.tl-medium-team .tile-box[data-empty]{border-style:dashed;background:transparent;opacity:.45}
+.tl-medium-caught{width:120px;height:120px;align-self:center}
+.tl-medium-groups{display:flex;flex-direction:column;gap:5px;flex:1;min-height:0;overflow:hidden}
+
+/* Far zoom: sprite and name only. Sizes grow with 1/zoom (no transforms, so text stays sharp). */
+.tl-far{display:grid;place-items:center;text-decoration:none!important;color:var(--text);--u:calc(1px * var(--inv-zoom))}
+.tl-far-inner{display:grid;justify-items:center;gap:calc(4 * var(--u));white-space:nowrap;font-weight:650;font-size:calc(13 * var(--u));padding:calc(4 * var(--u)) calc(8 * var(--u));border-radius:calc(8 * var(--u));background:#262c28e6;border:calc(1 * var(--u)) solid var(--line)}
+.tl-far[data-tone=current] .tl-far-inner{border-color:var(--focus);box-shadow:0 0 0 calc(2 * var(--u)) #d1e9c555}
+.tl-far[data-tone=won] .tl-far-inner{background:#294034e6}
+.tl-far .trainer-art{--art-size:calc(40 * var(--u))}
+.tl-far .sprite{--sprite-size:calc(36 * var(--u))}
+.tl-ball{width:calc(20 * var(--u));height:calc(20 * var(--u));border-radius:50%;background:linear-gradient(#e66e70 0 44%,#1b211d 44% 56%,#f2f2f2 56%);border:calc(2 * var(--u)) solid #1b211d}
+.tl-dot::before{content:'';width:calc(8 * var(--u));height:calc(8 * var(--u));border-radius:50%;background:#6f7f72}
+.tl-dot[data-tone=won]::before{background:#8fd16a}
+.tl-dot[data-tone=current]::before{background:var(--focus)}
+/* Each card is self-contained: changes inside one don't make the browser re-check the others. */
+.tl-canvas .react-flow__node-entry{contain:layout style paint}
+
+/* Split lines across the canvas; bolder further out */
+.tl-split{--u:calc(1px * var(--inv-zoom));width:calc(2 * var(--u));height:100%;background:#8fd16a;opacity:.8;position:relative;translate:-50% 0}
+.tl-canvas[data-level=far] .tl-split{width:calc(3 * var(--u));opacity:.95}
+.tl-split-label{position:absolute;bottom:calc(50% + 105px);left:calc(6 * var(--u));white-space:nowrap;font-weight:700;font-size:calc(14 * var(--u));color:#c9eebc;background:#1f2a22f0;border:calc(1 * var(--u)) solid #6d9a5c;border-radius:calc(6 * var(--u));padding:calc(2 * var(--u)) calc(8 * var(--u))}
+.tl-canvas[data-level=far] .tl-split-label{font-size:calc(15 * var(--u))}
+/* Every other split label one row higher, so neighbours don't cover each other. */
+.tl-split[data-alt] .tl-split-label{bottom:calc(50% + 105px + 30 * var(--u))}
+
+/* Navigation bar */
+.tl-bar{position:relative;padding:62px 8px 0;user-select:none}
+.tl-bar-labels{position:absolute;inset:0 8px auto;height:60px;pointer-events:none}
+.tl-bar-label{position:absolute;bottom:0;translate:-50% 0;display:grid;justify-items:center;line-height:1;transition:opacity .2s,transform .2s;transform:scale(calc(.55 + .45 * var(--grow,1)));transform-origin:bottom center}
+.tl-bar-label .trainer-art{--art-size:34px}
+.tl-bar-label b{font-size:11px;white-space:nowrap}
+.tl-bar-label small{font-size:10px;color:var(--sage)}
+.tl-bar-track{position:relative;height:24px;cursor:pointer;touch-action:none;outline:none}
+.tl-bar-track:focus-visible{box-shadow:0 0 0 2px var(--focus);border-radius:6px}
+.tl-bar-line,.tl-bar-done{position:absolute;top:10px;left:0;height:4px;border-radius:3px}
+.tl-bar-line{right:0;background:#3c4840}
+.tl-bar-done{background:linear-gradient(90deg,#5f9a52,#8fd16a)}
+.tl-bar-mark{position:absolute;top:5px;width:4px;height:14px;translate:-50% 0;border-radius:2px;background:#7d8d80}
+.tl-bar-mark[data-done]{background:#b6e59c}
+.tl-bar-mark:hover{background:#fff;height:18px;top:3px}
+.tl-bar-window{position:absolute;top:1px;height:22px;border:2px solid #d1e9c5;border-radius:6px;background:#d1e9c51f;box-sizing:border-box;cursor:grab;min-width:8px;transition:left .05s}
+.tl-bar-you{position:absolute;top:3px;width:18px;height:18px;min-height:0;padding:0;translate:-50% 0;border-radius:50%;border:3px solid #1b211d;background:#8fd16a;box-shadow:0 0 0 2px #8fd16a88;cursor:pointer;z-index:2;animation:tl-pulse 2s ease-in-out infinite}
+@keyframes tl-pulse{50%{box-shadow:0 0 0 6px #8fd16a22}}
+.tl-bar-ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+
+
+/* Shown when your current trainer is out of view */
+.tl-current-cue{position:absolute;z-index:6;top:10px;left:50%;translate:-50% 0;border-radius:16px;background:#2f4232;border-color:#6d9a5c;color:var(--sage);box-shadow:0 6px 16px #0a110b80;animation:back-in .2s ease-out}
+
+/* The line linking all cards, coloured up to your progress */
+.tl-rail{width:100%;height:100%;border-radius:3px;background:linear-gradient(90deg,#8fd16a 0 var(--done),#3c4840 var(--done) 100%);--u:calc(1px * var(--inv-zoom));box-shadow:0 0 0 calc(1 * var(--u)) #0000}
+.tl-canvas[data-level=far] .tl-rail{transform:scaleY(calc(min(var(--inv-zoom),12) * .6))}

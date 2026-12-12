@@ -1,0 +1,6430 @@
+{
+  "version": 1,
+  "generation": 8,
+  "source": {
+    "repository": "smogon/pokemon-showdown",
+    "commit": "1636bf6d0848fb3c9330576963a647d4e179d278",
+    "files": [
+      {
+        "url": "https://raw.githubusercontent.com/smogon/pokemon-showdown/1636bf6d0848fb3c9330576963a647d4e179d278/data/moves.ts",
+        "sha256": "61f74b27d765121d67cfb45f22f280fad53baedefecff2a45e010e82ac0fcec8"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/smogon/pokemon-showdown/1636bf6d0848fb3c9330576963a647d4e179d278/data/mods/gen8/moves.ts",
+        "sha256": "d75a2e25ce019c8619a71bd271ebb3521d8ed54b33540a0961f67320f5231f2e"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/smogon/pokemon-showdown/1636bf6d0848fb3c9330576963a647d4e179d278/LICENSE",
+        "sha256": "b2002a9fd52ba8db3783a05fbdebfb09c34fd09513b90f6b390a2c0dfbc93ed0"
+      }
+    ]
+  },
+  "moves": {
+    "10000000voltthunderbolt": {
+      "num": 719,
+      "category": "Special",
+      "flags": {},
+      "critRatio": 3,
+      "target": "normal"
+    },
+    "absorb": {
+      "num": 71,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "drain": [1, 2],
+      "target": "normal"
+    },
+    "accelerock": {
+      "num": 709,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "acid": {
+      "num": 51,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "spd": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "acidarmor": {
+      "num": 151,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 2 },
+      "target": "self"
+    },
+    "aciddownpour": { "num": 628, "category": "Physical", "flags": {}, "target": "normal" },
+    "acidspray": {
+      "num": 491,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 100, "boosts": { "spd": -2 } },
+      "target": "normal"
+    },
+    "acrobatics": {
+      "num": 512,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "distance": 1, "metronome": 1 },
+      "target": "any",
+      "scripted": true
+    },
+    "acupressure": {
+      "num": 367,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "target": "adjacentAllyOrSelf",
+      "scripted": true
+    },
+    "aerialace": {
+      "num": 332,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "distance": 1,
+        "metronome": 1,
+        "slicing": 1
+      },
+      "target": "any"
+    },
+    "aeroblast": {
+      "num": 177,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "distance": 1, "metronome": 1, "wind": 1 },
+      "critRatio": 2,
+      "target": "any"
+    },
+    "afteryou": {
+      "num": 495,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "allyanim": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "agility": {
+      "num": 97,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "spe": 2 },
+      "target": "self"
+    },
+    "aircutter": {
+      "num": 314,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1, "wind": 1 },
+      "critRatio": 2,
+      "target": "allAdjacentFoes"
+    },
+    "airslash": {
+      "num": 403,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "distance": 1, "metronome": 1, "slicing": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "any"
+    },
+    "alloutpummeling": { "num": 624, "category": "Physical", "flags": {}, "target": "normal" },
+    "allyswitch": {
+      "num": 502,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "amnesia": {
+      "num": 133,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "spd": 2 },
+      "target": "self"
+    },
+    "anchorshot": {
+      "num": 677,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100 },
+      "target": "normal",
+      "scripted": true
+    },
+    "ancientpower": {
+      "num": 246,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": {
+        "chance": 10,
+        "self": { "boosts": { "atk": 1, "def": 1, "spa": 1, "spd": 1, "spe": 1 } }
+      },
+      "target": "normal"
+    },
+    "appleacid": {
+      "num": 787,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "aquajet": {
+      "num": 453,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "aquaring": {
+      "num": 392,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "volatileStatus": "aquaring",
+      "target": "self",
+      "scripted": true
+    },
+    "aquatail": {
+      "num": 401,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "armthrust": {
+      "num": 292,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "aromatherapy": {
+      "num": 312,
+      "category": "Status",
+      "flags": { "snatch": 1, "distance": 1, "metronome": 1 },
+      "target": "allyTeam",
+      "scripted": true
+    },
+    "aromaticmist": {
+      "num": 597,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "metronome": 1 },
+      "boosts": { "spd": 1 },
+      "target": "adjacentAlly"
+    },
+    "assist": {
+      "num": 274,
+      "category": "Status",
+      "flags": {
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "self",
+      "scripted": true
+    },
+    "assurance": {
+      "num": 372,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "astonish": {
+      "num": 310,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "astralbarrage": {
+      "num": 825,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "attackorder": {
+      "num": 454,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "attract": {
+      "num": 213,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "volatileStatus": "attract",
+      "target": "normal",
+      "scripted": true
+    },
+    "aurasphere": {
+      "num": 396,
+      "category": "Special",
+      "flags": {
+        "protect": 1,
+        "mirror": 1,
+        "distance": 1,
+        "metronome": 1,
+        "bullet": 1,
+        "pulse": 1
+      },
+      "target": "any"
+    },
+    "aurawheel": {
+      "num": 783,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "self": { "boosts": { "spe": 1 } } },
+      "target": "normal",
+      "scripted": true
+    },
+    "aurorabeam": {
+      "num": 62,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "atk": -1 } },
+      "target": "normal"
+    },
+    "auroraveil": {
+      "num": 694,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "sideCondition": "auroraveil",
+      "target": "allySide",
+      "scripted": true
+    },
+    "autotomize": {
+      "num": 475,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "spe": 2 },
+      "target": "self",
+      "scripted": true
+    },
+    "avalanche": {
+      "num": 419,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "babydolleyes": {
+      "num": 608,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "boosts": { "atk": -1 },
+      "target": "normal"
+    },
+    "baddybad": {
+      "num": 737,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "self": { "sideCondition": "reflect" },
+      "target": "normal"
+    },
+    "banefulbunker": {
+      "num": 661,
+      "category": "Status",
+      "flags": { "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "banefulbunker",
+      "target": "self",
+      "scripted": true
+    },
+    "barbbarrage": {
+      "num": 839,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 50, "status": "psn" },
+      "target": "normal",
+      "scripted": true
+    },
+    "barrage": {
+      "num": 140,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "barrier": {
+      "num": 112,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 2 },
+      "target": "self"
+    },
+    "batonpass": {
+      "num": 226,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "self": {},
+      "selfSwitch": "copyvolatile",
+      "target": "self",
+      "scripted": true
+    },
+    "beakblast": {
+      "num": 690,
+      "category": "Physical",
+      "flags": {
+        "protect": 1,
+        "failmefirst": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1,
+        "bullet": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "beatup": {
+      "num": 251,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "behemothbash": {
+      "num": 782,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "failcopycat": 1, "failmimic": 1 },
+      "target": "normal"
+    },
+    "behemothblade": {
+      "num": 781,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "failcopycat": 1,
+        "failmimic": 1,
+        "slicing": 1
+      },
+      "target": "normal"
+    },
+    "belch": {
+      "num": 562,
+      "category": "Special",
+      "flags": {
+        "protect": 1,
+        "failmefirst": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "bellydrum": {
+      "num": 187,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "bestow": {
+      "num": 516,
+      "category": "Status",
+      "flags": { "mirror": 1, "bypasssub": 1, "allyanim": 1, "noassist": 1, "failcopycat": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "bide": {
+      "num": 117,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "metronome": 1, "nosleeptalk": 1, "failinstruct": 1 },
+      "volatileStatus": "bide",
+      "target": "self",
+      "scripted": true
+    },
+    "bind": {
+      "num": 20,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "bite": {
+      "num": 44,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "bittermalice": {
+      "num": 841,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "atk": -1 } },
+      "target": "normal"
+    },
+    "blackholeeclipse": { "num": 654, "category": "Physical", "flags": {}, "target": "normal" },
+    "blastburn": {
+      "num": 307,
+      "category": "Special",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "blazekick": {
+      "num": 299,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "normal"
+    },
+    "bleakwindstorm": {
+      "num": 846,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "secondary": { "chance": 30, "boosts": { "spe": -1 } },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "blizzard": {
+      "num": 59,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "secondary": { "chance": 10, "status": "frz" },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "block": {
+      "num": 335,
+      "category": "Status",
+      "flags": { "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "bloomdoom": { "num": 644, "category": "Physical", "flags": {}, "target": "normal" },
+    "blueflare": {
+      "num": 551,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "status": "brn" },
+      "target": "normal"
+    },
+    "bodypress": {
+      "num": 776,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "bodyslam": {
+      "num": 34,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "nonsky": 1,
+        "metronome": 1,
+        "minimize": 1
+      },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "normal"
+    },
+    "boltbeak": {
+      "num": 754,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "boltstrike": {
+      "num": 550,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "status": "par" },
+      "target": "normal"
+    },
+    "boneclub": {
+      "num": 125,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "bonemerang": {
+      "num": 155,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 2,
+      "target": "normal"
+    },
+    "bonerush": {
+      "num": 198,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "boomburst": {
+      "num": 586,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "allAdjacent"
+    },
+    "bounce": {
+      "num": 340,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "gravity": 1,
+        "distance": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failinstruct": 1
+      },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "any",
+      "scripted": true
+    },
+    "bouncybubble": {
+      "num": 733,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "heal": 1 },
+      "drain": [1, 2],
+      "target": "normal"
+    },
+    "branchpoke": {
+      "num": 785,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "bravebird": {
+      "num": 413,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "distance": 1, "metronome": 1 },
+      "recoil": [33, 100],
+      "target": "any"
+    },
+    "breakingswipe": {
+      "num": 784,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "boosts": { "atk": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "breakneckblitz": { "num": 622, "category": "Physical", "flags": {}, "target": "normal" },
+    "brickbreak": {
+      "num": 280,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "brine": {
+      "num": 362,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "brutalswing": {
+      "num": 693,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacent"
+    },
+    "bubble": {
+      "num": 145,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "spe": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "bubblebeam": {
+      "num": 61,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "spe": -1 } },
+      "target": "normal"
+    },
+    "bugbite": {
+      "num": 450,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "bugbuzz": {
+      "num": 405,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "bulkup": {
+      "num": 339,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "atk": 1, "def": 1 },
+      "target": "self"
+    },
+    "bulldoze": {
+      "num": 523,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spe": -1 } },
+      "target": "allAdjacent"
+    },
+    "bulletpunch": {
+      "num": 418,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "bulletseed": {
+      "num": 331,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "burningjealousy": {
+      "num": 807,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "burnup": {
+      "num": 682,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "defrost": 1, "metronome": 1 },
+      "self": {},
+      "target": "normal",
+      "scripted": true
+    },
+    "buzzybuzz": {
+      "num": 734,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "status": "par" },
+      "target": "normal"
+    },
+    "calmmind": {
+      "num": 347,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "spa": 1, "spd": 1 },
+      "target": "self"
+    },
+    "camouflage": {
+      "num": 293,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "captivate": {
+      "num": 445,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "spa": -2 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "catastropika": {
+      "num": 658,
+      "category": "Physical",
+      "flags": { "contact": 1 },
+      "target": "normal"
+    },
+    "ceaselessedge": {
+      "num": 845,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "secondary": {},
+      "target": "normal",
+      "scripted": true
+    },
+    "celebrate": {
+      "num": 606,
+      "category": "Status",
+      "flags": { "nosleeptalk": 1, "noassist": 1, "failcopycat": 1, "failinstruct": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "charge": {
+      "num": 268,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "volatileStatus": "charge",
+      "boosts": { "spd": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "chargebeam": {
+      "num": 451,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 70, "self": { "boosts": { "spa": 1 } } },
+      "target": "normal"
+    },
+    "charm": {
+      "num": 204,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "boosts": { "atk": -2 },
+      "target": "normal"
+    },
+    "chatter": {
+      "num": 448,
+      "category": "Special",
+      "flags": {
+        "protect": 1,
+        "mirror": 1,
+        "sound": 1,
+        "distance": 1,
+        "bypasssub": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1,
+        "failmefirst": 1,
+        "nosleeptalk": 1,
+        "failmimic": 1,
+        "nosketch": 1
+      },
+      "secondary": { "chance": 100, "volatileStatus": "confusion" },
+      "target": "any"
+    },
+    "chipaway": {
+      "num": 498,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "chloroblast": {
+      "num": 835,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "chloroblastRecoil": true,
+      "target": "normal"
+    },
+    "circlethrow": {
+      "num": 509,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "noassist": 1,
+        "failcopycat": 1
+      },
+      "forceSwitch": true,
+      "target": "normal"
+    },
+    "clamp": {
+      "num": 128,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "clangingscales": {
+      "num": 691,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "clangoroussoul": {
+      "num": 775,
+      "category": "Status",
+      "flags": { "snatch": 1, "sound": 1, "dance": 1 },
+      "boosts": { "atk": 1, "def": 1, "spa": 1, "spd": 1, "spe": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "clangoroussoulblaze": {
+      "num": 728,
+      "category": "Special",
+      "flags": { "sound": 1, "bypasssub": 1 },
+      "secondary": {},
+      "target": "allAdjacentFoes"
+    },
+    "clearsmog": {
+      "num": 499,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "closecombat": {
+      "num": 370,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "boosts": { "def": -1, "spd": -1 } },
+      "target": "normal"
+    },
+    "coaching": {
+      "num": 811,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "boosts": { "atk": 1, "def": 1 },
+      "target": "adjacentAlly"
+    },
+    "coil": {
+      "num": 489,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "atk": 1, "def": 1, "accuracy": 1 },
+      "target": "self"
+    },
+    "cometpunch": {
+      "num": 4,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "confide": {
+      "num": 590,
+      "category": "Status",
+      "flags": { "reflectable": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "boosts": { "spa": -1 },
+      "target": "normal"
+    },
+    "confuseray": {
+      "num": 109,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "confusion",
+      "target": "normal"
+    },
+    "confusion": {
+      "num": 93,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "volatileStatus": "confusion" },
+      "target": "normal"
+    },
+    "constrict": {
+      "num": 132,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "spe": -1 } },
+      "target": "normal"
+    },
+    "continentalcrush": { "num": 632, "category": "Physical", "flags": {}, "target": "normal" },
+    "conversion": {
+      "num": 160,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "conversion2": {
+      "num": 176,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "copycat": {
+      "num": 383,
+      "category": "Status",
+      "flags": {
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "self",
+      "scripted": true
+    },
+    "coreenforcer": {
+      "num": 687,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "corkscrewcrash": { "num": 638, "category": "Physical", "flags": {}, "target": "normal" },
+    "corrosivegas": {
+      "num": 810,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "allAdjacent",
+      "scripted": true
+    },
+    "cosmicpower": {
+      "num": 322,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 1, "spd": 1 },
+      "target": "self"
+    },
+    "cottonguard": {
+      "num": 538,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 3 },
+      "target": "self"
+    },
+    "cottonspore": {
+      "num": 178,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1, "powder": 1 },
+      "boosts": { "spe": -2 },
+      "target": "allAdjacentFoes"
+    },
+    "counter": {
+      "num": 68,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "failmefirst": 1, "noassist": 1, "failcopycat": 1 },
+      "target": "scripted",
+      "scripted": true
+    },
+    "courtchange": {
+      "num": 756,
+      "category": "Status",
+      "flags": { "mirror": 1, "metronome": 1 },
+      "target": "all",
+      "scripted": true
+    },
+    "covet": {
+      "num": 343,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "failmefirst": 1,
+        "noassist": 1,
+        "failcopycat": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "crabhammer": {
+      "num": 152,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "craftyshield": {
+      "num": 578,
+      "category": "Status",
+      "flags": {},
+      "sideCondition": "craftyshield",
+      "target": "allySide",
+      "scripted": true
+    },
+    "crosschop": {
+      "num": 238,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "crosspoison": {
+      "num": 440,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "secondary": { "chance": 10, "status": "psn" },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "crunch": {
+      "num": 242,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "secondary": { "chance": 20, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "crushclaw": {
+      "num": 306,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 50, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "crushgrip": {
+      "num": 462,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "curse": {
+      "num": 174,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "metronome": 1 },
+      "volatileStatus": "curse",
+      "target": "randomNormal",
+      "scripted": true
+    },
+    "cut": {
+      "num": 15,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "target": "normal"
+    },
+    "darkestlariat": {
+      "num": 663,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "darkpulse": {
+      "num": 399,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "distance": 1, "metronome": 1, "pulse": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "flinch" },
+      "target": "any"
+    },
+    "darkvoid": {
+      "num": 464,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "slp",
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "dazzlinggleam": {
+      "num": 605,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "decorate": {
+      "num": 777,
+      "category": "Status",
+      "flags": { "allyanim": 1 },
+      "boosts": { "atk": 2, "spa": 2 },
+      "target": "normal"
+    },
+    "defendorder": {
+      "num": 455,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 1, "spd": 1 },
+      "target": "self"
+    },
+    "defensecurl": {
+      "num": 111,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 1 },
+      "volatileStatus": "defensecurl",
+      "target": "self",
+      "scripted": true
+    },
+    "defog": {
+      "num": 432,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "destinybond": {
+      "num": 194,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "destinybond",
+      "target": "self",
+      "scripted": true
+    },
+    "detect": {
+      "num": 197,
+      "category": "Status",
+      "flags": { "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "protect",
+      "target": "self",
+      "scripted": true
+    },
+    "devastatingdrake": { "num": 652, "category": "Physical", "flags": {}, "target": "normal" },
+    "diamondstorm": {
+      "num": 591,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1 },
+      "self": { "chance": 50, "boosts": { "def": 2 } },
+      "secondary": {},
+      "target": "allAdjacentFoes"
+    },
+    "dig": {
+      "num": 91,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "nonsky": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "direclaw": {
+      "num": 827,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 50 },
+      "target": "normal",
+      "scripted": true
+    },
+    "disable": {
+      "num": 50,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "volatileStatus": "disable",
+      "target": "normal",
+      "scripted": true
+    },
+    "disarmingvoice": {
+      "num": 574,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "discharge": {
+      "num": 435,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "allAdjacent"
+    },
+    "dive": {
+      "num": 291,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "nonsky": 1,
+        "allyanim": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "dizzypunch": {
+      "num": 146,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "confusion" },
+      "target": "normal"
+    },
+    "doomdesire": {
+      "num": 353,
+      "category": "Special",
+      "flags": { "metronome": 1, "futuremove": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "doubleedge": {
+      "num": 38,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [33, 100],
+      "target": "normal"
+    },
+    "doublehit": {
+      "num": 458,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 2,
+      "target": "normal"
+    },
+    "doubleironbash": {
+      "num": 742,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1 },
+      "multihit": 2,
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "doublekick": {
+      "num": 24,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 2,
+      "target": "normal"
+    },
+    "doubleslap": {
+      "num": 3,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "doubleteam": {
+      "num": 104,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "evasion": 1 },
+      "target": "self"
+    },
+    "dracometeor": {
+      "num": 434,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "boosts": { "spa": -2 } },
+      "target": "normal"
+    },
+    "dragonascent": {
+      "num": 620,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "distance": 1 },
+      "self": { "boosts": { "def": -1, "spd": -1 } },
+      "target": "any"
+    },
+    "dragonbreath": {
+      "num": 225,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "normal"
+    },
+    "dragonclaw": {
+      "num": 337,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "dragondance": {
+      "num": 349,
+      "category": "Status",
+      "flags": { "snatch": 1, "dance": 1, "metronome": 1 },
+      "boosts": { "atk": 1, "spe": 1 },
+      "target": "self"
+    },
+    "dragondarts": {
+      "num": 751,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "noparentalbond": 1 },
+      "multihit": 2,
+      "target": "normal"
+    },
+    "dragonenergy": {
+      "num": 820,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "dragonhammer": {
+      "num": 692,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "dragonpulse": {
+      "num": 406,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "distance": 1, "metronome": 1, "pulse": 1 },
+      "target": "any"
+    },
+    "dragonrage": {
+      "num": 82,
+      "damage": 40,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "dragonrush": {
+      "num": 407,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "minimize": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "dragontail": {
+      "num": 525,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "noassist": 1,
+        "failcopycat": 1
+      },
+      "forceSwitch": true,
+      "target": "normal"
+    },
+    "drainingkiss": {
+      "num": 577,
+      "category": "Special",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "drain": [3, 4],
+      "target": "normal"
+    },
+    "drainpunch": {
+      "num": 409,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "heal": 1, "metronome": 1 },
+      "drain": [1, 2],
+      "target": "normal"
+    },
+    "dreameater": {
+      "num": 138,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "drain": [1, 2],
+      "target": "normal",
+      "scripted": true
+    },
+    "drillpeck": {
+      "num": 65,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "distance": 1, "metronome": 1 },
+      "target": "any"
+    },
+    "drillrun": {
+      "num": 529,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "drumbeating": {
+      "num": 778,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "boosts": { "spe": -1 } },
+      "target": "normal"
+    },
+    "dualchop": {
+      "num": 530,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 2,
+      "target": "normal"
+    },
+    "dualwingbeat": {
+      "num": 814,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 2,
+      "target": "normal"
+    },
+    "dynamaxcannon": {
+      "num": 744,
+      "category": "Special",
+      "flags": {
+        "protect": 1,
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "failcopycat": 1,
+        "failmimic": 1,
+        "failinstruct": 1,
+        "noparentalbond": 1
+      },
+      "target": "normal"
+    },
+    "dynamicpunch": {
+      "num": 223,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "volatileStatus": "confusion" },
+      "target": "normal"
+    },
+    "earthpower": {
+      "num": 414,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "earthquake": {
+      "num": 89,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "target": "allAdjacent"
+    },
+    "echoedvoice": {
+      "num": 497,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "eerieimpulse": {
+      "num": 598,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "spa": -2 },
+      "target": "normal"
+    },
+    "eeriespell": {
+      "num": 826,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "secondary": { "chance": 100 },
+      "target": "normal",
+      "scripted": true
+    },
+    "eggbomb": {
+      "num": 121,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "target": "normal"
+    },
+    "electricterrain": {
+      "num": 604,
+      "category": "Status",
+      "flags": { "nonsky": 1, "metronome": 1 },
+      "terrain": "electricterrain",
+      "target": "all",
+      "scripted": true
+    },
+    "electrify": {
+      "num": 582,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "volatileStatus": "electrify",
+      "target": "normal",
+      "scripted": true
+    },
+    "electroball": {
+      "num": 486,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "electroweb": {
+      "num": 527,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spe": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "embargo": {
+      "num": 373,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "embargo",
+      "target": "normal",
+      "scripted": true
+    },
+    "ember": {
+      "num": 52,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "normal"
+    },
+    "encore": {
+      "num": 227,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "bypasssub": 1,
+        "metronome": 1,
+        "failencore": 1
+      },
+      "volatileStatus": "encore",
+      "target": "normal",
+      "scripted": true
+    },
+    "endeavor": {
+      "num": 283,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "noparentalbond": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "endure": {
+      "num": 203,
+      "category": "Status",
+      "flags": { "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "endure",
+      "target": "self",
+      "scripted": true
+    },
+    "energyball": {
+      "num": 412,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 10, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "entrainment": {
+      "num": 494,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "eruption": {
+      "num": 284,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "esperwing": {
+      "num": 840,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "secondary": { "chance": 100, "self": { "boosts": { "spe": 1 } } },
+      "target": "normal"
+    },
+    "eternabeam": {
+      "num": 795,
+      "category": "Special",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "failinstruct": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "expandingforce": {
+      "num": 797,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "explosion": {
+      "num": 153,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "noparentalbond": 1 },
+      "selfdestruct": "always",
+      "target": "allAdjacent"
+    },
+    "extrasensory": {
+      "num": 326,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "extremeevoboost": {
+      "num": 702,
+      "category": "Status",
+      "flags": {},
+      "boosts": { "atk": 2, "def": 2, "spa": 2, "spd": 2, "spe": 2 },
+      "target": "self"
+    },
+    "extremespeed": {
+      "num": 245,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "facade": {
+      "num": 263,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "fairylock": {
+      "num": 587,
+      "category": "Status",
+      "flags": { "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "pseudoWeather": "fairylock",
+      "target": "all",
+      "scripted": true
+    },
+    "fairywind": {
+      "num": 584,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "target": "normal"
+    },
+    "fakeout": {
+      "num": 252,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "volatileStatus": "flinch" },
+      "target": "normal",
+      "scripted": true
+    },
+    "faketears": {
+      "num": 313,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "boosts": { "spd": -2 },
+      "target": "normal"
+    },
+    "falsesurrender": {
+      "num": 793,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "falseswipe": {
+      "num": 206,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "featherdance": {
+      "num": 297,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "dance": 1,
+        "allyanim": 1,
+        "metronome": 1
+      },
+      "boosts": { "atk": -2 },
+      "target": "normal"
+    },
+    "feint": {
+      "num": 364,
+      "category": "Physical",
+      "flags": { "mirror": 1, "noassist": 1, "failcopycat": 1 },
+      "target": "normal"
+    },
+    "feintattack": {
+      "num": 185,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "fellstinger": {
+      "num": 565,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "fierydance": {
+      "num": 552,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "dance": 1, "metronome": 1 },
+      "secondary": { "chance": 50, "self": { "boosts": { "spa": 1 } } },
+      "target": "normal"
+    },
+    "fierywrath": {
+      "num": 822,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "flinch" },
+      "target": "allAdjacentFoes"
+    },
+    "finalgambit": {
+      "num": 515,
+      "selfdestruct": "ifHit",
+      "category": "Special",
+      "flags": { "protect": 1, "metronome": 1, "noparentalbond": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "fireblast": {
+      "num": 126,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "normal"
+    },
+    "firefang": {
+      "num": 424,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "secondaries": [
+        { "chance": 10, "status": "brn" },
+        { "chance": 10, "volatileStatus": "flinch" }
+      ],
+      "target": "normal"
+    },
+    "firelash": {
+      "num": 680,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "firepledge": {
+      "num": 519,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1, "pledgecombo": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "firepunch": {
+      "num": 7,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "normal"
+    },
+    "firespin": {
+      "num": 83,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "firstimpression": {
+      "num": 660,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "fishiousrend": {
+      "num": 755,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "fissure": {
+      "num": 90,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "ohko": true,
+      "target": "normal"
+    },
+    "flail": {
+      "num": 175,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "flameburst": {
+      "num": 481,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "flamecharge": {
+      "num": 488,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "self": { "boosts": { "spe": 1 } } },
+      "target": "normal"
+    },
+    "flamethrower": {
+      "num": 53,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "normal"
+    },
+    "flamewheel": {
+      "num": 172,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "defrost": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "normal"
+    },
+    "flareblitz": {
+      "num": 394,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "defrost": 1, "metronome": 1 },
+      "recoil": [33, 100],
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "normal"
+    },
+    "flash": {
+      "num": 148,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "accuracy": -1 },
+      "target": "normal"
+    },
+    "flashcannon": {
+      "num": 430,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "flatter": {
+      "num": 260,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "volatileStatus": "confusion",
+      "boosts": { "spa": 1 },
+      "target": "normal"
+    },
+    "fleurcannon": {
+      "num": 705,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "self": { "boosts": { "spa": -2 } },
+      "target": "normal"
+    },
+    "fling": {
+      "num": 374,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "allyanim": 1, "metronome": 1, "noparentalbond": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "flipturn": {
+      "num": 812,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "selfSwitch": true,
+      "target": "normal"
+    },
+    "floatyfall": {
+      "num": 731,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "gravity": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "floralhealing": {
+      "num": 666,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "heal": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "flowershield": {
+      "num": 579,
+      "category": "Status",
+      "flags": { "distance": 1, "metronome": 1 },
+      "target": "all",
+      "scripted": true
+    },
+    "fly": {
+      "num": 19,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "gravity": 1,
+        "distance": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failinstruct": 1
+      },
+      "target": "any",
+      "scripted": true
+    },
+    "flyingpress": {
+      "num": 560,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "gravity": 1,
+        "distance": 1,
+        "nonsky": 1,
+        "metronome": 1,
+        "minimize": 1
+      },
+      "target": "any",
+      "scripted": true
+    },
+    "focusblast": {
+      "num": 411,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 10, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "focusenergy": {
+      "num": 116,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "volatileStatus": "focusenergy",
+      "target": "self",
+      "scripted": true
+    },
+    "focuspunch": {
+      "num": 264,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "punch": 1,
+        "failmefirst": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "followme": {
+      "num": 266,
+      "category": "Status",
+      "flags": { "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "followme",
+      "target": "self",
+      "scripted": true
+    },
+    "forcepalm": {
+      "num": 395,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "normal"
+    },
+    "foresight": {
+      "num": 193,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "volatileStatus": "foresight",
+      "target": "normal",
+      "scripted": true
+    },
+    "forestscurse": {
+      "num": 571,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "foulplay": {
+      "num": 492,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "freezedry": {
+      "num": 573,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "frz" },
+      "target": "normal",
+      "scripted": true
+    },
+    "freezeshock": {
+      "num": 553,
+      "category": "Physical",
+      "flags": { "charge": 1, "protect": 1, "mirror": 1, "nosleeptalk": 1, "failinstruct": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "normal",
+      "scripted": true
+    },
+    "freezingglare": {
+      "num": 821,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 10, "status": "frz" },
+      "target": "normal"
+    },
+    "freezyfrost": {
+      "num": 739,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "frenzyplant": {
+      "num": 338,
+      "category": "Special",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "frostbreath": {
+      "num": 524,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "willCrit": true,
+      "target": "normal"
+    },
+    "frustration": {
+      "num": 218,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "furyattack": {
+      "num": 31,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "furycutter": {
+      "num": 210,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "furyswipes": {
+      "num": 154,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "fusionbolt": {
+      "num": 559,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "fusionflare": {
+      "num": 558,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "defrost": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "futuresight": {
+      "num": 248,
+      "category": "Special",
+      "flags": { "metronome": 1, "futuremove": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "gastroacid": {
+      "num": 380,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "volatileStatus": "gastroacid",
+      "target": "normal",
+      "scripted": true
+    },
+    "geargrind": {
+      "num": 544,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 2,
+      "target": "normal"
+    },
+    "gearup": {
+      "num": 674,
+      "category": "Status",
+      "flags": { "snatch": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "allySide",
+      "scripted": true
+    },
+    "genesissupernova": {
+      "num": 703,
+      "category": "Special",
+      "flags": {},
+      "secondary": { "chance": 100, "self": {} },
+      "target": "normal",
+      "scripted": true
+    },
+    "geomancy": {
+      "num": 601,
+      "category": "Status",
+      "flags": { "charge": 1, "nonsky": 1, "metronome": 1, "nosleeptalk": 1, "failinstruct": 1 },
+      "boosts": { "spa": 2, "spd": 2, "spe": 2 },
+      "target": "self",
+      "scripted": true
+    },
+    "gigadrain": {
+      "num": 202,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "drain": [1, 2],
+      "target": "normal"
+    },
+    "gigaimpact": {
+      "num": 416,
+      "category": "Physical",
+      "flags": { "contact": 1, "recharge": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "gigavolthavoc": { "num": 646, "category": "Physical", "flags": {}, "target": "normal" },
+    "glaciallance": {
+      "num": 824,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "glaciate": {
+      "num": 549,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spe": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "glare": {
+      "num": 137,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "par",
+      "target": "normal"
+    },
+    "glitzyglow": {
+      "num": 736,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "self": { "sideCondition": "lightscreen" },
+      "target": "normal"
+    },
+    "grassknot": {
+      "num": 447,
+      "category": "Special",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "grasspledge": {
+      "num": 520,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1, "pledgecombo": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "grasswhistle": {
+      "num": 320,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "metronome": 1
+      },
+      "status": "slp",
+      "target": "normal"
+    },
+    "grassyglide": {
+      "num": 803,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "grassyterrain": {
+      "num": 580,
+      "category": "Status",
+      "flags": { "nonsky": 1, "metronome": 1 },
+      "terrain": "grassyterrain",
+      "target": "all",
+      "scripted": true
+    },
+    "gravapple": {
+      "num": 788,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "boosts": { "def": -1 } },
+      "target": "normal",
+      "scripted": true
+    },
+    "gravity": {
+      "num": 356,
+      "category": "Status",
+      "flags": { "nonsky": 1, "metronome": 1 },
+      "pseudoWeather": "gravity",
+      "target": "all",
+      "scripted": true
+    },
+    "growl": {
+      "num": 45,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "metronome": 1
+      },
+      "boosts": { "atk": -1 },
+      "target": "allAdjacentFoes"
+    },
+    "growth": {
+      "num": 74,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "atk": 1, "spa": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "grudge": {
+      "num": 288,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "metronome": 1 },
+      "volatileStatus": "grudge",
+      "target": "self",
+      "scripted": true
+    },
+    "guardianofalola": {
+      "num": 698,
+      "category": "Special",
+      "flags": {},
+      "target": "normal",
+      "scripted": true
+    },
+    "guardsplit": {
+      "num": 470,
+      "category": "Status",
+      "flags": { "protect": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "guardswap": {
+      "num": 385,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "guillotine": {
+      "num": 12,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "ohko": true,
+      "target": "normal"
+    },
+    "gunkshot": {
+      "num": 441,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "psn" },
+      "target": "normal"
+    },
+    "gust": {
+      "num": 16,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "distance": 1, "metronome": 1, "wind": 1 },
+      "target": "any"
+    },
+    "gyroball": {
+      "num": 360,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "hail": {
+      "num": 258,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "weather": "hail",
+      "target": "all"
+    },
+    "hammerarm": {
+      "num": 359,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "self": { "boosts": { "spe": -1 } },
+      "target": "normal"
+    },
+    "happyhour": {
+      "num": 603,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "target": "allySide",
+      "scripted": true
+    },
+    "harden": {
+      "num": 106,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 1 },
+      "target": "self"
+    },
+    "haze": {
+      "num": 114,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "metronome": 1 },
+      "target": "all",
+      "scripted": true
+    },
+    "headbutt": {
+      "num": 29,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "headcharge": {
+      "num": 543,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [1, 4],
+      "target": "normal"
+    },
+    "headlongrush": {
+      "num": 838,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "self": { "boosts": { "def": -1, "spd": -1 } },
+      "target": "normal"
+    },
+    "headsmash": {
+      "num": 457,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [1, 2],
+      "target": "normal"
+    },
+    "healbell": {
+      "num": 215,
+      "category": "Status",
+      "flags": { "snatch": 1, "sound": 1, "distance": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "allyTeam",
+      "scripted": true
+    },
+    "healblock": {
+      "num": 377,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "healblock",
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "healingwish": {
+      "num": 361,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "selfdestruct": "ifHit",
+      "slotCondition": "healingwish",
+      "target": "self",
+      "scripted": true
+    },
+    "healorder": {
+      "num": 456,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "heal": [1, 2],
+      "target": "self"
+    },
+    "healpulse": {
+      "num": 505,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "distance": 1,
+        "heal": 1,
+        "allyanim": 1,
+        "metronome": 1,
+        "pulse": 1
+      },
+      "target": "any",
+      "scripted": true
+    },
+    "heartstamp": {
+      "num": 531,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "heartswap": {
+      "num": 391,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "heatcrash": {
+      "num": 535,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "nonsky": 1,
+        "metronome": 1,
+        "minimize": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "heatwave": {
+      "num": 257,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "allAdjacentFoes"
+    },
+    "heavyslam": {
+      "num": 484,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "nonsky": 1,
+        "metronome": 1,
+        "minimize": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "helpinghand": {
+      "num": 270,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "helpinghand",
+      "target": "adjacentAlly",
+      "scripted": true
+    },
+    "hex": {
+      "num": 506,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "hiddenpower": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "hiddenpowerbug": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerdark": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerdragon": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerelectric": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerfighting": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerfire": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerflying": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerghost": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowergrass": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerground": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerice": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerpoison": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerpsychic": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerrock": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowersteel": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "hiddenpowerwater": {
+      "num": 237,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "highhorsepower": {
+      "num": 667,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "highjumpkick": {
+      "num": 136,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "gravity": 1, "metronome": 1 },
+      "hasCrashDamage": true,
+      "target": "normal",
+      "scripted": true
+    },
+    "holdback": {
+      "num": 610,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "holdhands": {
+      "num": 607,
+      "category": "Status",
+      "flags": {
+        "bypasssub": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "adjacentAlly"
+    },
+    "honeclaws": {
+      "num": 468,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "atk": 1, "accuracy": 1 },
+      "target": "self"
+    },
+    "hornattack": {
+      "num": 30,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "horndrill": {
+      "num": 32,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "ohko": true,
+      "target": "normal"
+    },
+    "hornleech": {
+      "num": 532,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "drain": [1, 2],
+      "target": "normal"
+    },
+    "howl": {
+      "num": 336,
+      "category": "Status",
+      "flags": { "snatch": 1, "sound": 1, "metronome": 1 },
+      "boosts": { "atk": 1 },
+      "target": "allies"
+    },
+    "hurricane": {
+      "num": 542,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "distance": 1, "metronome": 1, "wind": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "confusion" },
+      "target": "any",
+      "scripted": true
+    },
+    "hydrocannon": {
+      "num": 308,
+      "category": "Special",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "hydropump": {
+      "num": 56,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "hydrovortex": { "num": 642, "category": "Physical", "flags": {}, "target": "normal" },
+    "hyperbeam": {
+      "num": 63,
+      "category": "Special",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "hyperfang": {
+      "num": 158,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "secondary": { "chance": 10, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "hyperspacefury": {
+      "num": 621,
+      "category": "Physical",
+      "flags": { "mirror": 1, "bypasssub": 1 },
+      "self": { "boosts": { "def": -1 } },
+      "target": "normal",
+      "scripted": true
+    },
+    "hyperspacehole": {
+      "num": 593,
+      "category": "Special",
+      "flags": { "mirror": 1, "bypasssub": 1 },
+      "target": "normal"
+    },
+    "hypervoice": {
+      "num": 304,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "hypnosis": {
+      "num": 95,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "slp",
+      "target": "normal"
+    },
+    "iceball": {
+      "num": 301,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "failinstruct": 1,
+        "bullet": 1,
+        "noparentalbond": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "icebeam": {
+      "num": 58,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "frz" },
+      "target": "normal"
+    },
+    "iceburn": {
+      "num": 554,
+      "category": "Special",
+      "flags": { "charge": 1, "protect": 1, "mirror": 1, "nosleeptalk": 1, "failinstruct": 1 },
+      "secondary": { "chance": 30, "status": "brn" },
+      "target": "normal",
+      "scripted": true
+    },
+    "icefang": {
+      "num": 423,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "secondaries": [
+        { "chance": 10, "status": "frz" },
+        { "chance": 10, "volatileStatus": "flinch" }
+      ],
+      "target": "normal"
+    },
+    "icehammer": {
+      "num": 665,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "self": { "boosts": { "spe": -1 } },
+      "target": "normal"
+    },
+    "icepunch": {
+      "num": 8,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "frz" },
+      "target": "normal"
+    },
+    "iceshard": {
+      "num": 420,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "iciclecrash": {
+      "num": 556,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "iciclespear": {
+      "num": 333,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "icywind": {
+      "num": 196,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "secondary": { "chance": 100, "boosts": { "spe": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "imprison": {
+      "num": 286,
+      "category": "Status",
+      "flags": { "snatch": 1, "bypasssub": 1, "metronome": 1, "mustpressure": 1 },
+      "volatileStatus": "imprison",
+      "target": "self",
+      "scripted": true
+    },
+    "incinerate": {
+      "num": 510,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "infernalparade": {
+      "num": 844,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "brn" },
+      "target": "normal",
+      "scripted": true
+    },
+    "inferno": {
+      "num": 517,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "status": "brn" },
+      "target": "normal"
+    },
+    "infernooverdrive": { "num": 640, "category": "Physical", "flags": {}, "target": "normal" },
+    "infestation": {
+      "num": 611,
+      "category": "Special",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "ingrain": {
+      "num": 275,
+      "category": "Status",
+      "flags": { "snatch": 1, "nonsky": 1, "metronome": 1 },
+      "volatileStatus": "ingrain",
+      "target": "self",
+      "scripted": true
+    },
+    "instruct": {
+      "num": 689,
+      "category": "Status",
+      "flags": { "protect": 1, "bypasssub": 1, "allyanim": 1, "failinstruct": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "iondeluge": {
+      "num": 569,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "pseudoWeather": "iondeluge",
+      "target": "all",
+      "scripted": true
+    },
+    "irondefense": {
+      "num": 334,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 2 },
+      "target": "self"
+    },
+    "ironhead": {
+      "num": 442,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "irontail": {
+      "num": 231,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "jawlock": {
+      "num": 746,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "judgment": {
+      "num": 449,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "jumpkick": {
+      "num": 26,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "gravity": 1, "metronome": 1 },
+      "hasCrashDamage": true,
+      "target": "normal",
+      "scripted": true
+    },
+    "junglehealing": {
+      "num": 816,
+      "category": "Status",
+      "flags": { "heal": 1, "bypasssub": 1, "allyanim": 1 },
+      "target": "allies",
+      "scripted": true
+    },
+    "karatechop": {
+      "num": 2,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "kinesis": {
+      "num": 134,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "accuracy": -1 },
+      "target": "normal"
+    },
+    "kingsshield": {
+      "num": 588,
+      "category": "Status",
+      "flags": { "noassist": 1, "failcopycat": 1, "failinstruct": 1 },
+      "volatileStatus": "kingsshield",
+      "target": "self",
+      "scripted": true
+    },
+    "knockoff": {
+      "num": 282,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "landswrath": {
+      "num": 616,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "laserfocus": {
+      "num": 673,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "volatileStatus": "laserfocus",
+      "target": "self",
+      "scripted": true
+    },
+    "lashout": {
+      "num": 808,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "lastresort": {
+      "num": 387,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "lavaplume": {
+      "num": 436,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "brn" },
+      "target": "allAdjacent"
+    },
+    "leafage": {
+      "num": 670,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "leafblade": {
+      "num": 348,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "leafstorm": {
+      "num": 437,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "boosts": { "spa": -2 } },
+      "target": "normal"
+    },
+    "leaftornado": {
+      "num": 536,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 50, "boosts": { "accuracy": -1 } },
+      "target": "normal"
+    },
+    "leechlife": {
+      "num": 141,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "drain": [1, 2],
+      "target": "normal"
+    },
+    "leechseed": {
+      "num": 73,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "leechseed",
+      "target": "normal",
+      "scripted": true
+    },
+    "leer": {
+      "num": 43,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "def": -1 },
+      "target": "allAdjacentFoes"
+    },
+    "letssnuggleforever": {
+      "num": 726,
+      "category": "Physical",
+      "flags": { "contact": 1 },
+      "target": "normal"
+    },
+    "lick": {
+      "num": 122,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "normal"
+    },
+    "lifedew": {
+      "num": 791,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "bypasssub": 1 },
+      "heal": [1, 4],
+      "target": "allies"
+    },
+    "lightofruin": {
+      "num": 617,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "recoil": [1, 2],
+      "target": "normal"
+    },
+    "lightscreen": {
+      "num": 113,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "sideCondition": "lightscreen",
+      "target": "allySide",
+      "scripted": true
+    },
+    "lightthatburnsthesky": {
+      "num": 723,
+      "category": "Special",
+      "flags": {},
+      "target": "normal",
+      "scripted": true
+    },
+    "liquidation": {
+      "num": 710,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "lockon": {
+      "num": 199,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "lovelykiss": {
+      "num": 142,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "slp",
+      "target": "normal"
+    },
+    "lowkick": {
+      "num": 67,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "lowsweep": {
+      "num": 490,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spe": -1 } },
+      "target": "normal"
+    },
+    "luckychant": {
+      "num": 381,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "sideCondition": "luckychant",
+      "target": "allySide",
+      "scripted": true
+    },
+    "lunarblessing": {
+      "num": 849,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "target": "allies",
+      "scripted": true
+    },
+    "lunardance": {
+      "num": 461,
+      "category": "Status",
+      "flags": { "snatch": 1, "dance": 1, "heal": 1, "metronome": 1 },
+      "selfdestruct": "ifHit",
+      "slotCondition": "lunardance",
+      "target": "self",
+      "scripted": true
+    },
+    "lunge": {
+      "num": 679,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "atk": -1 } },
+      "target": "normal"
+    },
+    "lusterpurge": {
+      "num": 295,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 50, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "machpunch": {
+      "num": 183,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "magicalleaf": {
+      "num": 345,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "magiccoat": {
+      "num": 277,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "volatileStatus": "magiccoat",
+      "target": "self",
+      "scripted": true
+    },
+    "magicpowder": {
+      "num": 750,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "allyanim": 1,
+        "metronome": 1,
+        "powder": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "magicroom": {
+      "num": 478,
+      "category": "Status",
+      "flags": { "mirror": 1, "metronome": 1 },
+      "pseudoWeather": "magicroom",
+      "target": "all",
+      "scripted": true
+    },
+    "magmastorm": {
+      "num": 463,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "magnetbomb": {
+      "num": 443,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "target": "normal"
+    },
+    "magneticflux": {
+      "num": 602,
+      "category": "Status",
+      "flags": { "snatch": 1, "distance": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "allySide",
+      "scripted": true
+    },
+    "magnetrise": {
+      "num": 393,
+      "category": "Status",
+      "flags": { "snatch": 1, "gravity": 1, "metronome": 1 },
+      "volatileStatus": "magnetrise",
+      "target": "self",
+      "scripted": true
+    },
+    "magnitude": {
+      "num": 222,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "target": "allAdjacent",
+      "scripted": true
+    },
+    "maliciousmoonsault": {
+      "num": 696,
+      "category": "Physical",
+      "flags": { "contact": 1, "minimize": 1 },
+      "target": "normal"
+    },
+    "matblock": {
+      "num": 561,
+      "category": "Status",
+      "flags": { "snatch": 1, "nonsky": 1, "noassist": 1, "failcopycat": 1 },
+      "sideCondition": "matblock",
+      "target": "allySide",
+      "scripted": true
+    },
+    "maxairstream": {
+      "num": 766,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxdarkness": {
+      "num": 772,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxflare": {
+      "num": 757,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxflutterby": {
+      "num": 758,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxgeyser": {
+      "num": 765,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxguard": {
+      "num": 743,
+      "category": "Status",
+      "flags": {},
+      "volatileStatus": "maxguard",
+      "target": "self",
+      "scripted": true
+    },
+    "maxhailstorm": {
+      "num": 763,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxknuckle": {
+      "num": 761,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxlightning": {
+      "num": 759,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxmindstorm": {
+      "num": 769,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxooze": {
+      "num": 764,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxovergrowth": {
+      "num": 773,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxphantasm": {
+      "num": 762,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxquake": {
+      "num": 771,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxrockfall": {
+      "num": 770,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxstarfall": {
+      "num": 767,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxsteelspike": {
+      "num": 774,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxstrike": {
+      "num": 760,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "maxwyrmwind": {
+      "num": 768,
+      "category": "Physical",
+      "flags": {},
+      "self": {},
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "meanlook": {
+      "num": 212,
+      "category": "Status",
+      "flags": { "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "meditate": {
+      "num": 96,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "atk": 1 },
+      "target": "self"
+    },
+    "mefirst": {
+      "num": 382,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "bypasssub": 1,
+        "failencore": 1,
+        "failmefirst": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "adjacentFoe",
+      "scripted": true
+    },
+    "megadrain": {
+      "num": 72,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "drain": [1, 2],
+      "target": "normal"
+    },
+    "megahorn": {
+      "num": 224,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "megakick": {
+      "num": 25,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "megapunch": {
+      "num": 5,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "memento": {
+      "num": 262,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "atk": -2, "spa": -2 },
+      "selfdestruct": "ifHit",
+      "target": "normal"
+    },
+    "menacingmoonrazemaelstrom": {
+      "num": 725,
+      "category": "Special",
+      "flags": {},
+      "target": "normal"
+    },
+    "metalburst": {
+      "num": 368,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "failmefirst": 1 },
+      "target": "scripted",
+      "scripted": true
+    },
+    "metalclaw": {
+      "num": 232,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "self": { "boosts": { "atk": 1 } } },
+      "target": "normal"
+    },
+    "metalsound": {
+      "num": 319,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "allyanim": 1,
+        "metronome": 1
+      },
+      "boosts": { "spd": -2 },
+      "target": "normal"
+    },
+    "meteorassault": {
+      "num": 794,
+      "category": "Physical",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "failinstruct": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "meteorbeam": {
+      "num": 800,
+      "category": "Special",
+      "flags": { "charge": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "meteormash": {
+      "num": 309,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "self": { "boosts": { "atk": 1 } } },
+      "target": "normal"
+    },
+    "metronome": {
+      "num": 118,
+      "category": "Status",
+      "flags": {
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "self",
+      "scripted": true
+    },
+    "milkdrink": {
+      "num": 208,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "heal": [1, 2],
+      "target": "self"
+    },
+    "mimic": {
+      "num": 102,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "bypasssub": 1,
+        "allyanim": 1,
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failmimic": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "mindblown": {
+      "num": 720,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "mindBlownRecoil": true,
+      "target": "allAdjacent",
+      "scripted": true
+    },
+    "mindreader": {
+      "num": 170,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "minimize": {
+      "num": 107,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "volatileStatus": "minimize",
+      "boosts": { "evasion": 2 },
+      "target": "self",
+      "scripted": true
+    },
+    "miracleeye": {
+      "num": 357,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "volatileStatus": "miracleeye",
+      "target": "normal",
+      "scripted": true
+    },
+    "mirrorcoat": {
+      "num": 243,
+      "category": "Special",
+      "flags": { "protect": 1, "failmefirst": 1, "noassist": 1, "failcopycat": 1 },
+      "target": "scripted",
+      "scripted": true
+    },
+    "mirrormove": {
+      "num": 119,
+      "category": "Status",
+      "flags": {
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "mirrorshot": {
+      "num": 429,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "boosts": { "accuracy": -1 } },
+      "target": "normal"
+    },
+    "mist": {
+      "num": 54,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "sideCondition": "mist",
+      "target": "allySide",
+      "scripted": true
+    },
+    "mistball": {
+      "num": 296,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 50, "boosts": { "spa": -1 } },
+      "target": "normal"
+    },
+    "mistyexplosion": {
+      "num": 802,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "selfdestruct": "always",
+      "target": "allAdjacent",
+      "scripted": true
+    },
+    "mistyterrain": {
+      "num": 581,
+      "category": "Status",
+      "flags": { "nonsky": 1, "metronome": 1 },
+      "terrain": "mistyterrain",
+      "target": "all",
+      "scripted": true
+    },
+    "moonblast": {
+      "num": 585,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "boosts": { "spa": -1 } },
+      "target": "normal"
+    },
+    "moongeistbeam": {
+      "num": 714,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "moonlight": {
+      "num": 236,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "morningsun": {
+      "num": 234,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "mountaingale": {
+      "num": 836,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "mudbomb": {
+      "num": 426,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 30, "boosts": { "accuracy": -1 } },
+      "target": "normal"
+    },
+    "muddywater": {
+      "num": 330,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "boosts": { "accuracy": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "mudshot": {
+      "num": 341,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spe": -1 } },
+      "target": "normal"
+    },
+    "mudslap": {
+      "num": 189,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "accuracy": -1 } },
+      "target": "normal"
+    },
+    "mudsport": {
+      "num": 300,
+      "category": "Status",
+      "flags": { "nonsky": 1, "metronome": 1 },
+      "pseudoWeather": "mudsport",
+      "target": "all",
+      "scripted": true
+    },
+    "multiattack": {
+      "num": 718,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "mysticalfire": {
+      "num": 595,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spa": -1 } },
+      "target": "normal"
+    },
+    "mysticalpower": {
+      "num": 832,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "self": { "boosts": { "spa": 1 } } },
+      "target": "normal"
+    },
+    "nastyplot": {
+      "num": 417,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "spa": 2 },
+      "target": "self"
+    },
+    "naturalgift": {
+      "num": 363,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "naturepower": {
+      "num": 267,
+      "category": "Status",
+      "flags": {
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "naturesmadness": {
+      "num": 717,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "needlearm": {
+      "num": 302,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "neverendingnightmare": { "num": 636, "category": "Physical", "flags": {}, "target": "normal" },
+    "nightdaze": {
+      "num": 539,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 40, "boosts": { "accuracy": -1 } },
+      "target": "normal"
+    },
+    "nightmare": {
+      "num": 171,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "nightmare",
+      "target": "normal",
+      "scripted": true
+    },
+    "nightshade": {
+      "num": 101,
+      "damage": "level",
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "nightslash": {
+      "num": 400,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "nobleroar": {
+      "num": 568,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "metronome": 1
+      },
+      "boosts": { "atk": -1, "spa": -1 },
+      "target": "normal"
+    },
+    "noretreat": {
+      "num": 748,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "volatileStatus": "noretreat",
+      "boosts": { "atk": 1, "def": 1, "spa": 1, "spd": 1, "spe": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "nuzzle": {
+      "num": 609,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "status": "par" },
+      "target": "normal"
+    },
+    "oblivionwing": {
+      "num": 613,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "distance": 1, "heal": 1, "metronome": 1 },
+      "drain": [3, 4],
+      "target": "any"
+    },
+    "obstruct": {
+      "num": 792,
+      "category": "Status",
+      "flags": { "failinstruct": 1 },
+      "volatileStatus": "obstruct",
+      "target": "self",
+      "scripted": true
+    },
+    "oceanicoperetta": { "num": 697, "category": "Special", "flags": {}, "target": "normal" },
+    "octazooka": {
+      "num": 190,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 50, "boosts": { "accuracy": -1 } },
+      "target": "normal"
+    },
+    "octolock": {
+      "num": 753,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "octolock",
+      "target": "normal",
+      "scripted": true
+    },
+    "odorsleuth": {
+      "num": 316,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "bypasssub": 1,
+        "allyanim": 1,
+        "metronome": 1
+      },
+      "volatileStatus": "foresight",
+      "target": "normal",
+      "scripted": true
+    },
+    "ominouswind": {
+      "num": 466,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": {
+        "chance": 10,
+        "self": { "boosts": { "atk": 1, "def": 1, "spa": 1, "spd": 1, "spe": 1 } }
+      },
+      "target": "normal"
+    },
+    "originpulse": {
+      "num": 618,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "pulse": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "outrage": {
+      "num": 200,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "failinstruct": 1 },
+      "self": { "volatileStatus": "lockedmove" },
+      "target": "randomNormal"
+    },
+    "overdrive": {
+      "num": 786,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "overheat": {
+      "num": 315,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "boosts": { "spa": -2 } },
+      "target": "normal"
+    },
+    "painsplit": {
+      "num": 220,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "paraboliccharge": {
+      "num": 570,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "drain": [1, 2],
+      "target": "allAdjacent"
+    },
+    "partingshot": {
+      "num": 575,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "metronome": 1
+      },
+      "selfSwitch": true,
+      "target": "normal",
+      "scripted": true
+    },
+    "payback": {
+      "num": 371,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "payday": {
+      "num": 6,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "peck": {
+      "num": 64,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "distance": 1, "metronome": 1 },
+      "target": "any"
+    },
+    "perishsong": {
+      "num": 195,
+      "category": "Status",
+      "flags": { "sound": 1, "distance": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "all",
+      "scripted": true
+    },
+    "petalblizzard": {
+      "num": 572,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "target": "allAdjacent"
+    },
+    "petaldance": {
+      "num": 80,
+      "category": "Special",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "dance": 1,
+        "metronome": 1,
+        "failinstruct": 1
+      },
+      "self": { "volatileStatus": "lockedmove" },
+      "target": "randomNormal"
+    },
+    "phantomforce": {
+      "num": 566,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "photongeyser": {
+      "num": 722,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "pikapapow": {
+      "num": 732,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "pinmissile": {
+      "num": 42,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "plasmafists": {
+      "num": 721,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1 },
+      "pseudoWeather": "iondeluge",
+      "target": "normal"
+    },
+    "playnice": {
+      "num": 589,
+      "category": "Status",
+      "flags": { "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "boosts": { "atk": -1 },
+      "target": "normal"
+    },
+    "playrough": {
+      "num": 583,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "atk": -1 } },
+      "target": "normal"
+    },
+    "pluck": {
+      "num": 365,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "distance": 1, "metronome": 1 },
+      "target": "any",
+      "scripted": true
+    },
+    "poisonfang": {
+      "num": 305,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "secondary": { "chance": 50, "status": "tox" },
+      "target": "normal"
+    },
+    "poisongas": {
+      "num": 139,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "psn",
+      "target": "allAdjacentFoes"
+    },
+    "poisonjab": {
+      "num": 398,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "psn" },
+      "target": "normal"
+    },
+    "poisonpowder": {
+      "num": 77,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1, "powder": 1 },
+      "status": "psn",
+      "target": "normal"
+    },
+    "poisonsting": {
+      "num": 40,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "psn" },
+      "target": "normal"
+    },
+    "poisontail": {
+      "num": 342,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "secondary": { "chance": 10, "status": "psn" },
+      "target": "normal"
+    },
+    "pollenpuff": {
+      "num": 676,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "allyanim": 1, "metronome": 1, "bullet": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "poltergeist": {
+      "num": 809,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "pound": {
+      "num": 1,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "powder": {
+      "num": 600,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "bypasssub": 1,
+        "metronome": 1,
+        "powder": 1
+      },
+      "volatileStatus": "powder",
+      "target": "normal",
+      "scripted": true
+    },
+    "powdersnow": {
+      "num": 181,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "frz" },
+      "target": "allAdjacentFoes"
+    },
+    "powergem": {
+      "num": 408,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "powershift": {
+      "num": 829,
+      "category": "Status",
+      "flags": { "snatch": 1 },
+      "volatileStatus": "powershift",
+      "target": "self",
+      "scripted": true
+    },
+    "powersplit": {
+      "num": 471,
+      "category": "Status",
+      "flags": { "protect": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "powerswap": {
+      "num": 384,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "powertrick": {
+      "num": 379,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "volatileStatus": "powertrick",
+      "target": "self",
+      "scripted": true
+    },
+    "powertrip": {
+      "num": 681,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "poweruppunch": {
+      "num": 612,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "self": { "boosts": { "atk": 1 } } },
+      "target": "normal"
+    },
+    "powerwhip": {
+      "num": 438,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "precipiceblades": {
+      "num": 619,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "present": {
+      "num": 217,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "prismaticlaser": {
+      "num": 711,
+      "category": "Special",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "protect": {
+      "num": 182,
+      "category": "Status",
+      "flags": { "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "protect",
+      "target": "self",
+      "scripted": true
+    },
+    "psybeam": {
+      "num": 60,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "volatileStatus": "confusion" },
+      "target": "normal"
+    },
+    "psychic": {
+      "num": 94,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "psychicfangs": {
+      "num": 706,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "psychicterrain": {
+      "num": 678,
+      "category": "Status",
+      "flags": { "nonsky": 1, "metronome": 1 },
+      "terrain": "psychicterrain",
+      "target": "all",
+      "scripted": true
+    },
+    "psychoboost": {
+      "num": 354,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "boosts": { "spa": -2 } },
+      "target": "normal"
+    },
+    "psychocut": {
+      "num": 427,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "psychoshift": {
+      "num": 375,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": {},
+      "target": "normal",
+      "scripted": true
+    },
+    "psychup": {
+      "num": 244,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "psyshieldbash": {
+      "num": 828,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "self": { "boosts": { "def": 1 } } },
+      "target": "normal"
+    },
+    "psyshock": {
+      "num": 473,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "psystrike": {
+      "num": 540,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "psywave": {
+      "num": 149,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "pulverizingpancake": {
+      "num": 701,
+      "category": "Physical",
+      "flags": { "contact": 1 },
+      "target": "normal"
+    },
+    "punishment": {
+      "num": 386,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "purify": {
+      "num": 685,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "heal": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "pursuit": {
+      "num": 228,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "pyroball": {
+      "num": 780,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "defrost": 1, "bullet": 1 },
+      "secondary": { "chance": 10, "status": "brn" },
+      "target": "normal"
+    },
+    "quash": {
+      "num": 511,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "quickattack": {
+      "num": 98,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "quickguard": {
+      "num": 501,
+      "category": "Status",
+      "flags": { "snatch": 1 },
+      "sideCondition": "quickguard",
+      "target": "allySide",
+      "scripted": true
+    },
+    "quiverdance": {
+      "num": 483,
+      "category": "Status",
+      "flags": { "snatch": 1, "dance": 1, "metronome": 1 },
+      "boosts": { "spa": 1, "spd": 1, "spe": 1 },
+      "target": "self"
+    },
+    "rage": {
+      "num": 99,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "volatileStatus": "rage" },
+      "target": "normal",
+      "scripted": true
+    },
+    "ragepowder": {
+      "num": 476,
+      "category": "Status",
+      "flags": { "noassist": 1, "failcopycat": 1, "powder": 1 },
+      "volatileStatus": "ragepowder",
+      "target": "self",
+      "scripted": true
+    },
+    "ragingfury": {
+      "num": 833,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1 },
+      "self": { "volatileStatus": "lockedmove" },
+      "target": "randomNormal"
+    },
+    "raindance": {
+      "num": 240,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "weather": "RainDance",
+      "target": "all"
+    },
+    "rapidspin": {
+      "num": 229,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "self": { "boosts": { "spe": 1 } } },
+      "target": "normal",
+      "scripted": true
+    },
+    "razorleaf": {
+      "num": 75,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "critRatio": 2,
+      "target": "allAdjacentFoes"
+    },
+    "razorshell": {
+      "num": 534,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "secondary": { "chance": 50, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "razorwind": {
+      "num": 13,
+      "category": "Special",
+      "flags": {
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "failinstruct": 1
+      },
+      "critRatio": 2,
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "recover": {
+      "num": 105,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "heal": [1, 2],
+      "target": "self"
+    },
+    "recycle": {
+      "num": 278,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "reflect": {
+      "num": 115,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "sideCondition": "reflect",
+      "target": "allySide",
+      "scripted": true
+    },
+    "reflecttype": {
+      "num": 513,
+      "category": "Status",
+      "flags": { "protect": 1, "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "refresh": {
+      "num": 287,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "relicsong": {
+      "num": 547,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1 },
+      "secondary": { "chance": 10, "status": "slp" },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "rest": {
+      "num": 156,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "retaliate": {
+      "num": 514,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "return": {
+      "num": 216,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "revelationdance": {
+      "num": 686,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "dance": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "revenge": {
+      "num": 279,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "reversal": {
+      "num": 179,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "risingvoltage": {
+      "num": 804,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "roar": {
+      "num": 46,
+      "category": "Status",
+      "flags": {
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "allyanim": 1,
+        "metronome": 1,
+        "noassist": 1,
+        "failcopycat": 1
+      },
+      "forceSwitch": true,
+      "target": "normal"
+    },
+    "roaroftime": {
+      "num": 459,
+      "category": "Special",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "rockblast": {
+      "num": 350,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "rockclimb": {
+      "num": 431,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "confusion" },
+      "target": "normal"
+    },
+    "rockpolish": {
+      "num": 397,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "spe": 2 },
+      "target": "self"
+    },
+    "rockslide": {
+      "num": 157,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "allAdjacentFoes"
+    },
+    "rocksmash": {
+      "num": 249,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 50, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "rockthrow": {
+      "num": 88,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "rocktomb": {
+      "num": 317,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spe": -1 } },
+      "target": "normal"
+    },
+    "rockwrecker": {
+      "num": 439,
+      "category": "Physical",
+      "flags": { "recharge": 1, "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "self": { "volatileStatus": "mustrecharge" },
+      "target": "normal"
+    },
+    "roleplay": {
+      "num": 272,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "rollingkick": {
+      "num": 27,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "rollout": {
+      "num": 205,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "failinstruct": 1,
+        "noparentalbond": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "roost": {
+      "num": 355,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "heal": [1, 2],
+      "self": { "volatileStatus": "roost" },
+      "target": "self",
+      "scripted": true
+    },
+    "rototiller": {
+      "num": 563,
+      "category": "Status",
+      "flags": { "distance": 1, "nonsky": 1, "metronome": 1 },
+      "target": "all",
+      "scripted": true
+    },
+    "round": {
+      "num": 496,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "sacredfire": {
+      "num": 221,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "defrost": 1, "metronome": 1 },
+      "secondary": { "chance": 50, "status": "brn" },
+      "target": "normal"
+    },
+    "sacredsword": {
+      "num": 533,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "target": "normal"
+    },
+    "safeguard": {
+      "num": 219,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "sideCondition": "safeguard",
+      "target": "allySide",
+      "scripted": true
+    },
+    "sandattack": {
+      "num": 28,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "accuracy": -1 },
+      "target": "normal"
+    },
+    "sandsearstorm": {
+      "num": 848,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "secondary": { "chance": 20, "status": "brn" },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "sandstorm": {
+      "num": 201,
+      "category": "Status",
+      "flags": { "metronome": 1, "wind": 1 },
+      "weather": "Sandstorm",
+      "target": "all"
+    },
+    "sandtomb": {
+      "num": 328,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "sappyseed": {
+      "num": 738,
+      "category": "Physical",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "savagespinout": { "num": 634, "category": "Physical", "flags": {}, "target": "normal" },
+    "scald": {
+      "num": 503,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "defrost": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "brn" },
+      "target": "normal"
+    },
+    "scaleshot": {
+      "num": 799,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "scaryface": {
+      "num": 184,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "boosts": { "spe": -2 },
+      "target": "normal"
+    },
+    "scorchingsands": {
+      "num": 815,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "defrost": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "brn" },
+      "target": "normal"
+    },
+    "scratch": {
+      "num": 10,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "screech": {
+      "num": 103,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "allyanim": 1,
+        "metronome": 1
+      },
+      "boosts": { "def": -2 },
+      "target": "normal"
+    },
+    "searingshot": {
+      "num": 545,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 30, "status": "brn" },
+      "target": "allAdjacent"
+    },
+    "searingsunrazesmash": {
+      "num": 724,
+      "category": "Physical",
+      "flags": { "contact": 1 },
+      "target": "normal"
+    },
+    "secretpower": {
+      "num": 290,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "normal",
+      "scripted": true
+    },
+    "secretsword": {
+      "num": 548,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "slicing": 1 },
+      "target": "normal"
+    },
+    "seedbomb": {
+      "num": 402,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "target": "normal"
+    },
+    "seedflare": {
+      "num": 465,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 40, "boosts": { "spd": -2 } },
+      "target": "normal"
+    },
+    "seismictoss": {
+      "num": 69,
+      "damage": "level",
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "selfdestruct": {
+      "num": 120,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "noparentalbond": 1 },
+      "selfdestruct": "always",
+      "target": "allAdjacent"
+    },
+    "shadowball": {
+      "num": 247,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 20, "boosts": { "spd": -1 } },
+      "target": "normal"
+    },
+    "shadowbone": {
+      "num": 708,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "shadowclaw": {
+      "num": 421,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "shadowforce": {
+      "num": 467,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "shadowpunch": {
+      "num": 325,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "shadowsneak": {
+      "num": 425,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "sharpen": {
+      "num": 159,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "atk": 1 },
+      "target": "self"
+    },
+    "shatteredpsyche": { "num": 648, "category": "Physical", "flags": {}, "target": "normal" },
+    "sheercold": {
+      "num": 329,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "ohko": "Ice",
+      "target": "normal"
+    },
+    "shellsidearm": {
+      "num": 801,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "status": "psn" },
+      "target": "normal",
+      "scripted": true
+    },
+    "shellsmash": {
+      "num": 504,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": -1, "spd": -1, "atk": 2, "spa": 2, "spe": 2 },
+      "target": "self"
+    },
+    "shelltrap": {
+      "num": 704,
+      "category": "Special",
+      "flags": {
+        "protect": 1,
+        "failmefirst": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "shelter": {
+      "num": 842,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 2 },
+      "target": "self"
+    },
+    "shiftgear": {
+      "num": 508,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "spe": 2, "atk": 1 },
+      "target": "self"
+    },
+    "shockwave": {
+      "num": 351,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "shoreup": {
+      "num": 659,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "signalbeam": {
+      "num": 324,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "volatileStatus": "confusion" },
+      "target": "normal"
+    },
+    "silverwind": {
+      "num": 318,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": {
+        "chance": 10,
+        "self": { "boosts": { "atk": 1, "def": 1, "spa": 1, "spd": 1, "spe": 1 } }
+      },
+      "target": "normal"
+    },
+    "simplebeam": {
+      "num": 493,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "sing": {
+      "num": 47,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "metronome": 1
+      },
+      "status": "slp",
+      "target": "normal"
+    },
+    "sinisterarrowraid": { "num": 695, "category": "Physical", "flags": {}, "target": "normal" },
+    "sizzlyslide": {
+      "num": 735,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "defrost": 1 },
+      "secondary": { "chance": 100, "status": "brn" },
+      "target": "normal"
+    },
+    "sketch": {
+      "num": 166,
+      "category": "Status",
+      "flags": {
+        "bypasssub": 1,
+        "allyanim": 1,
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failmimic": 1,
+        "failinstruct": 1,
+        "nosketch": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "skillswap": {
+      "num": 285,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "skittersmack": {
+      "num": 806,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spa": -1 } },
+      "target": "normal"
+    },
+    "skullbash": {
+      "num": 130,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "skyattack": {
+      "num": 143,
+      "category": "Physical",
+      "flags": {
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "distance": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "failinstruct": 1
+      },
+      "critRatio": 2,
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "any",
+      "scripted": true
+    },
+    "skydrop": {
+      "num": 507,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "gravity": 1,
+        "distance": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failinstruct": 1
+      },
+      "target": "any",
+      "scripted": true
+    },
+    "skyuppercut": {
+      "num": 327,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "slackoff": {
+      "num": 303,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "heal": [1, 2],
+      "target": "self"
+    },
+    "slam": {
+      "num": 21,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "slash": {
+      "num": 163,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "sleeppowder": {
+      "num": 79,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1, "powder": 1 },
+      "status": "slp",
+      "target": "normal"
+    },
+    "sleeptalk": {
+      "num": 214,
+      "category": "Status",
+      "flags": {
+        "failencore": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failinstruct": 1
+      },
+      "target": "self",
+      "scripted": true
+    },
+    "sludge": {
+      "num": 124,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "psn" },
+      "target": "normal"
+    },
+    "sludgebomb": {
+      "num": 188,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 30, "status": "psn" },
+      "target": "normal"
+    },
+    "sludgewave": {
+      "num": 482,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "psn" },
+      "target": "allAdjacent"
+    },
+    "smackdown": {
+      "num": 479,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "volatileStatus": "smackdown",
+      "target": "normal",
+      "scripted": true
+    },
+    "smartstrike": {
+      "num": 684,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "smellingsalts": {
+      "num": 265,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "smog": {
+      "num": 123,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 40, "status": "psn" },
+      "target": "normal"
+    },
+    "smokescreen": {
+      "num": 108,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "accuracy": -1 },
+      "target": "normal"
+    },
+    "snaptrap": {
+      "num": 779,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "snarl": {
+      "num": 555,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1 },
+      "secondary": { "chance": 100, "boosts": { "spa": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "snatch": {
+      "num": 289,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "mustpressure": 1, "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "snatch",
+      "target": "self",
+      "scripted": true
+    },
+    "snipeshot": {
+      "num": 745,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "snore": {
+      "num": 173,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal",
+      "scripted": true
+    },
+    "soak": {
+      "num": 487,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "softboiled": {
+      "num": 135,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "heal": [1, 2],
+      "target": "self"
+    },
+    "solarbeam": {
+      "num": 76,
+      "category": "Special",
+      "flags": {
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "solarblade": {
+      "num": 669,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "charge": 1,
+        "protect": 1,
+        "mirror": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "failinstruct": 1,
+        "slicing": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "sonicboom": {
+      "num": 49,
+      "damage": 20,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "soulstealing7starstrike": {
+      "num": 699,
+      "category": "Physical",
+      "flags": { "contact": 1 },
+      "target": "normal"
+    },
+    "spacialrend": {
+      "num": 460,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "spark": {
+      "num": 209,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "normal"
+    },
+    "sparklingaria": {
+      "num": 664,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "sound": 1, "bypasssub": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "volatileStatus": "sparklingaria" },
+      "target": "allAdjacent",
+      "scripted": true
+    },
+    "sparklyswirl": {
+      "num": 740,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "self": {},
+      "target": "normal",
+      "scripted": true
+    },
+    "spectralthief": {
+      "num": 712,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "bypasssub": 1 },
+      "target": "normal"
+    },
+    "speedswap": {
+      "num": 683,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "bypasssub": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "spiderweb": {
+      "num": 169,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "spikecannon": {
+      "num": 131,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "spikes": {
+      "num": 191,
+      "category": "Status",
+      "flags": { "reflectable": 1, "nonsky": 1, "metronome": 1, "mustpressure": 1 },
+      "sideCondition": "spikes",
+      "target": "foeSide",
+      "scripted": true
+    },
+    "spikyshield": {
+      "num": 596,
+      "category": "Status",
+      "flags": { "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "spikyshield",
+      "target": "self",
+      "scripted": true
+    },
+    "spiritbreak": {
+      "num": 789,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "boosts": { "spa": -1 } },
+      "target": "normal"
+    },
+    "spiritshackle": {
+      "num": 662,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100 },
+      "target": "normal",
+      "scripted": true
+    },
+    "spite": {
+      "num": 180,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "spitup": {
+      "num": 255,
+      "category": "Special",
+      "flags": { "protect": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "splash": {
+      "num": 150,
+      "category": "Status",
+      "flags": { "gravity": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "splinteredstormshards": {
+      "num": 727,
+      "category": "Physical",
+      "flags": {},
+      "target": "normal",
+      "scripted": true
+    },
+    "splishysplash": {
+      "num": 730,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "allAdjacentFoes"
+    },
+    "spore": {
+      "num": 147,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1, "powder": 1 },
+      "status": "slp",
+      "target": "normal"
+    },
+    "spotlight": {
+      "num": 671,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "allyanim": 1, "noassist": 1, "failcopycat": 1 },
+      "volatileStatus": "spotlight",
+      "target": "normal",
+      "scripted": true
+    },
+    "springtidestorm": {
+      "num": 831,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "wind": 1 },
+      "secondary": { "chance": 30, "boosts": { "atk": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "stealthrock": {
+      "num": 446,
+      "category": "Status",
+      "flags": { "reflectable": 1, "metronome": 1, "mustpressure": 1 },
+      "sideCondition": "stealthrock",
+      "target": "foeSide",
+      "scripted": true
+    },
+    "steameruption": {
+      "num": 592,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "defrost": 1 },
+      "secondary": { "chance": 30, "status": "brn" },
+      "target": "normal"
+    },
+    "steamroller": {
+      "num": 537,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "minimize": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "steelbeam": {
+      "num": 796,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "mindBlownRecoil": true,
+      "target": "normal",
+      "scripted": true
+    },
+    "steelroller": {
+      "num": 798,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "steelwing": {
+      "num": 211,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "self": { "boosts": { "def": 1 } } },
+      "target": "normal"
+    },
+    "stickyweb": {
+      "num": 564,
+      "category": "Status",
+      "flags": { "reflectable": 1, "metronome": 1 },
+      "sideCondition": "stickyweb",
+      "target": "foeSide",
+      "scripted": true
+    },
+    "stockpile": {
+      "num": 254,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "volatileStatus": "stockpile",
+      "target": "self",
+      "scripted": true
+    },
+    "stokedsparksurfer": {
+      "num": 700,
+      "category": "Special",
+      "flags": {},
+      "secondary": { "chance": 100, "status": "par" },
+      "target": "normal"
+    },
+    "stomp": {
+      "num": 23,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "nonsky": 1,
+        "metronome": 1,
+        "minimize": 1
+      },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "stompingtantrum": {
+      "num": 707,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "stoneaxe": {
+      "num": 830,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "secondary": {},
+      "target": "normal",
+      "scripted": true
+    },
+    "stoneedge": {
+      "num": 444,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "target": "normal"
+    },
+    "storedpower": {
+      "num": 500,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "stormthrow": {
+      "num": 480,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "willCrit": true,
+      "target": "normal"
+    },
+    "strangesteam": {
+      "num": 790,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "confusion" },
+      "target": "normal"
+    },
+    "strength": {
+      "num": 70,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "strengthsap": {
+      "num": 668,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "heal": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "stringshot": {
+      "num": 81,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "spe": -2 },
+      "target": "allAdjacentFoes"
+    },
+    "struggle": {
+      "num": 165,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "failencore": 1,
+        "failmefirst": 1,
+        "nosleeptalk": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failmimic": 1,
+        "failinstruct": 1,
+        "nosketch": 1
+      },
+      "struggleRecoil": true,
+      "target": "randomNormal",
+      "scripted": true
+    },
+    "strugglebug": {
+      "num": 522,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "spa": -1 } },
+      "target": "allAdjacentFoes"
+    },
+    "stuffcheeks": {
+      "num": 747,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "stunspore": {
+      "num": 78,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1, "powder": 1 },
+      "status": "par",
+      "target": "normal"
+    },
+    "submission": {
+      "num": 66,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [1, 4],
+      "target": "normal"
+    },
+    "substitute": {
+      "num": 164,
+      "category": "Status",
+      "flags": { "snatch": 1, "nonsky": 1, "metronome": 1 },
+      "volatileStatus": "substitute",
+      "target": "self",
+      "scripted": true
+    },
+    "subzeroslammer": { "num": 650, "category": "Physical", "flags": {}, "target": "normal" },
+    "suckerpunch": {
+      "num": 389,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "sunnyday": {
+      "num": 241,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "weather": "sunnyday",
+      "target": "all"
+    },
+    "sunsteelstrike": {
+      "num": 713,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "target": "normal"
+    },
+    "superfang": {
+      "num": 162,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "superpower": {
+      "num": 276,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "self": { "boosts": { "atk": -1, "def": -1 } },
+      "target": "normal"
+    },
+    "supersonic": {
+      "num": 48,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "metronome": 1
+      },
+      "volatileStatus": "confusion",
+      "target": "normal"
+    },
+    "supersonicskystrike": { "num": 626, "category": "Physical", "flags": {}, "target": "normal" },
+    "surf": {
+      "num": 57,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1 },
+      "target": "allAdjacent"
+    },
+    "surgingstrikes": {
+      "num": 818,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1 },
+      "willCrit": true,
+      "multihit": 3,
+      "target": "normal"
+    },
+    "swagger": {
+      "num": 207,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "volatileStatus": "confusion",
+      "boosts": { "atk": 2 },
+      "target": "normal"
+    },
+    "swallow": {
+      "num": 256,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "sweetkiss": {
+      "num": 186,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "confusion",
+      "target": "normal"
+    },
+    "sweetscent": {
+      "num": 230,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "evasion": -2 },
+      "target": "allAdjacentFoes"
+    },
+    "swift": {
+      "num": 129,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacentFoes"
+    },
+    "switcheroo": {
+      "num": 415,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "allyanim": 1, "noassist": 1, "failcopycat": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "swordsdance": {
+      "num": 14,
+      "category": "Status",
+      "flags": { "snatch": 1, "dance": 1, "metronome": 1 },
+      "boosts": { "atk": 2 },
+      "target": "self"
+    },
+    "synchronoise": {
+      "num": 485,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacent",
+      "scripted": true
+    },
+    "synthesis": {
+      "num": 235,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "tackle": {
+      "num": 33,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "tailglow": {
+      "num": 294,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "spa": 3 },
+      "target": "self"
+    },
+    "tailslap": {
+      "num": 541,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal"
+    },
+    "tailwhip": {
+      "num": 39,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "def": -1 },
+      "target": "allAdjacentFoes"
+    },
+    "tailwind": {
+      "num": 366,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1, "wind": 1 },
+      "sideCondition": "tailwind",
+      "target": "allySide",
+      "scripted": true
+    },
+    "takedown": {
+      "num": 36,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [1, 4],
+      "target": "normal"
+    },
+    "takeheart": {
+      "num": 850,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "target": "self",
+      "scripted": true
+    },
+    "tarshot": {
+      "num": 749,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "tarshot",
+      "boosts": { "spe": -1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "taunt": {
+      "num": 269,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "volatileStatus": "taunt",
+      "target": "normal",
+      "scripted": true
+    },
+    "tearfullook": {
+      "num": 715,
+      "category": "Status",
+      "flags": { "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "boosts": { "atk": -1, "spa": -1 },
+      "target": "normal"
+    },
+    "teatime": {
+      "num": 752,
+      "category": "Status",
+      "flags": { "bypasssub": 1, "metronome": 1 },
+      "target": "all",
+      "scripted": true
+    },
+    "technoblast": {
+      "num": 546,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "tectonicrage": { "num": 630, "category": "Physical", "flags": {}, "target": "normal" },
+    "teeterdance": {
+      "num": 298,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "dance": 1, "metronome": 1 },
+      "volatileStatus": "confusion",
+      "target": "allAdjacent"
+    },
+    "telekinesis": {
+      "num": 477,
+      "category": "Status",
+      "flags": {
+        "protect": 1,
+        "reflectable": 1,
+        "mirror": 1,
+        "gravity": 1,
+        "allyanim": 1,
+        "metronome": 1
+      },
+      "volatileStatus": "telekinesis",
+      "target": "normal",
+      "scripted": true
+    },
+    "teleport": {
+      "num": 100,
+      "category": "Status",
+      "flags": { "metronome": 1 },
+      "selfSwitch": true,
+      "target": "self",
+      "scripted": true
+    },
+    "terrainpulse": {
+      "num": 805,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "pulse": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "thief": {
+      "num": 168,
+      "category": "Physical",
+      "flags": {
+        "contact": 1,
+        "protect": 1,
+        "mirror": 1,
+        "failmefirst": 1,
+        "noassist": 1,
+        "failcopycat": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "thousandarrows": {
+      "num": 614,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1 },
+      "volatileStatus": "smackdown",
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "thousandwaves": {
+      "num": 615,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "thrash": {
+      "num": 37,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "failinstruct": 1 },
+      "self": { "volatileStatus": "lockedmove" },
+      "target": "randomNormal"
+    },
+    "throatchop": {
+      "num": 675,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100 },
+      "target": "normal",
+      "scripted": true
+    },
+    "thunder": {
+      "num": 87,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "status": "par" },
+      "target": "normal",
+      "scripted": true
+    },
+    "thunderbolt": {
+      "num": 85,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "par" },
+      "target": "normal"
+    },
+    "thundercage": {
+      "num": 819,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "thunderfang": {
+      "num": 422,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "bite": 1 },
+      "secondaries": [
+        { "chance": 10, "status": "par" },
+        { "chance": 10, "volatileStatus": "flinch" }
+      ],
+      "target": "normal"
+    },
+    "thunderouskick": {
+      "num": 823,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "boosts": { "def": -1 } },
+      "target": "normal"
+    },
+    "thunderpunch": {
+      "num": 9,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "par" },
+      "target": "normal"
+    },
+    "thundershock": {
+      "num": 84,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 10, "status": "par" },
+      "target": "normal"
+    },
+    "thunderwave": {
+      "num": 86,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "par",
+      "target": "normal"
+    },
+    "tickle": {
+      "num": 321,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "boosts": { "atk": -1, "def": -1 },
+      "target": "normal"
+    },
+    "topsyturvy": {
+      "num": 576,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "torment": {
+      "num": 259,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "bypasssub": 1, "metronome": 1 },
+      "volatileStatus": "torment",
+      "target": "normal",
+      "scripted": true
+    },
+    "toxic": {
+      "num": 92,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "tox",
+      "target": "normal"
+    },
+    "toxicspikes": {
+      "num": 390,
+      "category": "Status",
+      "flags": { "reflectable": 1, "nonsky": 1, "metronome": 1, "mustpressure": 1 },
+      "sideCondition": "toxicspikes",
+      "target": "foeSide",
+      "scripted": true
+    },
+    "toxicthread": {
+      "num": 672,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "psn",
+      "boosts": { "spe": -1 },
+      "target": "normal"
+    },
+    "transform": {
+      "num": 144,
+      "category": "Status",
+      "flags": {
+        "allyanim": 1,
+        "failencore": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "failmimic": 1,
+        "failinstruct": 1
+      },
+      "target": "normal",
+      "scripted": true
+    },
+    "triattack": {
+      "num": 161,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20 },
+      "target": "normal",
+      "scripted": true
+    },
+    "trick": {
+      "num": 271,
+      "category": "Status",
+      "flags": { "protect": 1, "mirror": 1, "allyanim": 1, "noassist": 1, "failcopycat": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "trickortreat": {
+      "num": 567,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "trickroom": {
+      "num": 433,
+      "category": "Status",
+      "flags": { "mirror": 1, "metronome": 1 },
+      "pseudoWeather": "trickroom",
+      "target": "all",
+      "scripted": true
+    },
+    "triplearrows": {
+      "num": 843,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "critRatio": 2,
+      "secondaries": [
+        { "chance": 50, "boosts": { "def": -1 } },
+        { "chance": 30, "volatileStatus": "flinch" }
+      ],
+      "target": "normal"
+    },
+    "tripleaxel": {
+      "num": 813,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 3,
+      "target": "normal",
+      "scripted": true
+    },
+    "triplekick": {
+      "num": 167,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 3,
+      "target": "normal",
+      "scripted": true
+    },
+    "tropkick": {
+      "num": 688,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 100, "boosts": { "atk": -1 } },
+      "target": "normal"
+    },
+    "trumpcard": {
+      "num": 376,
+      "category": "Special",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "twineedle": {
+      "num": 41,
+      "category": "Physical",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": 2,
+      "secondary": { "chance": 20, "status": "psn" },
+      "target": "normal"
+    },
+    "twinkletackle": { "num": 656, "category": "Physical", "flags": {}, "target": "normal" },
+    "twister": {
+      "num": 239,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "flinch" },
+      "target": "allAdjacentFoes"
+    },
+    "uproar": {
+      "num": 253,
+      "category": "Special",
+      "flags": {
+        "protect": 1,
+        "mirror": 1,
+        "sound": 1,
+        "bypasssub": 1,
+        "metronome": 1,
+        "nosleeptalk": 1,
+        "failinstruct": 1
+      },
+      "self": { "volatileStatus": "uproar" },
+      "target": "randomNormal",
+      "scripted": true
+    },
+    "uturn": {
+      "num": 369,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "selfSwitch": true,
+      "target": "normal"
+    },
+    "vacuumwave": {
+      "num": 410,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "vcreate": {
+      "num": 557,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "self": { "boosts": { "spe": -1, "def": -1, "spd": -1 } },
+      "target": "normal"
+    },
+    "veeveevolley": {
+      "num": 741,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "venomdrench": {
+      "num": 599,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "venoshock": {
+      "num": 474,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "victorydance": {
+      "num": 837,
+      "category": "Status",
+      "flags": { "snatch": 1, "dance": 1, "metronome": 1 },
+      "boosts": { "atk": 1, "def": 1, "spe": 1 },
+      "target": "self"
+    },
+    "vinewhip": {
+      "num": 22,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "visegrip": {
+      "num": 11,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "vitalthrow": {
+      "num": 233,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "voltswitch": {
+      "num": 521,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "selfSwitch": true,
+      "target": "normal"
+    },
+    "volttackle": {
+      "num": 344,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [33, 100],
+      "secondary": { "chance": 10, "status": "par" },
+      "target": "normal"
+    },
+    "wakeupslap": {
+      "num": 358,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "waterfall": {
+      "num": 127,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "watergun": {
+      "num": 55,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal"
+    },
+    "waterpledge": {
+      "num": 518,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "nonsky": 1, "metronome": 1, "pledgecombo": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "waterpulse": {
+      "num": 352,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "distance": 1, "metronome": 1, "pulse": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "confusion" },
+      "target": "any"
+    },
+    "watershuriken": {
+      "num": 594,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "multihit": [2, 5],
+      "target": "normal",
+      "scripted": true
+    },
+    "watersport": {
+      "num": 346,
+      "category": "Status",
+      "flags": { "nonsky": 1, "metronome": 1 },
+      "pseudoWeather": "watersport",
+      "target": "all",
+      "scripted": true
+    },
+    "waterspout": {
+      "num": 323,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "wavecrash": {
+      "num": 834,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [33, 100],
+      "target": "normal"
+    },
+    "weatherball": {
+      "num": 311,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "whirlpool": {
+      "num": 250,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "whirlwind": {
+      "num": 18,
+      "category": "Status",
+      "flags": {
+        "reflectable": 1,
+        "mirror": 1,
+        "bypasssub": 1,
+        "allyanim": 1,
+        "metronome": 1,
+        "noassist": 1,
+        "failcopycat": 1,
+        "wind": 1
+      },
+      "forceSwitch": true,
+      "target": "normal"
+    },
+    "wickedblow": {
+      "num": 817,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "punch": 1 },
+      "willCrit": true,
+      "target": "normal"
+    },
+    "wideguard": {
+      "num": 469,
+      "category": "Status",
+      "flags": { "snatch": 1 },
+      "sideCondition": "wideguard",
+      "target": "allySide",
+      "scripted": true
+    },
+    "wildboltstorm": {
+      "num": 847,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "wind": 1 },
+      "secondary": { "chance": 20, "status": "par" },
+      "target": "allAdjacentFoes",
+      "scripted": true
+    },
+    "wildcharge": {
+      "num": 528,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [1, 4],
+      "target": "normal"
+    },
+    "willowisp": {
+      "num": 261,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "status": "brn",
+      "target": "normal"
+    },
+    "wingattack": {
+      "num": 17,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "distance": 1, "metronome": 1 },
+      "target": "any"
+    },
+    "wish": {
+      "num": 273,
+      "category": "Status",
+      "flags": { "snatch": 1, "heal": 1, "metronome": 1 },
+      "slotCondition": "Wish",
+      "target": "self",
+      "scripted": true
+    },
+    "withdraw": {
+      "num": 110,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "def": 1 },
+      "target": "self"
+    },
+    "wonderroom": {
+      "num": 472,
+      "category": "Status",
+      "flags": { "mirror": 1, "metronome": 1 },
+      "pseudoWeather": "wonderroom",
+      "target": "all",
+      "scripted": true
+    },
+    "woodhammer": {
+      "num": 452,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "recoil": [33, 100],
+      "target": "normal"
+    },
+    "workup": {
+      "num": 526,
+      "category": "Status",
+      "flags": { "snatch": 1, "metronome": 1 },
+      "boosts": { "atk": 1, "spa": 1 },
+      "target": "self"
+    },
+    "worryseed": {
+      "num": 388,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "allyanim": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "wrap": {
+      "num": 35,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "partiallytrapped",
+      "target": "normal"
+    },
+    "wringout": {
+      "num": 378,
+      "category": "Special",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "target": "normal",
+      "scripted": true
+    },
+    "xscissor": {
+      "num": 404,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1, "slicing": 1 },
+      "target": "normal"
+    },
+    "yawn": {
+      "num": 281,
+      "category": "Status",
+      "flags": { "protect": 1, "reflectable": 1, "mirror": 1, "metronome": 1 },
+      "volatileStatus": "yawn",
+      "target": "normal",
+      "scripted": true
+    },
+    "zapcannon": {
+      "num": 192,
+      "category": "Special",
+      "flags": { "protect": 1, "mirror": 1, "metronome": 1, "bullet": 1 },
+      "secondary": { "chance": 100, "status": "par" },
+      "target": "normal"
+    },
+    "zenheadbutt": {
+      "num": 428,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 20, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "zingzap": {
+      "num": 716,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1, "metronome": 1 },
+      "secondary": { "chance": 30, "volatileStatus": "flinch" },
+      "target": "normal"
+    },
+    "zippyzap": {
+      "num": 729,
+      "category": "Physical",
+      "flags": { "contact": 1, "protect": 1, "mirror": 1 },
+      "secondary": { "chance": 100, "self": { "boosts": { "evasion": 1 } } },
+      "target": "normal"
+    }
+  }
+}

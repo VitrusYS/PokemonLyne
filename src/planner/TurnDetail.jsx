@@ -1,0 +1,79 @@
+import {useMemo,useState} from 'react';
+import {choices} from '../catalog';
+import {aiOdds,matchMoves,Result} from '../calculator';
+import {gen,keyOf} from '../catalog';
+import {colorStyle,Sprite} from '../shared';
+import {MonSheet} from './sheets';
+import {abilitiesFor} from '../learnsets';
+
+const STATUSES=[['','Healthy'],['psn','Poisoned'],['tox','Badly poisoned'],['brn','Burned'],['par','Paralysed'],['slp','Asleep'],['frz','Frozen']];
+const typeOf=move=>gen.moves.get(keyOf(move))?.type||'Normal';
+
+/** HP bar with a move's damage range drawn on it: solid = always lost, faded = may be lost. */
+function DamageBar({hp,row}) {
+  const now=Math.max(0,Math.min(100,hp??100));
+  const max=row?Math.min(now,row.maxPercent):0, min=row?Math.min(now,row.minPercent):0;
+  return <div className="damage-bar" title={row?`${row.minPercent.toFixed(1)}–${row.maxPercent.toFixed(1)}% · ${now-max<=0?(now-min<=0?'always KOs':'may KO'):'leaves '+Math.round(now-max)+'–'+Math.round(now-min)+'%'}`:Math.round(now)+'% HP'}>
+    <span className="damage-left" style={{width:(now-max)+'%'}} data-tone={now>50?'high':now>20?'mid':'low'}/>
+    {row&&<><span className="damage-maybe" style={{left:(now-max)+'%',width:(max-min)+'%'}}/><span className="damage-sure" style={{left:(now-min)+'%',width:min+'%'}}/></>}
+    {row&&<span className="damage-text">{now-max<=0?(now-min<=0?'KO':'may KO'):`${Math.round(now-max)}–${Math.round(now-min)}% left`}</span>}
+  </div>;
+}
+
+/** Level 2: moves with damage and AI odds, abilities, items and status; simple edits. */
+export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn}) {
+  const own=battle.team[battle.active], foe=battle.foes[battle.opponent];
+  const ours=useMemo(()=>{try{return matchMoves(battle,'player',false);}catch{return [];}},[battle]);
+  const theirs=useMemo(()=>{try{return matchMoves(battle,'foe',false);}catch{return [];}},[battle]);
+  const odds=useMemo(()=>aiOdds(battle),[battle]);
+  // Hovering a move previews its damage on the other Pokémon's HP bar.
+  const [hit,setHit]=useState(null);
+  const patch=(side,changes)=>{
+    const key=side==='player'?'team':'foes', index=side==='player'?battle.active:battle.opponent;
+    onChange({...battle,[key]:battle[key].map((m,i)=>i===index?{...m,...changes,battleStats:undefined}:m)});
+  };
+  const abilityList=mon=>{const own=abilitiesFor(mon.species);return own.length?'lyne-abilities-'+(mon.species.replace(/\W/g,'')):'lyne-abilities';};
+  const column=(side,mon,rows,o)=><section className="turn-detail-side" aria-label={side==='player'?'Your Pokémon':'Their Pokémon'}>
+    <h3>{mon.nickname||mon.species} <span className="muted">Lv {mon.level}</span></h3>
+    <DamageBar hp={mon.hp} row={hit&&hit.side!==side?hit.row:null}/>
+    <div className="turn-detail-fields nodrag">
+      <label>Ability<input list={abilityList(mon)} value={mon.ability||''} readOnly={readOnly} onChange={e=>patch(side,{ability:e.target.value})}/></label>
+      <label>Item<input list="lyne-items" value={mon.item||''} readOnly={readOnly} onChange={e=>patch(side,{item:e.target.value})}/></label>
+      <label>Status<select value={mon.status||''} disabled={readOnly} onChange={e=>patch(side,{status:e.target.value})}>{STATUSES.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
+      <label>HP %<input type="number" min={0} max={100} value={Math.round(mon.hp)} readOnly={readOnly} onChange={e=>patch(side,{hp:Math.max(0,Math.min(100,+e.target.value||0))})}/></label>
+    </div>
+    <ul className="turn-detail-moves nodrag">{Array.from({length:4},(_,i)=>{
+      const name=mon.moves[i]||'', row=rows[i], chance=o.find(x=>x.slot===i);
+      const picked=picks[side]?.kind==='move'&&picks[side].slot===i;
+      return <li key={i} style={colorStyle(typeOf(name))} data-pickable={onPick&&name?'':undefined} data-picked={picked||undefined}
+        onClick={()=>onPick&&name&&onPick(side,picked?null:{kind:'move',slot:i})} title={onPick&&name?(picked?'Picked for this turn (click to unpick)':'Use this move this turn'):undefined} onMouseEnter={()=>row&&!row.error&&row.maxPercent>0&&setHit({side,row})} onMouseLeave={()=>setHit(null)}>
+        <span className="move-name">{name||'—'}</span>
+        <Result row={row}/>
+        {side==='foe' && <span className="odds" title="Chance the AI picks this move">{chance?Math.round(chance.probability*100)+'%':''}</span>}
+      </li>;
+    })}</ul>
+    {onPick && (()=>{const list=side==='player'?battle.team:battle.foes, active=side==='player'?battle.active:battle.opponent;
+      const bench=list.map((m,i)=>[m,i]).filter(([m,i])=>i!==active&&m.hp>0);
+      return bench.length>0 && <div className="turn-detail-switch nodrag"><span className="muted">{side==='player'?'Switch to':'They switch to'}</span>
+        {bench.map(([m,i])=>{const on=picks[side]?.kind==='switch'&&picks[side].index===i;
+          return <button key={i} aria-pressed={on} title={(on?'Picked: ':'')+'Switch to '+m.species} onClick={()=>onPick(side,on?null:{kind:'switch',index:i})}><Sprite name={m.species} size={26}/></button>;})}
+      </div>;})()}
+  </section>;
+  // After a faint the slot is empty until someone is chosen to come in.
+  const chooser=side=>{const list=side==='player'?battle.team:battle.foes, out=side==='player'?battle.active:battle.opponent;
+    return <section className="turn-detail-side turn-detail-empty" aria-label={side==='player'?'Your next Pokémon':'Their next Pokémon'}>
+      <h3>{side==='player'?'Who do you send in?':'Who do they send in?'}</h3>
+      <p className="muted">{(list[out]?.nickname||list[out]?.species)+' fainted.'}{side==='foe'?' Pick who you think comes next.':''}</p>
+      <div className="turn-detail-switch nodrag">{list.map((m,i)=>i!==out&&<button key={i} disabled={readOnly||m.hp<=0} title={m.hp<=0?m.species+' has fainted':'Send in '+m.species}
+        onClick={()=>onSendIn?.(side,i)}><Sprite name={m.species} size={30}/></button>)}</div>
+    </section>;};
+  if(!own||!foe)return null;
+  return <div className="turn-detail">
+    {battle.emptyPlayer?chooser('player'):column('player',own,battle.emptyFoe?[]:ours,[])}
+    {battle.emptyFoe?chooser('foe'):column('foe',foe,battle.emptyPlayer?[]:theirs,battle.emptyPlayer?[]:odds)}
+    <datalist id="lyne-items">{choices.items.map(i=><option key={i} value={i}/>)}</datalist>
+    <datalist id="lyne-abilities">{choices.abilities.map(i=><option key={i} value={i}/>)}</datalist>
+    {[own,foe].map(m=>abilitiesFor(m.species).length>0&&<datalist key={m.species} id={'lyne-abilities-'+m.species.replace(/\W/g,'')}>{abilitiesFor(m.species).map(i=><option key={i} value={i}/>)}</datalist>)}
+  </div>;
+}
+export {MonSheet};

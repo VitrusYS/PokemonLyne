@@ -1,16 +1,36 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
-import {useBridge,useRun} from './state';
-import {AreaIndex,Overview,RoutePage,Timeline,TrainerPage} from './run-pages';
+import {areas,choices,keyOf,nextTrainer,speciesFor,trainers} from './catalog';
+import {useBridge,useWorkspace} from './state';
+import {recordVisit,remember,usePrevious} from './trail';
+import {setNodeBattle} from './lyne';
+import {activeProfile,correctionOf,currentAttempt,findAttempt,undoCorrection,updateLynes,updateRun} from './workspace';
+import {RuleNotices,UndoToast} from './rule-notices';
+import {ConnectionNotice,useConnectionWatch} from './connection-notice';
+import {revive} from './runEvents';
+import {applyObservations,lineKeyFor} from './liveRecording';
+import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
+import {StatsPage} from './stats-page';
+import {TeamPage} from './team-page';
+import {addLyne,appendTurns,lyneEditor,lyneForKey,lyneUpdater} from './planner/ops';
+import {planFor} from './planner/planFor';
+import {Overview,Timeline} from './run-pages';
+import {AreaIndex,RoutePage,TrainerPage} from './place-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
-import {BattleLine,LivePage,Planner,observedEvents} from './battle-pages';
+import {BattleLine,LivePage,Planner} from './battle-pages';
 import {Heading,pathFor,Sprite,Tags} from './shared';
-import {makeMon} from './engine';
+// Planner styles stay in the main stylesheet, before the app styles, so the cascade is the same as before the split.
+import '@xyflow/react/dist/style.css';
+import './planner/planner.css';
 import './style.css';
 
-const menu=[['overview','Run overview'],['timeline','Timeline'],['live','Live'],['calculator','Calculator'],['planner','Line planner'],['routes','Routes'],['team','Team & Box'],['stats','Run Stats']];
-const location=()=>{try{const [page,id]=window.location.hash.slice(2).split('/');return {page:page||'overview',id:decodeURIComponent(id||'')};}catch{return {page:'overview',id:''};}};
+// The planner canvas (React Flow, learnsets) loads only when its tab is opened.
+const PlannerPage=lazy(()=>import('./planner/PlannerPage').then(m=>({default:m.PlannerPage})));
+
+// Menu groups (shown with space between them, no headings): the run, battles, your Pokémon and results, profiles.
+const menuGroups=[[['overview','Run overview'],['timeline','Timelyne'],['routes','Routes']],[['live','Live'],['calculator','Calculator'],['planner','Lyne planner']],[['team','Team & Box'],['stats','Run Stats']],[['profiles','Profiles']]];
+const menu=menuGroups.flat();
+const location=()=>{try{const [page,id,sub]=window.location.hash.slice(2).split('/');return {page:page||'overview',id:decodeURIComponent(id||''),sub:decodeURIComponent(sub||'')};}catch{return {page:'overview',id:'',sub:''};}};
 const go=(page,id)=>{window.location.hash=pathFor(page,id);};
 const navIndex=[...menu.map(([page,name])=>({page,name,kind:'Page'})),
   ...trainers.map(t=>({page:'trainer',name:t.name,id:t.id,kind:t.location})),
@@ -34,14 +54,16 @@ function Navigation({page}) {
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(palette.current.open)palette.current.close();else search();}
       if(e.key==='Escape'&&open){setOpen(false);handle.current.focus();}
     };
-    const outside=e=>{if(!drawer.current.contains(e.target)&&!handle.current.contains(e.target))setOpen(false);};
-    document.addEventListener('keydown',keyboard);document.addEventListener('pointerdown',outside);
-    return()=>{document.removeEventListener('keydown',keyboard);document.removeEventListener('pointerdown',outside);};
+    document.addEventListener('keydown',keyboard);
+    return()=>document.removeEventListener('keydown',keyboard);
   },[open]);
+  // The drawer takes the left side of the window and pushes the page to the right.
+  useEffect(()=>{document.body.toggleAttribute('data-nav-open',open);},[open]);
   function pick(result){if(result){palette.current.close();go(result.page,result.id);}}
   return <><button type="button" className="shelf-handle" ref={handle} aria-expanded={open} aria-label={open?'Close navigation':'Open navigation'} onClick={()=>setOpen(v=>!v)}><span aria-hidden="true">☰</span></button>
     <aside className="drawer" data-open={open||undefined} inert={!open} ref={drawer}><nav aria-label="Main navigation">
-      <button onClick={search}>Search <kbd>Ctrl K</kbd></button>{menu.map(([key,label])=><a key={key} href={pathFor(key)} aria-current={key===page?'page':undefined} onClick={()=>setOpen(false)}>{label}</a>)}
+      <button className="drawer-search" onClick={search}>Search <kbd>Ctrl K</kbd></button>
+      {menuGroups.map((group,i)=><div className="drawer-group" key={i}>{group.map(([key,label])=><a key={key} href={pathFor(key)} aria-current={key===page?'page':undefined} onClick={()=>setOpen(false)}>{label}</a>)}</div>)}
       <a href={pathFor('credits')} className="drawer-credits" onClick={()=>setOpen(false)}>Credits</a></nav></aside>
     <dialog ref={palette} aria-label="Search Pokémon Lyne" className="palette" onClick={e=>{if(e.currentTarget===e.target)e.currentTarget.close();}}>
       <div><input type="search" ref={input} placeholder="Search anything" aria-label="Search anything" value={query} onChange={e=>{setQuery(e.target.value);setActive(0);}}
@@ -51,21 +73,19 @@ function Navigation({page}) {
     </dialog></>;
 }
 
-function TeamPage({run,change}) {
-  const [picked,pick]=useState(''),[selected,select]=useState('');
-  const mon=[...run.party,...run.box].find(m=>m.id===selected), inParty=run.party.some(m=>m.id===selected), p=safePokemon(mon);
-  function add() {
-    const newMon=makeMon(picked,'rnb',{level:5});
-    change(r=>({...r,[r.party.length<6?'party':'box']:[...(r.party.length<6?r.party:r.box),newMon]}));select(newMon.id);
-  }
-  return <><Heading title="Team & Box"><MovePicker label="Add Pokémon" value={picked||'Choose Pokémon'} items={choices.species} onPick={pick}/><button disabled={!picked} onClick={add}>Add</button></Heading>
-    <div className="pc"><section className="panel"><h2>Team</h2><div className="team-grid">{Array.from({length:6},(_,i)=>run.party[i]?<button key={i} onClick={()=>select(run.party[i].id)} aria-label={run.party[i].species} aria-pressed={selected===run.party[i].id}><Sprite name={run.party[i].species}/></button>:<span key={i}/>)}</div></section>
-    <section className="panel"><h2>Box</h2><div className="box-grid">{Array.from({length:Math.max(30,run.box.length)},(_,i)=>run.box[i]?<button key={i} onClick={()=>select(run.box[i].id)} aria-label={run.box[i].species} aria-pressed={selected===run.box[i].id}><Sprite name={run.box[i].species}/></button>:<span key={i}/>)}</div></section></div>
-    {mon&&<section className="panel stack section-gap"><header><div className="row"><Sprite name={mon.species} battle/><div><h2>{mon.species}</h2><span>{mon.ability} · {mon.nature}</span></div></div>
-      <button disabled={!inParty&&run.party.length>=6} onClick={()=>change(r=>inParty?{...r,party:r.party.filter(m=>m.id!==selected),box:[...r.box,mon]}:{...r,box:r.box.filter(m=>m.id!==selected),party:[...r.party,mon]})}>{inParty?'Move to box':'Move to team'}</button></header>
-      <label>Level <NumberField label="Team Pokémon level" value={mon.level} min={1} max={100} change={level=>change(r=>{const k=inParty?'party':'box';return {...r,[k]:r[k].map(m=>m.id===selected?{...m,level,battleStats:undefined}:m)};})}/></label>
-      <table className="stat-table"><thead><tr><th></th>{statLabels.map(k=><th key={k}>{k}</th>)}</tr></thead><tbody><tr><th>Stat</th>{fields.map(k=><td key={k}>{p?.rawStats[k]??'—'}</td>)}</tr><tr><th>IV</th>{fields.map(k=><td key={k}>{mon.ivs[k]}</td>)}</tr></tbody></table></section>}
-  </>;
+/** Name of a page from its address, for "Back to …". */
+function pageLabel(hash) {
+  const [page,id]=hash.replace(/^#\//,'').split('/').map(decodeURIComponent);
+  if(page==='trainer')return trainers.find(t=>t.id===id)?.name||'trainer';
+  if(page==='route')return areas.find(a=>a.id===id)?.name||'route';
+  if(id&&['pokemon','item'].includes(page))return id;
+  return menu.find(([key])=>key===page)?.[1]||(page==='credits'?'Credits':'Run overview');
+}
+function BackButton({page}) {
+  const prev=usePrevious(page);
+  if(!prev)return null;
+  return <button type="button" className="back-button" onClick={()=>window.history.back()} title={'Back to '+pageLabel(prev.hash)+' (where you left off)'}>
+    <span aria-hidden="true">←</span> <span className="back-to">{pageLabel(prev.hash)}</span></button>;
 }
 function ReferencePage({page,name}) {
   const isPokemon=page==='pokemon', spec=isPokemon?speciesFor(name):null;
@@ -76,90 +96,132 @@ function ReferencePage({page,name}) {
 function Credits() {
   return <><Heading title="Credits"/><ul className="credits"><li><a href="https://rnbcalc.sylmar.dev/">PrincessSylmar and contributors</a> · Run &amp; Bun mechanics and AI</li>
     <li><a href="https://github.com/smogon/damage-calc">Smogon calculator contributors</a> · Damage calculation</li>
-    <li>dekzeh and documentation contributors · Run &amp; Bun, trainer and route catalogs</li>
+    <li>dekzeh and documentation contributors · Run &amp; Bun trainer and route catalogs, learnsets, abilities and evolutions</li>
     <li><a href="https://github.com/May8th1995/RBDex">RBDex</a> · Base PP data</li>
-    <li>PokéAPI and Pokémon Showdown · Pokémon and trainer sprite references</li></ul></>;
-}
-function planFor(trainer,party) {
-  return {mode:'rnb',team:party.length?structuredClone(party):[makeMon('Treecko','rnb',{level:5,moves:['Pound','Leer','','']})],
-    foes:rosterFor(trainer).map(rosterMon),trainerName:trainer?.name,active:0,opponent:0,weather:'',terrain:'',doubles:!!trainer?.doubles,trickRoom:false,gravity:false,playerSide:{},foeSide:{},turn:1};
+    <li>PokéAPI and Pokémon Showdown · Pokémon and trainer sprite references</li>
+    <li><a href="https://github.com/smogon/pokemon-showdown">Pokémon Showdown</a> · Gender ratios</li></ul></>;
 }
 function App() {
-  const [{page,id},setPage]=useState(location);
-  const [run,change,storageError]=useRun(),feed=useBridge(run.useLive);
+  const store=useWorkspace();
+  if(!store.ws)return <main className="loading" aria-busy="true"/>;
+  return <Main store={store}/>;
+}
+function Main({store}) {
+  const {ws,update}=store;
+  const [{page,id,sub},setPage]=useState(location);
+  const attempt=currentAttempt(ws), run=attempt.run, feed=useBridge(!ws.settings.livePaused);
+  const connection=useConnectionWatch(feed,!ws.settings.livePaused);
+  const [undo,setUndo]=useState(null);
+  /** With a label, the change is a manual correction the player can undo for a few seconds. */
+  const change=(fn,label)=>update(w=>{
+    const attemptId=currentAttempt(w).id, before=currentAttempt(w).run, next=updateRun(w,attemptId,fn);
+    const after=currentAttempt(next).run;
+    if(label&&after!==before)setUndo({label,attemptId,correction:correctionOf(before,after)});
+    return next;
+  });
+  const revert=()=>{if(undo?.restore)update(undo.restore);else if(undo)update(w=>findAttempt(w,undo.attemptId)?updateRun(w,undo.attemptId,r=>undoCorrection(r,undo.correction)):w);setUndo(null);};
+  const updateLyne=lyneUpdater(update,setUndo);
+  const [confirm,confirmDialog]=useConfirm();
+  const setLive=on=>update(w=>({...w,settings:{...w.settings,livePaused:!on}}));
   const [crit,setCrit]=useState(false),[actions,setActions]=useState({}),[draft,setDraft]=useState(null);
+  const [calcTarget,setCalcTarget]=useState(null);
   const [lineKey,setLineKey]=useState('free'),[selected,setSelected]=useState(null),[observed,setObserved]=useState([]);
-  const liveLine=useRef([]);
+  const liveLine=useRef({attemptId:null,nodes:[]});
   const live=feed.state, battle=live?.battle, next=nextTrainer(run);
-  const matchTrainer=name=>trainers.find(t=>t.name===name||t.calculatorNames.some(n=>n.trim()===name));
-  const keyFor=b=>matchTrainer(b?.trainerName)?.id || (b?.liveInfo?.battleType==='wild'?'wild:'+keyOf(b?.foes[b.opponent]?.species||''):'live');
-  const liveKey=keyFor(battle);
-  const planned=run.lines[lineKey]||[];
+  const liveKey=lineKeyFor(battle);
+  const activeLyne=lyneForKey(ws,lineKey), liveLyne=lyneForKey(ws,liveKey);
+  const planned=activeLyne?.nodes||[];
   useEffect(()=>{
-    const listener=()=>{setPage(location());window.scrollTo(0,0);};
-    window.addEventListener('hashchange',listener);return()=>window.removeEventListener('hashchange',listener);
+    const listener=()=>{
+      const back=recordVisit();
+      setPage(location());
+      // Coming back restores where you were; a new page starts at the top.
+      const y=back?back.scroll:0;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,y)));
+    };
+    recordVisit();
+    let timer;
+    const onScroll=()=>{clearTimeout(timer);timer=setTimeout(()=>remember('scroll',window.scrollY),150);};
+    window.addEventListener('scroll',onScroll,{passive:true});
+    window.addEventListener('hashchange',listener);return()=>{window.removeEventListener('hashchange',listener);window.removeEventListener('scroll',onScroll);};
   },[]);
   useEffect(()=>{setActions({});},[crit]);
   useEffect(()=>{
+    const observations=feed.drainObservations();
+    if(!observations.length)return;
+    const playerName=feed.state?.saveIdentity?.playerName;
     let line=liveLine.current;
-    const completed=[];
-    for(const observation of feed.drainObservations()){
-      const b=observation.battle;
-      const area=areaFor(b.liveInfo?.location?.areaName || b.liveInfo?.observedArea || '');
-      if(area&&!run.visited[claimKey(area)])change(r=>r.visited[claimKey(area)]?r:{...r,visited:{...r.visited,[claimKey(area)]:true}});
-      if(observation.phase==='outside'){
-        if(line.length)completed.push(line);
-        line=[];
-        continue;
-      }
-      if(observation.phase!=='active'||b.emptyPlayer||b.emptyFoe||b.liveInfo?.updating)continue;
-      const key=keyFor(b);
-      const last=line.at(-1);
-      if(last&&(last.battle.liveInfo?.session!==observation.session||last.key!==key||(last.battle.turn||1)>(b.turn||1))){
-        completed.push(line);
-        line=[];
-      }else if(last&&(last.battle.turn||1)===(b.turn||1))continue;
-      const {box,pc,entryReport,...snapshot}=b;
-      line=[...line,{id:'obs-'+observation.session+'-'+observation.sequence,key,battle:snapshot,events:line.length?observedEvents(line.at(-1).battle,b):[]}];
-    }
-    if(completed.length)change(r=>({...r,recorded:{...r.recorded,...Object.fromEntries(completed.map(log=>[log[0].id,log]))}}));
-    if(liveLine.current!==line){liveLine.current=line;setObserved(line);}
+    update(w=>{
+      const result=applyObservations(w,observations,line,{playerName});
+      line=result.line;
+      return result.ws;
+    });
+    if(liveLine.current!==line){liveLine.current=line;setObserved(line.nodes);}
   },[feed.state,feed.label]);
-  const displayRun=battle?.team.length ? {...run,party:battle.team,box:battle.box||run.box}:run;
+  const following=!!battle && attempt.status==='active' && (!battle.liveInfo?.saveKey || battle.liveInfo.saveKey===attempt.saveKey);
+  const displayRun=following&&battle.team.length ? {...run,party:battle.team,box:battle.pc?.status==='complete'?battle.box??[]:run.box}:run;
   function openTrainer(trainer) {
-    setDraft(planFor(trainer,displayRun.party));setLineKey(trainer?.id||'free');setSelected(null);setActions({});go('calculator');
+    setCalcTarget(null);setDraft(planFor(trainer,displayRun.party));setLineKey(trainer?.id||'free');setSelected(null);setActions({});go('calculator');
   }
   function openLive(state) {
-    setDraft(structuredClone(state));setLineKey(liveKey);setSelected(observed.at(-1)?.id||null);setActions({});go('calculator');
+    setCalcTarget(null);setDraft(structuredClone(state));setLineKey(liveKey);setSelected(observed.at(-1)?.id||null);setActions({});go('calculator');
   }
   function load(node,key=lineKey) {
-    setDraft(structuredClone(node.battle));setLineKey(key);setSelected(node.id);setActions({});go('calculator');
+    setCalcTarget(null);setDraft(structuredClone(node.battle));setLineKey(key);setSelected(node.id);setActions({});go('calculator');
   }
+  /** Planned turns go into the lyne for this fight; the first one creates (and loads) that lyne. */
   function add(nodes) {
-    change(r=>({...r,lines:{...r.lines,[lineKey]:[...(r.lines[lineKey]||[]),...nodes]}}));setActions({});
+    if(activeLyne?.readOnly){
+      // Planning from a recorded fight starts a new lyne at that moment; the recording stays as it was.
+      const from=activeLyne.nodes.find(n=>n.id===selected);
+      let created;
+      update(w=>{
+        const r=addLyne(w,{name:activeLyne.name.replace(/ \(recorded\)$/,'')+(from?' from '+(from.title||'a recorded turn').toLowerCase():''),trainerId:activeLyne.trainerId,battle:structuredClone(draft)});
+        created=r.lyne;
+        return updateLynes(r.ws,activeProfile(r.ws).id,ls=>ls.map(l=>l.id===r.lyne.id?appendTurns(l,nodes.map(n=>({...n,parent:'start'}))):l));
+      });
+      if(created){setLineKey(created.id);setSelected(null);}
+    }
+    else if(activeLyne)updateLyne(activeLyne.id,l=>appendTurns(l,nodes));
+    else update(w=>{
+      const name=trainers.find(t=>t.id===lineKey)?.name||(lineKey.startsWith('wild:')?'Wild '+lineKey.slice(5):draft?.trainerName||'Battle plan');
+      const r=addLyne(w,{name,trainerId:lineKey,battle:structuredClone(draft)});
+      return updateLynes(r.ws,activeProfile(r.ws).id,ls=>ls.map(l=>l.id===r.lyne.id?appendTurns(l,nodes):l));
+    });
+    setActions({});
   }
+  function planFrom(lyne,nodeId) {
+    const node=nodeId==='start'?null:lyne.nodes.find(n=>n.id===nodeId);
+    setCalcTarget(lyne.readOnly?null:{lyneId:lyne.id,nodeId:node?node.id:'start',title:node?.title||(node?'Turn '+(node.battle.turn??''):'Start')});
+    setDraft(structuredClone(node?node.battle:lyne.start.battle));setLineKey(lyne.id);setSelected(node?node.id:null);setActions({});go('calculator');
+  }
+  const alive=list=>list.filter(m=>!m.dead&&!run.deaths?.[m.id]);
   useEffect(()=>{if(page==='calculator'&&!draft)openTrainer(next);},[page]);
   const trainer=page==='trainer'&&trainers.find(t=>t.id===id), area=page==='route'&&areas.find(a=>a.id===id);
+  // Level 3: a turn opened from the planner is edited in the calculator with full control; changes go back into the lyne.
+  const editDraft=b=>{setDraft(b);if(calcTarget)updateLyne(calcTarget.lyneId,l=>l.readOnly?l:setNodeBattle(l,calcTarget.nodeId,b,Date.now()));};
+  const targetLyne=calcTarget&&lyneForKey(ws,calcTarget.lyneId);
   let body;
-  if(page==='overview')body=<Overview run={displayRun}/>;
+  if(page==='overview')body=<Overview run={displayRun} change={change}/>;
   else if(page==='routes')body=<AreaIndex/>;
-  else if(page==='timeline')body=<Timeline run={displayRun}/>;
-  else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer}/>;
-  else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change}/>;
+  else if(page==='timeline')body=<Timeline run={displayRun} change={change}/>;
+  else if(trainer)body=<TrainerPage key={id} trainer={trainer} run={displayRun} change={change} openCalculator={openTrainer} focus={sub} openTurn={node=>load(node,trainer.id)}/>;
+  else if(area)body=<RoutePage key={id} area={area} run={displayRun} change={change} focus={sub} openTurn={node=>load(node,node.key)}/>;
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
-  else if(page==='live')body=<LivePage {...{feed,change,crit,setCrit,observed}} run={displayRun} openCalculator={openLive} planned={run.lines[liveKey]||[]} load={node=>load(node,liveKey)}/>;
-  else if(page==='calculator')body=<Calculator battle={draft} onChange={setDraft} {...{crit,setCrit,actions,setActions}}>
-    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} battle={draft} onAppend={add} load={load}/></Calculator>;
-  else if(page==='planner')body=<><Heading title="Line planner"><a className="button" href={pathFor('calculator')}>Calculator</a></Heading>
-    {!Object.keys(run.lines).length&&!Object.keys(run.recorded).length&&<span className="muted">No battle lines</span>}
-    {Object.entries(run.lines).map(([key,nodes])=><section className="panel section-gap" key={key}><h2>{trainers.find(t=>t.id===key)?.name||'Battle plan'}</h2><BattleLine planned={nodes} onLoad={node=>load(node,key)}/></section>)}
-    {Object.entries(run.recorded).reverse().map(([key,nodes])=><section className="panel section-gap" key={key}><h2>{nodes[0].battle.trainerName||nodes[0].battle.foes[0]?.species||'Recorded battle'}</h2>
-      <BattleLine observed={nodes} planned={(run.lines[nodes[0].key]||[]).filter(n=>nodes.some(obs=>obs.id===n.parent))} onLoad={node=>load(node,nodes[0].key)}/></section>)}</>;
-  else if(page==='stats')body=<><Heading title="Run Stats"/><div className="fact-grid">{[['Trainer wins',Object.keys(run.wins).length],['Caught',Object.values(run.claims).filter(c=>c.outcome==='Caught').length],['Missed',Object.values(run.claims).filter(c=>c.outcome==='Failed').length]].map(([text,num])=><div className="panel" key={text}><strong>{num}</strong><h2>{text}</h2></div>)}</div></>;
+  else if(page==='live')body=<LivePage feed={connection.feed} {...{change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} lyne={liveLyne} load={node=>load(node,liveKey)}/>;
+  else if(page==='calculator')body=<>{targetLyne&&<p className="calc-target" role="status"><span>Editing <b>{calcTarget.title}</b> of “{targetLyne.name}”. Changes are saved to the plan.</span><a className="button" href={pathFor('planner')}>Back to planner</a></p>}
+    <Calculator battle={draft} onChange={editDraft} {...{crit,setCrit,actions,setActions}}>
+    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator></>;
+  else if(page==='planner')body=<Suspense fallback={<p className="muted">Loading planner…</p>}><PlannerPage {...{ws,update,setUndo,planFrom,confirm}} party={alive(displayRun.party)} box={alive(displayRun.box||[])}/></Suspense>;
+  else if(page==='stats')body=<StatsPage ws={ws}/>;
+  else if(page==='profiles')body=<ProfilesPage ws={ws} update={update} replace={store.replace}/>;
   else if(page==='credits')body=<Credits/>;
   else if(['pokemon','item'].includes(page)&&id)body=<ReferencePage {...{page}} name={id}/>;
   else body=<Heading title="Page unavailable"><a href={pathFor('overview')}>Run overview</a></Heading>;
-  return <><header className="shell"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a></header>
-    <Navigation page={page}/><main>{storageError&&<p role="alert" className="error">{storageError}</p>}{body}</main></>;
+  return <><header className="shell"><div className="shell-left"><a href={pathFor('overview')} aria-label="Pokemon Lyne overview">Pokemon L<span>Y</span>ne</a></div><ProfileChip ws={ws} live={feed.label!=='Connected'||!battle?'off':following?'tracking':'elsewhere'}/></header>
+    <Navigation page={page}/><main className={page==='planner'?'full-tab':undefined}>{page!=='planner'&&<BackButton page={page+'/'+id+'/'+sub}/>}<RunNotices ws={ws} update={update} status={store.status} dismissNotice={store.dismissNotice} battle={battle}/>
+      <ConnectionNotice watch={connection.watch} dismiss={connection.dismiss}/>
+      <RuleNotices run={displayRun} change={change} active={attempt.status==='active'}/>{body}</main>
+    <UndoToast undo={undo} onUndo={revert} onClose={()=>setUndo(null)}/>{confirmDialog}</>;
 }
 createRoot(document.getElementById('app')).render(<App/>);

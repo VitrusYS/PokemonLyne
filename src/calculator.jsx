@@ -3,11 +3,13 @@ import {battleSpeeds,damage,makeMon,pokemon} from './engine';
 import {predictEnemyMoves} from './aiPrediction';
 import {choices,fields,gen,keyOf,statLabels,terrains,types,weather} from './catalog';
 import movePP from './data/move-pp.json';
+import {movePriority,speedOrder} from './speedOrder';
+import {fixedGender} from './gender';
 import {colorStyle,Heading,ItemArt,Sprite,Tags} from './shared';
 
 const sides=['player','foe'];
 const statuses={ '':'Healthy',brn:'Burned',par:'Paralyzed',slp:'Asleep',psn:'Poisoned',tox:'Badly poisoned',frz:'Frozen' };
-const sideFlags={isSR:'Stealth Rock',isStickyWeb:'Sticky Web',isReflect:'Reflect',isLightScreen:'Light Screen',isTailwind:'Tailwind',isAuroraVeil:'Aurora Veil',isProtected:'Protect',isSeeded:'Leech Seed',isHelpingHand:'Helping Hand',isFriendGuard:'Friend Guard'};
+const sideFlags={isSR:'Stealth Rock',isStickyWeb:'Sticky Web',isReflect:'Reflect',isLightScreen:'Light Screen',isTailwind:'Tailwind',isAuroraVeil:'Aurora Veil',isSafeguard:'Safeguard',isMist:'Mist',isLuckyChant:'Lucky Chant',isProtected:'Protect',isSeeded:'Leech Seed',isHelpingHand:'Helping Hand',isFriendGuard:'Friend Guard'};
 export const sideKey=side=>side==='player'?'playerSide':'foeSide';
 export const activeMon=(battle,side)=>side==='player'?battle.team[battle.active]:battle.foes[battle.opponent];
 export const ppFor=(mon,name,i)=>mon.pp?.[i] ?? movePP[keyOf(name)];
@@ -53,8 +55,8 @@ export function Conditions({battle,side,history=true}) {
   return <Tags items={[
     mon?.status && statuses[mon.status],field.spikes && 'Spikes ×'+field.spikes,field.toxicSpikes && 'Toxic Spikes ×'+field.toxicSpikes,
     ...Object.entries(sideFlags).map(([key,text])=>field[key] && text+(battle.effectTurns?.[sideKey(side)+'.'+key] ? ' '+battle.effectTurns[sideKey(side)+'.'+key] : '')),
-    mon?.confusionTurnsRemaining && 'Confusion '+mon.confusionTurnsRemaining,mon?.tauntTurnsRemaining && 'Taunt '+mon.tauntTurnsRemaining,
-    mon?.encoreTurnsRemaining && 'Encore · '+(mon.encoreMove||'?'),mon?.disableTurnsRemaining && 'Disable · '+(mon.disabledMove||'?'),mon?.choiceMove && 'Choice · '+mon.choiceMove,
+    mon?.confusionTurnsRemaining ? 'Confusion '+mon.confusionTurnsRemaining : mon?.confusionTurnsElapsed!==undefined && 'Confused',mon?.tauntTurnsRemaining && 'Taunt '+mon.tauntTurnsRemaining,
+    mon?.encoreTurnsRemaining && 'Encore · '+(mon.encoreMove||'?'),mon?.disableTurnsRemaining && 'Disable · '+(mon.disabledMove||'?'),mon?.tormented && 'Torment',mon?.healBlockTurnsRemaining && 'Heal Block '+mon.healBlockTurnsRemaining,mon?.yawnTurnsRemaining && 'Drowsy',mon?.perishCount!==undefined && 'Perish '+mon.perishCount,mon?.aquaRing && 'Aqua Ring',mon?.ingrained && 'Rooted',mon?.magnetRiseTurnsRemaining && 'Magnet Rise '+mon.magnetRiseTurnsRemaining,mon?.telekinesisTurnsRemaining && 'Telekinesis '+mon.telekinesisTurnsRemaining,mon?.embargoTurnsRemaining && 'Embargo '+mon.embargoTurnsRemaining,mon?.tarShot && 'Tar Shot',mon?.miracleEyed && 'Miracle Eye',mon?.octolocked && 'Octolock',mon?.choiceMove && 'Choice · '+mon.choiceMove,
     history && 'First turn · '+(mon?.firstTurn===undefined?'?':mon.firstTurn?'Yes':'No'),
     history && 'Previous · '+(mon?.previousMove===undefined?'?':mon.previousMove||'None'),
     history && 'Protect twice · '+(mon?.protectPreviousTwo===undefined?'?':mon.protectPreviousTwo?'Yes':'No')
@@ -66,11 +68,12 @@ export function matchMoves(battle,side,crit) {
 }
 export function aiOdds(battle) {
   if(!battle || battle.emptyFoe || battle.emptyPlayer || !battle.team.length || !battle.foes.length)return [];
-  try{return predictEnemyMoves(battle,{options:{},excluded:[],acceptUnknown:false}).moves;}catch{return [];}
+  try{return predictEnemyMoves(battle,{options:{},excluded:[],acceptUnknown:true}).moves;}catch{return [];}
 }
+export const formatOdds=probability=>Number.isFinite(probability)?(probability*100).toFixed(1)+'%':'—';
 export function Result({row}) {
   if(!row)return <span>—</span>;
-  if(row.error || ['Manual','Status'].includes(row.category))return <span>{row.error?'—':row.category}</span>;
+  if(row.error || ['Manual','Status'].includes(row.category))return <span title={row.error||row.note||undefined}>{row.error?'—':row.category}</span>;
   return <span className="range"><b>{row.minPercent.toFixed(1)}–{row.maxPercent.toFixed(1)}%</b><small>{row.min}–{row.max} HP</small></span>;
 }
 function StatEditor({mon,p,update,side}) {
@@ -111,7 +114,7 @@ function MoveRow({mon,slot,row,odds,side,crit,action,choose,update}) {
     <select aria-label={side+' move '+(slot+1)+' type'} value={type} disabled={!name} onChange={e=>overrides({type:e.target.value})}>{types.map(t=><option key={t}>{t}</option>)}</select>
     <select aria-label={side+' move '+(slot+1)+' category'} value={category} disabled={!name} onChange={e=>overrides({category:e.target.value})}>{['Physical','Special','Status'].map(c=><option key={c}>{c}</option>)}</select>
     <button type="button" className="move-output" aria-label={'Plan '+side+' '+(name||'empty move')} disabled={!name||row?.error||ppFor(mon,name,slot)===0} aria-pressed={picked} onClick={()=>choose({kind:'move',slot})}>
-      <Result row={row}/>{side==='foe'&&odds&&<small className="ai" title="Estimated AI move choice">{odds.unavailable?'—':odds.probability.toFixed(1)+'% AI'}</small>}
+      <Result row={row}/>{side==='foe'&&odds&&<small className="ai" title="Estimated AI move choice">{odds.unavailable?'—':formatOdds(odds.probability)+' AI'}</small>}
     </button>
   </div>;
 }
@@ -142,6 +145,7 @@ function SideEditor({battle,side,onChange,crit,action,choose,odds}) {
       <label>Type <select value={(mon.currentTypes||p?.types||[])[0]||'Normal'} onChange={e=>update({...mon,currentTypes:[e.target.value,(mon.currentTypes||p?.types||[])[1]].filter(Boolean)})}>{types.map(t=><option key={t}>{t}</option>)}</select></label>
       <label>Second type <select value={(mon.currentTypes||p?.types||[])[1]||''} onChange={e=>update({...mon,currentTypes:[(mon.currentTypes||p?.types||[])[0]||'Normal',e.target.value].filter(Boolean)})}><option value="">None</option>{types.map(t=><option key={t}>{t}</option>)}</select></label>
       <label>Nature <select value={mon.nature} onChange={e=>update(changedSet(mon,{nature:e.target.value}))}>{choices.natures.map(n=><option key={n}>{n}</option>)}</select></label>
+      {!fixedGender(mon.species)&&<label>Gender <select value={mon.gender==='M'||mon.gender==='F'?mon.gender:''} onChange={e=>update({...mon,gender:e.target.value||undefined})}><option value="">Unknown</option><option value="M">Male</option><option value="F">Female</option></select></label>}
       <div><span className="muted">Ability</span><MovePicker label={side+' ability'} value={mon.ability} items={choices.abilities} onPick={ability=>update({...mon,ability,abilityOn:false})}/></div>
       <div><span className="muted">Item</span><MovePicker label={side+' item'} value={mon.item} items={['',...choices.items]} onPick={item=>update({...mon,item,itemSuppressed:false})}/></div>
       <label>Status <select value={mon.status} onChange={e=>update({...mon,status:e.target.value})}>{Object.entries(statuses).map(([id,n])=><option value={id} key={id}>{n}</option>)}</select></label>
@@ -166,6 +170,23 @@ function SideEditor({battle,side,onChange,crit,action,choose,odds}) {
     </div></details>
   </section>;
 }
+const orderText={player:'You move first',foe:'They move first',tie:'Speed tie'};
+/** Final speeds of both active Pokémon and who moves first at equal priority. */
+export function SpeedOrderLine({battle}) {
+  let order=null;
+  try{order=speedOrder(battle);}catch{}
+  if(!order)return <div className="row speed"><strong>—</strong><span>Speed</span><strong>—</strong></div>;
+  return <div className="speed-order">
+    <div className="row speed" data-first={order.first}><strong title="Your speed">{order.player}</strong>
+      <span>{orderText[order.first]}{order.trickRoom?' · Trick Room':''}</span><strong title="Opponent speed">{order.foe}</strong></div>
+    {order.notes.length>0&&<small className="muted">{order.notes.join(' · ')}</small>}
+  </div>;
+}
+/** Small priority mark for moves that change the turn order (+1 Quick Attack, −5 Counter …). */
+export function PriorityMark({battle,side,move}) {
+  const n=movePriority(battle,side,move);
+  return n?<small className="priority" title={'Priority '+(n>0?'+':'')+n}>{n>0?'+':'−'}{Math.abs(n)}</small>:null;
+}
 export function BattleBar({crit,setCrit,children}) {
   return <div className="battle-toolbar"><label><input type="checkbox" checked={crit} onChange={e=>setCrit(e.target.checked)}/>Critical hits</label><div>{children}</div></div>;
 }
@@ -175,8 +196,9 @@ export function Calculator({battle,onChange,crit,setCrit,actions,setActions,chil
   return <><Heading title="Calculator"><a href="#/live" className="button">Return to live battle</a></Heading>
     <BattleBar crit={crit} setCrit={setCrit}><label>Weather <select value={battle.weather} onChange={e=>onChange({...battle,weather:e.target.value})}>{weather.map(w=><option key={w} value={w}>{w||'Clear'}</option>)}</select></label></BattleBar>
     <div className="field-checks"><label>Terrain <select value={battle.terrain} onChange={e=>onChange({...battle,terrain:e.target.value})}>{terrains.map(t=><option value={t} key={t}>{t||'None'}</option>)}</select></label>
-      {[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room']].map(([key,label])=><label key={key}>
+      {[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room'],['mudSport','Mud Sport'],['waterSport','Water Sport']].map(([key,label])=><label key={key}>
         <input type="checkbox" checked={!!battle[key]} onChange={e=>onChange({...battle,[key]:e.target.checked})}/>{label}</label>)}</div>
+    <SpeedOrderLine battle={battle}/>
     <div className="calc-columns">{sides.map(side=><SideEditor key={side} battle={battle} side={side} onChange={onChange} crit={crit} action={actions[side]}
       choose={action=>setActions(previous=>({...previous,[side]:action}))} odds={side==='foe'?odds:[]}/>)}</div>{children}</>;
 }

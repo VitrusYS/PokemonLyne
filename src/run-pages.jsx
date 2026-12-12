@@ -1,163 +1,214 @@
 import {useEffect,useRef,useState} from 'react';
-import {areas,areaFor,claimKey,familyFor,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
-import {Heading,ItemArt,Sprite,Tags,TrainerArt,pathFor,colorStyle} from './shared';
-import {pokemon} from './engine';
-import movePP from './data/move-pp.json';
+import {isEliteFour,leagueHidden,ivTone,levelCapFor,natureTitle,natureTone,areas,areaFor,claimKey,fields,nextTrainer,rosterFor,slotsByRate,speciesFor,statLabels,trainers} from './catalog';
+import {computeStats} from './stats';
+import {hasOpenEncounters,methodAccess} from './access';
+import {useMatchups} from './matchup-panel';
+import {Sprite,TrainerArt,pathFor} from './shared';
+import {TimelineView} from './timeline/TimelineView';
+import {recall,remember} from './trail';
+import {isDupe} from './dupes';
+import {TYPE_COLORS} from './typeColors';
 
-function TrainerTile({trainer,label,state}) {
-  return <a href={pathFor('trainer',trainer.id)} className="tile trainer-tile" data-tone={state} aria-current={state==='current'?'step':undefined}>
-    <div><span className="muted">{label || trainer.location}</span><strong>{trainer.name}</strong>
-      <span className="sprite-list">{rosterFor(trainer).map((mon,i)=><Sprite key={i} name={mon.species.trim()}/>)}</span>
-    </div><TrainerArt name={trainer.name}/>
+/** Type colours for a Pokémon's box: --t1 and --t2 (same as --t1 for a single type). */
+export function typeBackground(species) {
+  const types=speciesFor(species)?.types||[];
+  if(!types.length)return undefined;
+  const tint=t=>`color-mix(in srgb, ${TYPE_COLORS[t]||TYPE_COLORS.Normal} 72%, #1b211d)`;
+  return {'--t1':tint(types[0]),'--t2':tint(types[1]||types[0])};
+}
+export function TrainerTile({trainer,label,state,deaths=[]}) {
+  // With deaths, the tile opens the fight on the turn the first one died.
+  const team=rosterFor(trainer);
+  return <a href={pathFor('trainer',trainer.id,deaths[0]&&'death-'+deaths[0].monId)} className="tile trainer-tile" data-tone={state} aria-current={state==='current'?'step':undefined}>
+    <header><span className="muted">{label || trainer.location}</span><strong>{trainer.name}</strong></header>
+    <div className="trainer-tile-body">
+      <span className="tile-box trainer-box"><TrainerArt name={trainer.name}/></span>
+      {/* Always six slots, filled left to right, top to bottom. */}
+      <span className="team-slots">{Array.from({length:6},(_,i)=><span className={'tile-box'+(team[i]?' typed':'')} key={i} data-empty={!team[i]||undefined} style={team[i]?typeBackground(team[i].species.trim()):undefined} title={team[i]?team[i].species.trim()+' · '+(speciesFor(team[i].species.trim())?.types||[]).join(' / '):undefined}>{team[i]&&<Sprite name={team[i].species.trim()} size={36}/>}</span>)}</span>
+    </div>
+    {deaths.length>0&&<DeathMarks deaths={deaths}/>}
   </a>;
 }
-function isDupe(run,name) {
-  return [...run.party,...run.box,...Object.values(run.claims).filter(v=>v.outcome==='Caught')].some(mon=>familyFor(mon.species)===familyFor(name));
+function DeathMarks({deaths}) {
+  return <span className="death-marks">{deaths.map(d=><span key={d.monId} title={`${d.nickname||d.species} died${d.killer?` to ${d.killer.species}${d.killer.move?' ('+d.killer.move+')':''}`:''}`}>
+    <Sprite name={d.species}/></span>)}</span>;
 }
-function methodOpen(area,method,run) {
-  if (/surf|rock smash|rock climb/i.test(method.name)) return run.enabledMethods[method.id]===true || Object.keys(run.wins).some(id=> {
-    const trainer=trainers.find(t=>t.id===id);
-    return /surf/i.test(method.name) && /Leader Norman/.test(trainer?.name);
-  });
-  return true;
-}
+export {isDupe};
+const trainerOrder=trainers.map(t=>t.id);
+export const accessOf=(method,run)=>methodAccess(method.id,run,trainerOrder);
+export const LockIcon=()=><svg viewBox="0 0 11 12" aria-hidden="true"><path d="M3 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" strokeWidth="1.5"/><rect x="1" y="5" width="9" height="7" rx="1.5" fill="currentColor"/></svg>;
 function EncounterSprites({area,run,limit}) {
-  const species=[...new Set(area.methods.filter(m=>methodOpen(area,m,run)).flatMap(method=>slotsByRate(method).map(([name])=>name)).concat(area.specials.map(s=>s.species)))];
+  const species=[...new Set(area.methods.filter(m=>accessOf(m,run).open).flatMap(method=>slotsByRate(method).map(([name])=>name)).concat(area.specials.map(s=>s.species)))];
   return <span className="sprite-list">{species.slice(0,limit).map(name=><span className={isDupe(run,name)?'dupe':''} key={name}><Sprite name={name}/></span>)}</span>;
 }
 function Stats({run}) {
   const [stat,setStat]=useState(0), [paused,pause]=useState(false);
-  const data=[['Trainer wins',Object.keys(run.wins).length],['Pokémon caught',Object.values(run.claims).filter(c=>c.outcome==='Caught').length],['Missed encounters',Object.values(run.claims).filter(c=>c.outcome==='Failed').length]];
+  const s=computeStats([{status:'active',run}]);
+  const data=[['Trainer wins',s.wins],['Pokémon caught',s.caught],
+    ...(s.koLeaders[0]?[[`KOs · ${s.koLeaders[0].label}`,s.koLeaders[0].count]]:[]),
+    ...(s.moves[0]?[[`Uses · ${s.moves[0].label}`,s.moves[0].count]]:[]),
+    ...(s.deaths?[['Deaths',s.deaths]]:[]),
+    ['Missed encounters',s.failed]];
   useEffect(()=>{if(paused || matchMedia('(prefers-reduced-motion: reduce)').matches)return;const id=setInterval(()=>setStat(i=>(i+1)%data.length),5500);return()=>clearInterval(id);},[paused,data.length]);
   return <section className="panel stat-panel"><header><a href={pathFor('stats')}><h2>Run Stats</h2></a>
       <button className="minimal" onClick={()=>pause(v=>!v)} aria-pressed={paused}>{paused?'Resume':'Pause'}</button></header>
     <a className="stat-value" href={pathFor('stats')} key={stat}><strong>{data[stat][1]}</strong><span>{data[stat][0]}</span></a></section>;
 }
-export function Overview({run}) {
+function BestPicks({trainer,run}) {
+  const data=useMatchups(trainer,run,false);
+  const best=data?.ranked.filter(r=>r.wins>0).slice(0,2);
+  return best?.length?<a className="best-picks" href={pathFor('trainer',trainer.id)}>Best picks: {best.map(r=>`${r.mon.nickname||r.mon.species} (${r.wins}/${data.foes.length})`).join(', ')}</a>:null;
+}
+export function Overview({run,change}) {
   const next=nextTrainer(run);
   const last=trainers.find(t=>t.id===Object.entries(run.wins).sort((a,b)=>b[1]-a[1])[0]?.[0]);
-  const available=areas.filter(a=>run.visited[claimKey(a)] && !run.claims[claimKey(a)] && (a.methods.length || a.specials.length));
+  const cap=levelCapFor(run);
+  const available=areas.filter(a=>run.visited[claimKey(a)] && !run.claims[claimKey(a)] && hasOpenEncounters(a,run,trainerOrder));
   return <><div className="overview">
     <div className="stack"><div className="trainer-pair">
       {last?<TrainerTile trainer={last} label="Last fought" state="won"/>:<div className="tile empty-tile"><span className="muted">Last fought</span><strong>No wins yet</strong></div>}
-      {next?<TrainerTile trainer={next} label="Upcoming" state="current"/>:<div className="tile empty-tile"><strong>Run complete</strong></div>}
+      {next?<div className="stack upcoming"><TrainerTile trainer={next} label="Upcoming" state="current"/><BestPicks trainer={next} run={run}/>{cap&&<span className="level-cap">Level cap {cap.cap}</span>}</div>:<div className="tile empty-tile"><strong>Run complete</strong></div>}
     </div>
     <a href={pathFor('team')} className="panel team-overview"><header><h2>Team &amp; Box</h2><span className="muted">{run.party.length}/6</span></header>
       <div className="party-cards">{run.party.length?run.party.map((mon,i)=><div className="party-card" key={i} data-fainted={mon.dead||undefined}>
-        <Sprite name={mon.species}/><div><strong>{mon.species}</strong><small>Lv. {mon.level} · {mon.ability}</small><small>{mon.nature}</small>
-          <div className="iv-mini">{fields.map((s,i)=><span key={s}>{statLabels[i]} <b>{mon.ivs?.[s]??31}</b></span>)}</div></div>
+        <Sprite name={mon.species}/><div><strong>{mon.species}</strong><small>Lv. {mon.level} · {mon.ability}</small>
+          <div className="iv-mini">{fields.map((s,i)=><span key={s} data-nature={natureTone(mon.nature,s)} title={natureTitle(mon.nature,s)}>{statLabels[i]} <b data-iv={ivTone(mon.ivs?.[s]??31)}>{mon.ivs?.[s]??31}</b></span>)}</div></div>
       </div>):<span className="muted">Add your team</span>}</div>
     </a></div>
     <aside className="stack"><section className="panel"><header><a href={pathFor('routes')}><h2>Available Encounters</h2></a></header>
       <div className="encounter-scroll">{available.length?available.map(area=><a key={area.id} href={pathFor('route',area.id)}><strong>{area.name}</strong><EncounterSprites area={area} run={run} limit={8}/></a>):<a href={pathFor('routes')} className="muted">Browse routes</a>}</div>
-    </section><Stats run={run}/></aside></div><Timeline run={run} compact/></>;
+    </section><Stats run={run}/></aside></div><LeagueAsk run={run} change={change}/><Timeline run={run} change={change} compact/></>;
 }
-export function Timeline({run,compact=false}) {
+/** Areas with wild encounters but no trainers in the progression (e.g. Route 101). */
+const encounterOnlyAreas=areas.filter(a=>(a.methods.length||a.specials.length)&&!trainers.some(t=>areaFor(t.location)?.id===a.id));
+/** Inserts encounter-only areas, in route order, between the trainers whose areas surround them. */
+export function withEncounterAreas(list) {
+  const out=[], placed=new Set(), start=trainers.indexOf(list[0]);
+  let floor=start>0?areaFor(trainers[start-1].location)?.order??-1:-1;
+  for(const trainer of list){
+    const order=areaFor(trainer.location)?.order;
+    if(order!==undefined){
+      for(const area of encounterOnlyAreas)
+        if(!placed.has(area.id)&&area.order>floor&&area.order<order){placed.add(area.id);out.push({area});}
+      floor=Math.max(floor,order);
+    }
+    out.push({trainer});
+  }
+  return out;
+}
+// Symbols for the ways to meet Pokémon, shown at the right of each coloured box.
+const METHOD_ICONS={
+  walk:<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 14.5c0-3 .6-6 2-9M5.5 14.5c0-2.5 1-6.5 3-11M9 14.5c.3-2.5 1.5-5 4-7.5M12 14.5c.4-1.5 1.2-3 2.5-4M1 14.5h14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/></svg>,
+  fish:<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 14.5 12.5 2.5M12.5 2.5v8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/><path d="M12.5 10.5v1.6a1.6 1.6 0 1 1-3.2 0" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/><circle cx="4" cy="11.8" r="1.3" fill="currentColor"/></svg>,
+  surf:<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 7c2 0 2-2 3.5-2S6 7 8 7s2-2 3.5-2S13 7 15 7M1 12c2 0 2-2 3.5-2S6 12 8 12s2-2 3.5-2S13 12 15 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>,
+  special:<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.5 1.9 4 4.4.5-3.3 3 .9 4.4L8 11.2l-3.9 2.2.9-4.4-3.3-3 4.4-.5z" fill="currentColor"/></svg>,
+};
+// Ways to meet Pokémon in an area, each with its own colour on the timeline.
+const ENCOUNTER_GROUPS=[['walk','Walking (grass, caves, rocks)',['land','rock-smash']],['fish','Fishing',['fishing']],['surf','Surfing',['surf']]];
+export {METHOD_ICONS};
+export function encounterGroups(area,run) {
+  const groups=ENCOUNTER_GROUPS.map(([id,title,methods])=>{
+    const list=area.methods.filter(m=>methods.includes(m.id));
+    if(!list.length)return null;
+    // Pokémon you can't reach yet (e.g. Surf before Norman) are still shown, just faded.
+    const open=list.filter(m=>accessOf(m,run).open), after=list.map(m=>accessOf(m,run)).find(a=>!a.open)?.after;
+    return {id,title:open.length?title:`${title} · after ${after}`,locked:!open.length,species:[...new Set(list.flatMap(m=>slotsByRate(m).map(([name])=>name)))]};
+  }).filter(Boolean);
+  if(area.specials.length)groups.push({id:'special',title:'Special encounters',species:[...new Set(area.specials.map(s=>s.species))]});
+  return groups;
+}
+export function EncounterNode({area,run,claim,deaths,muted,named=false}) {
+  const href=pathFor('route',area.id);
+  if(claim?.species)return <a className="tile encounter-node encounter-done" href={href} data-muted={muted||undefined} data-tone={claim.outcome==='Failed'?'failed':'won'}>
+    <span className="encounter-name"><small className="muted">{claim.outcome==='Failed'?'Failed':'Caught'}{named?' · '+area.name:''}</small><strong>{claim.nickname||claim.species}</strong>{claim.nickname&&<small className="muted">{claim.species}</small>}</span>
+    <span className="tile-box encounter-box"><Sprite name={claim.species} battle size={96}/></span>
+    {deaths.length>0&&<DeathMarks deaths={deaths}/>}
+  </a>;
+  const groups=encounterGroups(area,run), total=groups.reduce((n,g)=>n+g.species.length,0);
+  // Icons as large as the card allows: one row per way of meeting Pokémon, wrapping when long.
+  const rows=groups.reduce((n,g)=>n+Math.max(1,Math.ceil(g.species.length*40/372)),0);
+  const icon=Math.max(22,Math.min(40,Math.floor((128-(groups.length-1)*5)/Math.max(1,rows))-6));
+  return <a className="tile encounter-node encounter-open" href={href} data-muted={muted||undefined} data-tone={claim?.outcome==='Failed'?'failed':'open'}>
+    <strong>{named?area.name:claim?.outcome==='Failed'?'Failed':'Encounter'}</strong>
+    <span className="encounter-groups">{groups.map(g=><span key={g.id} className="encounter-group" data-kind={g.id} data-locked={g.locked||undefined} title={g.title}>
+      {g.species.map(name=><span className={isDupe(run,name)?'dupe':''} key={name}><Sprite name={name} size={icon}/></span>)}
+      <span className="method-icon">{METHOD_ICONS[g.id]}</span>
+    </span>)}</span>
+    {deaths.length>0&&<DeathMarks deaths={deaths}/>}
+  </a>;
+}
+/** Elite Four in singles or doubles for this attempt; changeable any time. */
+export function LeagueChoice({run,change}) {
+  const set=league=>change(r=>({...r,league}),'Elite Four: '+league);
+  return <span className="segmented league-choice" role="group" aria-label="Elite Four battles">
+    <span className="muted">Elite Four</span>
+    {['singles','doubles'].map(v=><button key={v} aria-pressed={run.league===v} onClick={()=>set(v)}>{v==='singles'?'Singles':'Doubles'}</button>)}
+  </span>;
+}
+/** Asked once you reach the League and haven't chosen yet. */
+function LeagueAsk({run,change}) {
+  const next=nextTrainer(run);
+  if(run.league||!next||!isEliteFour(next))return null;
+  return <div className="notice league-ask" role="status"><span>You've reached the Pokémon League. Will you fight the Elite Four in singles or doubles? Their teams differ.</span><LeagueChoice run={run} change={change}/></div>;
+}
+export function Timeline({run,change,compact=false}) {
+  if(!compact)return <section className="timeline" aria-label="Timelyne"><header className="row"><h2>Timelyne</h2><span className="muted">Drag to move · mouse wheel to zoom · click the line above to jump</span>{change&&<LeagueChoice run={run} change={change}/>}</header><LeagueAsk run={run} change={change}/><TimelineView run={run}/></section>;
+  return <CompactTimeline run={run}/>;
+}
+function CompactTimeline({run}) {
+  const compact=true;
   const next=nextTrainer(run), nextIndex=trainers.indexOf(next);
   const scroll=useRef(null);
-  const [fullRoute,setFullRoute]=useState(false);
   const cursor=nextIndex<0?trainers.length:nextIndex;
-  const shown=compact?trainers.slice(Math.max(0,cursor-2),cursor+5).filter(t=>!t.optional):trainers;
+  const shown=(compact?trainers.slice(Math.max(0,cursor-2),cursor+5).filter(t=>!t.optional):trainers).filter(t=>!leagueHidden(t,run));
   const seen=new Set();
-  useEffect(()=>{
+  const deaths=Object.values(run.deaths??{}).filter(d=>!d.illegal);
+  const lost=new Set((run.events??[]).filter(e=>e.kind==='fight'&&e.result==='lost').map(e=>e.trainerId));
+  const [away,setAway]=useState(0);
+  const centerCurrent=(smooth=false)=>{
     const track=scroll.current, card=track?.querySelector('[aria-current="step"]');
     if(!card)return;
-    const center=()=>{
-      const bounds=card.getBoundingClientRect(), viewport=track.getBoundingClientRect();
-      track.scrollLeft+=bounds.left-viewport.left+(bounds.width-viewport.width)/2;
+    const bounds=card.getBoundingClientRect(), viewport=track.getBoundingClientRect();
+    track.scrollTo({left:track.scrollLeft+bounds.left-viewport.left+(bounds.width-viewport.width)/2,behavior:smooth?'smooth':'auto'});
+  };
+  useEffect(()=>{
+    const track=scroll.current;
+    if(!track)return;
+    // Coming back restores where you scrolled to; otherwise centre on the current trainer.
+    const saved=recall('timeline-row');
+    if(saved!==undefined)track.scrollLeft=saved;else centerCurrent();
+    let timer;
+    const onScroll=()=>{
+      const card=track.querySelector('[aria-current="step"]');
+      if(card){const b=card.getBoundingClientRect(),v=track.getBoundingClientRect();setAway(b.right<v.left?-1:b.left>v.right?1:0);}
+      clearTimeout(timer);timer=setTimeout(()=>remember('timeline-row',track.scrollLeft),150);
     };
-    center();
-    const observer=new ResizeObserver(center);
-    observer.observe(track);
-    return()=>observer.disconnect();
-  },[next?.id,fullRoute]);
-  return <section className="timeline" aria-label="Run timeline"><header className="row"><h2>Timeline</h2>
-    {compact?<a className="button" href={pathFor('timeline')}>Open timeline</a>:
-      <button onClick={()=>setFullRoute(v=>!v)}>{fullRoute?'Back to next trainer':'Full route'}</button>}</header>
-    {fullRoute?<RouteMap run={run} next={next} cursor={cursor}/>:<div ref={scroll} className={'timeline-scroll'+(next?' timeline-centered':'')} tabIndex={0} aria-label="Scroll through trainer progression">{shown.map((trainer,i)=>{
-      const prev=shown[i-1], starts=prev?.location!==trainer.location;
+    onScroll();
+    track.addEventListener('scroll',onScroll,{passive:true});
+    return()=>{track.removeEventListener('scroll',onScroll);clearTimeout(timer);};
+  },[next?.id]);
+  return <section className="timeline" aria-label="Timelyne"><header className="row"><h2>Timelyne</h2>
+    <span className="row">{away!==0&&next&&<button className="timeline-current-cue" onClick={()=>centerCurrent(true)}>{away<0?'← ':''}Back to {next.name}{away>0?' →':''}</button>}
+    <a className="button" href={pathFor('timeline')}>Open Timelyne</a></span></header>
+    {<div ref={scroll} className={'timeline-scroll'+(next?' timeline-centered':'')} tabIndex={0} aria-label="Scroll through trainer progression">{withEncounterAreas(shown).map((item,i,list)=>{
+      if(item.area){
+        const area=item.area, claim=run.claims[claimKey(area)], here=deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area));
+        return <div className="event-group route-start" key={'area-'+area.id}><small>{area.name}</small><div className="event-row">
+          <EncounterNode area={area} run={run} claim={claim} deaths={here} muted={!claim&&!run.visited[claimKey(area)]}/></div></div>;
+      }
+      const trainer=item.trainer, prev=list.slice(0,i).reverse().find(x=>x.trainer)?.trainer;
+      const starts=prev?.location!==trainer.location||!!list[i-1]?.area;
       const area=areaFor(trainer.location), claim=area && run.claims[claimKey(area)];
       const encounter=area && starts && !seen.has(area.id) && (area.methods.length || area.specials.length) && (run.visited[claimKey(area)] || claim);
       if(encounter) seen.add(area.id);
       return <div className={'event-group'+(starts?' route-start':'')+(trainer.optional?' optional':'')} key={trainer.id}>
         <small>{starts?trainer.location:'\u00a0'}</small><div className="event-row">
-          {encounter?<a className="tile encounter-node" href={pathFor('route',area.id)} data-tone={claim?.outcome==='Failed'?'failed':claim?.outcome==='Caught'?'won':'open'}>
-            <strong>{claim?.species || 'Encounter'}</strong>{claim?.species?<Sprite name={claim.species}/>:<EncounterSprites area={area} run={run} limit={5}/>}
-          </a>:null}
-          <TrainerTile trainer={trainer} label={trainer.optional?'Optional':run.wins[trainer.id]?'Won':undefined} state={trainer===next?'current':run.wins[trainer.id]?'won':'future'}/>
+          {encounter?<EncounterNode area={area} run={run} claim={claim} deaths={deaths.filter(d=>!d.trainerId&&d.areaKey===claimKey(area))}/>:null}
+          <TrainerTile trainer={trainer} deaths={deaths.filter(d=>d.trainerId===trainer.id)}
+            label={trainer.optional?'Optional':run.wins[trainer.id]?'Won':lost.has(trainer.id)?'Lost':undefined}
+            state={trainer===next&&!lost.has(trainer.id)?'current':run.wins[trainer.id]?'won':lost.has(trainer.id)?'lost':'future'}/>
         </div>
       </div>;
     })}</div>}
   </section>;
-}
-const milestones=trainers.map((trainer,index)=>({trainer,index})).filter(({trainer,index})=>
-  index===0 || index===trainers.length-1 || /^(Leader |Elite Four |Champion )/.test(trainer.name));
-function RouteMap({run,next,cursor}) {
-  const progress=cursor/(trainers.length-1)*100;
-  return <div className="route-map" aria-label="Full route overview">
-    <div className="route-map-labels"><span>Start</span><span>Finish</span></div>
-    <div className="route-map-track" aria-hidden="true">
-      {milestones.map(({trainer,index})=><span key={trainer.id} style={{left:index/(trainers.length-1)*100+'%'}}/>)}
-      <b style={{left:Math.min(100,progress)+'%'}}/>
-    </div>
-    {next&&<a className="route-map-current" href={pathFor('trainer',next.id)} aria-current="step">{next.name} · {next.location}</a>}
-    <ol className="route-map-milestones" aria-label="Major fights">{milestones.map(({trainer})=>
-      <li key={trainer.id}><a className="tile" data-tone={run.wins[trainer.id]?'won':'future'} href={pathFor('trainer',trainer.id)}>{trainer.name}</a></li>
-    )}</ol>
-  </div>;
-}
-export function TrainerPage({trainer,run,change,openCalculator}) {
-  const index=trainers.indexOf(trainer);
-  const team=rosterFor(trainer);
-  const [selected,select]=useState(0);
-  const mon=team[selected] && rosterMon(team[selected]);
-  let stats;
-  try {if(mon) stats=pokemon(mon,'rnb').rawStats;} catch {}
-  function markWon() {
-    change(r=>({...r,cursor:Math.max(r.cursor,index+1),wins:{...r.wins,[trainer.id]:Date.now()}}));
-  }
-  return <><Heading title={trainer.name}><button disabled={!team.length} onClick={()=>openCalculator(trainer)}>Load in calculator</button></Heading>
-    <div className="row section-gap"><div className="row"><TrainerArt name={trainer.name}/>{areaFor(trainer.location)?<a href={pathFor('route',areaFor(trainer.location).id)}>{trainer.location}</a>:trainer.location}</div>
-      <div className="row"><button onClick={markWon} disabled={Boolean(run.wins[trainer.id])}>{run.wins[trainer.id]?'Won':'Mark won'}</button>
-        <button onClick={()=>change(r=>({...r,cursor:Math.max(r.cursor,index+1)}))}>Skip trainer</button>
-        <button onClick={()=>change(r=>({...r,cursor:index}))}>Set as next</button></div></div>
-    <div className="team-tabs">{team.map((m,i)=><button key={i} onClick={()=>select(i)} aria-pressed={selected===i}><Sprite name={m.species.trim()}/>{m.species.trim()}<ItemArt name={m.item}/></button>)}</div>
-    {mon&&<section className="panel set-details"><header><div className="row"><Sprite name={mon.species} battle/><div><h2>{mon.species}</h2><span>Lv. {mon.level}</span></div></div>
-      <Tags items={speciesFor(mon.species)?.types||[]}/></header><div className="trainer-data">
-      <div>{mon.moves.filter(Boolean).map(name=>{const m=gen.moves.get(keyOf(name));return <div className="move-result" style={colorStyle(m?.type)} key={name}>{name}<span>{m?.type} · {movePP[keyOf(name)]??'—'} PP</span></div>;})}</div>
-      <div><dl className="set-properties"><div><dt>Ability</dt><dd>{mon.ability}</dd></div><div><dt>Nature</dt><dd>{mon.nature}</dd></div><div><dt>Item</dt><dd><ItemArt name={mon.item}/>{mon.item||'—'}</dd></div></dl>
-      <table className="stat-table"><thead><tr><th></th>{statLabels.map(s=><th key={s}>{s}</th>)}</tr></thead><tbody><tr><th>Stat</th>{fields.map(s=>{
-        const nature=gen.natures.get(keyOf(mon.nature)),tone=nature?.plus!==nature?.minus&&(nature?.plus===s?'up':nature?.minus===s?'down':undefined);
-        return <td key={s} data-nature={tone}>{stats?.[s]??'—'}</td>;
-      })}</tr><tr><th>IV</th>{fields.map(s=><td key={s}>{mon.ivs[s]}</td>)}</tr></tbody></table></div></div></section>}
-    <nav className="row page-links">{trainers[index-1]&&<a href={pathFor('trainer',trainers[index-1].id)}>← {trainers[index-1].name}</a>}{trainers[index+1]&&<a href={pathFor('trainer',trainers[index+1].id)}>{trainers[index+1].name} →</a>}</nav></>;
-}
-export function RoutePage({area,run,change}) {
-  const claimId=claimKey(area), claim=run.claims[claimId], areaIndex=areas.indexOf(area);
-  const routeTrainers=trainers.filter(t=>keyOf(t.location)===keyOf(area.name));
-  const [selected,setSelected]=useState('');
-  const apply=outcome=>change(r=>({...r,visited:{...r.visited,[claimId]:true},claims:{...r.claims,[claimId]:{outcome,species:selected,date:Date.now()}}}));
-  return <><Heading title={area.name}><button aria-pressed={Boolean(run.visited[claimId])} onClick={()=>change(r=>({...r,visited:{...r.visited,[claimId]:!r.visited[claimId]}}))}>{run.visited[claimId]?'Visited':'Mark visited'}</button></Heading>
-    <div className="route-grid"><div className="stack">
-      <section className="panel"><header><h2>Encounters</h2>{claim&&<span>{claim.species} · {claim.outcome}</span>}</header>
-        {area.methods.map(method=><div className="method" key={method.id}><div className="row"><h3>{method.name}</h3>
-          {!methodOpen(area,method,run)&&<button onClick={()=>change(r=>({...r,enabledMethods:{...r.enabledMethods,[method.id]:true}}))}>Unlock method</button>}</div>
-          <div className="encounter-line" data-locked={!methodOpen(area,method,run)||undefined}>{slotsByRate(method).map(([name,rate])=><button type="button" className={isDupe(run,name)?'dupe':''} aria-pressed={selected===name} aria-label={name+' · '+rate+'%'} key={name} onClick={()=>setSelected(name)}>
-            <Sprite name={name}/><small>{rate}%</small>
-          </button>)}</div></div>)}
-        {area.specials.length>0&&<div className="encounter-line">{area.specials.map((s,i)=><button key={i} aria-pressed={selected===s.species} onClick={()=>setSelected(s.species)}><Sprite name={s.species}/><small>{s.kind}</small></button>)}</div>}
-        {claim?<div className="row muted"><time>{new Date(claim.date).toLocaleString()}</time><button onClick={()=>change(r=>{const claims={...r.claims};delete claims[claimId];return {...r,claims};})}>Undo encounter</button></div>:
-          selected&&<div className="row"><strong>{selected}</strong>{isDupe(run,selected)?<span className="muted">Duplicate family</span>:<><button onClick={()=>apply('Caught')}>Caught</button><button onClick={()=>apply('Failed')}>Failed</button></>}</div>}
-      </section>
-      {area.items.length>0&&<section className="panel"><header><h2>Items</h2></header><ul className="route-items">{area.items.map(item=><li key={item.id}><label data-collected={run.collected[item.id]||undefined}>
-        <input type="checkbox" checked={!!run.collected[item.id]} onChange={e=>{const checked=e.target.checked;change(r=>({...r,collected:{...r.collected,[item.id]:checked}}));}}/>
-        <ItemArt name={item.name}/><strong>{item.name}</strong><small>{item.hint}</small></label></li>)}</ul></section>}
-    </div><section className="panel stack"><h2>Trainers</h2>{routeTrainers.map(t=><TrainerTile key={t.id} trainer={t} state={run.wins[t.id]?'won':undefined}/>)}
-      {!routeTrainers.length&&<span className="muted">No trainers listed</span>}</section></div>
-    <nav className="row page-links">{areas[areaIndex-1]&&<a href={pathFor('route',areas[areaIndex-1].id)}>← {areas[areaIndex-1].name}</a>}{areas[areaIndex+1]&&<a href={pathFor('route',areas[areaIndex+1].id)}>{areas[areaIndex+1].name} →</a>}</nav></>;
-}
-export function AreaIndex() {
-  const [query,setQuery]=useState('');
-  return <><Heading title="Routes"><input type="search" aria-label="Filter routes" placeholder="Search routes" value={query} onChange={e=>setQuery(e.target.value)}/></Heading>
-    <div className="route-index">{areas.filter(a=>a.name.toLowerCase().includes(query.toLowerCase())).map(a=><a className="tile" key={a.id} href={pathFor('route',a.id)}>{a.name}</a>)}</div></>;
 }
