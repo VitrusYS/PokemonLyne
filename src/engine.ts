@@ -69,6 +69,8 @@ export type Mon = {
   ingrained?: boolean;
   /** No Retreat: it can't switch out until it faints. Planned turns only. */
   noRetreat?: boolean;
+  /** Grudge: a move that knocks this Pokémon out before it moves again loses all its PP. */
+  grudge?: boolean;
   /** Substitute's HP when it was made in a planned turn; unknown for one read from the game. */
   substituteHp?: number;
   /** Stockpile: how many times (1–3) and the Defense and Sp. Def stages it actually added. Planned turns only. */

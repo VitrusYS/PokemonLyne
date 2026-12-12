@@ -10,7 +10,7 @@ import { damageSubstitute, hitsSubstitute } from './substitute';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
 import { applyBaton, batonState, benchOf, dragBlocked, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
-import { bondTriggers, endBond, escapeBlocked, faintMoveFailed } from './faintMoves';
+import { bondTriggers, endBond, escapeBlocked, faintMoveFailed, grudgeTriggers } from './faintMoves';
 import {
   battleSpeeds,
   clone,
@@ -332,9 +332,12 @@ export function resolveTurn(
     event('action', `${name(side)} faints from using ${move}. ${hpText(side, before, 0)}`);
   };
   /** A move just knocked out a Pokémon with Destiny Bond up: its attacker faints too. */
-  const destinyBond = (side: TurnSide, targetBefore: number) => {
+  const destinyBond = (side: TurnSide, targetBefore: number, move: string) => {
     const target: TurnSide = side === 'player' ? 'foe' : 'player';
-    if (!targetBefore || hp(target) || !hp(side) || !bondTriggers(mon(target), mon(side))) return;
+    if (!targetBefore || hp(target)) return;
+    const grudge = grudgeTriggers(mon(target), mon(side), move);
+    if (grudge) event('action', grudge + '.');
+    if (!hp(side) || !bondTriggers(mon(target), mon(side))) return;
     const before = hp(side);
     setHP(side, 0);
     event('action', `${name(target)} took ${name(side)} down with it · Destiny Bond. ${hpText(side, before, 0)}`);
@@ -728,7 +731,7 @@ export function resolveTurn(
         if (rest.length) {
           const landed = multiHit(side, target, a, rest.reduce((x, y) => x + y, 0), rest.length, minimumHP, moveData!.name);
           afterHit(b, tools, warnings, { side, a, actual: dealt + landed.dealt, first, flinched, landed: used + landed.landed });
-          destinyBond(side, before);
+          destinyBond(side, before, a.move);
         } else afterHit(b, tools, warnings, { side, a, actual: dealt, first, flinched, intoSubstitute: true });
         selfKO(side, a.move, true);
         if (selfSwitches(a.move)) pivot(side, a);
@@ -740,7 +743,7 @@ export function resolveTurn(
         if (guards[target] === 'Endure' && hp(target) === 1 && landed.dealt) event('action', `${name(target)} endures the hit.`);
         afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed });
         selfKO(side, a.move, landed.dealt > 0);
-        destinyBond(side, before);
+        destinyBond(side, before, a.move);
         continue;
       }
       if (
@@ -782,7 +785,7 @@ export function resolveTurn(
       }
       afterHit(b, tools, warnings, { side, a, actual, first, flinched });
       selfKO(side, a.move, amount > 0);
-      destinyBond(side, before);
+      destinyBond(side, before, a.move);
       if (amount > 0 && selfSwitches(a.move)) pivot(side, a);
       if (actual > 0 && forcesSwitch(a.move)) drag(side, a);
     }
