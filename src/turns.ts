@@ -127,7 +127,11 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
     }
   }
   // One-turn effects must not leak into the following turn.
-  for (const m of [...b.team, ...b.foes]) endRoost(m);
+  for (const m of [...b.team, ...b.foes]) {
+    endRoost(m);
+    delete m.electrified;
+    delete m.powdered;
+  }
   for (const side of [b.playerSide, b.foeSide]) {
     side.isProtected = false;
     side.isHelpingHand = false;
@@ -681,6 +685,14 @@ export function resolveTurn(
         meFirst = true;
       }
       b.lastMoveUsed = a.move;
+      if (mon(side).powdered && !mon(side).electrified && (mon(side).moveEdits?.[a.move]?.type ?? generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.type) === 'Fire') {
+        // Powder: the Fire move explodes; Magic Guard avoids the damage.
+        const before = hp(side);
+        const loss = mon(side).ability === 'Magic Guard' ? 0 : Math.max(1, Math.floor(maxHP(side) / 4));
+        setHP(side, Math.max(0, before - loss));
+        event('action', `${name(side)} uses ${a.move} · it explodes in the powder and fails${loss ? `: ${loss} HP. ${hpText(side, before, hp(side))}${!hp(side) ? ' · fainted' : ''}` : ' (Magic Guard: no damage)'}.`);
+        return;
+      }
       if (a.move !== chosenMove) mon(side).calledBy = { via: chosenMove, move: a.move };
       if (a.critical && (target === 'player' ? b.playerSide : b.foeSide).isLuckyChant) {
         event('note', `${name(side)}'s ${a.move} can't be a critical hit: Lucky Chant.`);

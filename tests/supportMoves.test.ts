@@ -214,3 +214,36 @@ test('Howl raises its user, not the opponent; partner-only moves fail in a singl
   for (const move of moves.slice(0, 3)) assert.ok(failed.includes('knownFailure:' + move), move);
   assert.ok(!failed.includes('knownFailure:Howl'));
 });
+
+test('Miracle Eye lets Psychic moves hit a Dark type until it switches out', () => {
+  const b = battle(mon('Natu', { moves: ['Miracle Eye', 'Psychic'] }), mon('Poochyena', { moves: ['Tackle'] }));
+  assert.equal(damage(b, 'player', 'Psychic').max, 0);
+  assert.deepEqual(statusAction(b, 'player', 'Miracle Eye'), ['Poochyena is identified: Psychic moves hit it, evasion ignored']);
+  const hit = damage(b, 'player', 'Psychic');
+  assert.ok(hit.max > 0, JSON.stringify(hit));
+  assert.match(hit.note ?? '', /Miracle Eye/);
+  const r = resolveTurn(b, { player: act('Psychic'), foe: act('Tackle', 'miss'), first: 'player', remaining: {} });
+  assert.ok(hpOf(r.battle, r.battle.foes[0]) < hpOf(b, b.foes[0]), texts(r));
+});
+
+test('Electrify makes the target\'s move Electric this turn; it fails once the target moved', () => {
+  // An Electric Tackle can't touch a Ground type.
+  const b = battle(mon('Sandshrew', { moves: ['Electrify'] }), mon('Geodude', { moves: ['Tackle'] }));
+  const r = resolveTurn(b, { player: act('Electrify'), foe: act('Tackle'), first: 'player', remaining: {} });
+  assert.match(texts(r), /Geodude's move this turn becomes Electric type/);
+  assert.equal(hpOf(r.battle, r.battle.team[0]), hpOf(b, b.team[0]), texts(r));
+  assert.equal(r.battle.foes[0].electrified, undefined, 'the effect ends with the turn');
+  const late = resolveTurn(b, { player: act('Electrify'), foe: act('Tackle'), first: 'foe', remaining: {} });
+  assert.match(texts(late), /Electrify failed: Geodude already moved this turn/);
+});
+
+test('Powder makes a Fire move explode for a quarter of the user\'s max HP', () => {
+  const b = battle(mon('Vivillon', { moves: ['Powder'] }), mon('Torchic', { moves: ['Ember'] }));
+  const max = pokemon(b.foes[0], 'rnb').maxHP();
+  const r = resolveTurn(b, { player: act('Powder'), foe: act('Ember'), first: 'player', remaining: {} });
+  assert.match(texts(r), /Torchic uses Ember · it explodes in the powder and fails/);
+  assert.equal(hpOf(r.battle, r.battle.foes[0]), max - Math.floor(max / 4));
+  assert.equal(hpOf(r.battle, r.battle.team[0]), hpOf(b, b.team[0]));
+  const grass = battle(mon('Vivillon', { moves: ['Powder'] }), mon('Treecko', { moves: ['Pound'] }));
+  assert.deepEqual(statusAction(grass, 'player', 'Powder'), ['Powder failed: Treecko is immune to powder']);
+});

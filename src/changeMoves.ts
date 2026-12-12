@@ -1,6 +1,6 @@
 // Status moves that change types, abilities, stat stages, PP, items or the field in planned
 // turns: Soak, Reflect Type, Conversion, Worry Seed, Simple Beam, Gastro Acid, Entrainment,
-// Role Play, Skill Swap, Psych Up, Defog, Spite, Venom Drench, Focus Energy, Foresight,
+// Role Play, Skill Swap, Psych Up, Defog, Spite, Venom Drench, Focus Energy, Foresight, Miracle Eye,
 // Recycle, Bestow, Splash, Magic Powder, Camouflage, Conversion 2, Flower Shield, Rototiller,
 // Gear Up, Magnetic Flux and Court Change. Changed abilities come back when the Pokémon switches back in.
 import { type Battle, type Mon, generation, pokemon } from './engine';
@@ -234,6 +234,9 @@ export function changeMoveAction(b: Battle, side: Side, move: string): string[] 
       setBit(target, IDENTIFIED_BIT);
       b[targetSide].isForesight = true;
       return [`${name(target)} is identified: Normal and Fighting moves hit it, evasion ignored`];
+    case 'Miracle Eye':
+      target.miracleEyed = true;
+      return [`${name(target)} is identified: Psychic moves hit it, evasion ignored`];
     case 'Recycle':
       if (own.item || !own.previousItem) return ['Recycle failed'];
       own.item = own.previousItem;

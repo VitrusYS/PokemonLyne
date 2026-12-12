@@ -88,6 +88,12 @@ export type Mon = {
   embargoTurnsRemaining?: number;
   /** Tar Shot: Fire moves hit it twice as hard until it switches out. */
   tarShot?: boolean;
+  /** Miracle Eye: Psychic moves hit it even if it is Dark type, until it switches out. */
+  miracleEyed?: boolean;
+  /** Electrify: its move this turn becomes Electric type. Planned turns only. */
+  electrified?: boolean;
+  /** Powder: a Fire move it uses this turn fails and hurts it for 1/4 of its max HP. Planned turns only. */
+  powdered?: boolean;
   /** Forest's Curse or Trick-or-Treat: the type added on top of its own (also in currentTypes). */
   addedType?: string;
   /** Octolock: can't escape and loses 1 Defense and Sp. Def stage each turn while the user stays in. */
@@ -394,11 +400,26 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       };
     const mon = side === 'player' ? b.team[b.active] : b.foes[b.opponent],
       target = side === 'player' ? b.foes[b.opponent] : b.team[b.active];
+    // Miracle Eye: a Psychic move hits a Dark type as if it weren't Dark.
+    if (target.miracleEyed && !mon.electrified) {
+      const type = mon.moveEdits?.[moveName]?.type ?? gen.moves.get(standard.toID(moveName))?.type;
+      const types = d.types as string[];
+      if (type === 'Psychic' && types.includes('Dark')) {
+        const seen = clone(b);
+        const t = side === 'player' ? seen.foes[seen.opponent] : seen.team[seen.active];
+        const rest = types.filter((x) => x !== 'Dark');
+        t.currentTypes = rest.length ? rest : ['Normal'];
+        delete t.miracleEyed;
+        const r = damage(seen, side, moveName, crit);
+        return { ...r, note: [r.note, 'Miracle Eye: Psychic moves hit Dark types.'].filter(Boolean).join(' ') };
+      }
+    }
     // Lucky Chant on the defender's side stops critical hits.
     // Ion Deluge turns Normal moves Electric (after -ate abilities, which change the type first).
     const deluged =
       b.ionDeluge && gen.moves.get(standard.toID(moveName))?.type === 'Normal' && !ATE_ABILITIES.includes(a.ability as string);
-    const edits = deluged ? { ...mon.moveEdits?.[moveName], type: 'Electric' as const } : mon.moveEdits?.[moveName];
+    // Electrify turns the target's move this turn Electric, whatever its type.
+    const edits = deluged || mon.electrified ? { ...mon.moveEdits?.[moveName], type: 'Electric' as const } : mon.moveEdits?.[moveName];
     const move = new lib.Move(gen, moveName, {
       isCrit: crit && !(side === 'player' ? b.foeSide : b.playerSide)?.isLuckyChant,
       ability: a.ability,
