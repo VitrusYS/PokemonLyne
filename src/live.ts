@@ -415,7 +415,7 @@ export function importLiveSnapshot(s: any): LiveState {
           speed: 'spe',
           spAttack: 'spa',
           spDefense: 'spd',
-        }).some(([field, stat]) => m[field] !== p.rawStats[stat])
+        }).some(([field, stat]) => m[field] !== undefined && m[field] !== p.rawStats[stat])
       )
         warnings.push(
           `${m.speciesName}: live stats differ from calculator stats; transformed or modified stats need manual handling.`,

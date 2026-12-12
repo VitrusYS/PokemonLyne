@@ -20,7 +20,10 @@ export function naturePowerChoices(b: Battle): string[] {
 
 /** Mirror Move uses the target's last move, if that move can be mirrored. */
 export function mirrorMoveChoices(b: Battle, side: Side): string[] {
-  const last = targetOf(b, side)?.previousMove;
+  const target = targetOf(b, side);
+  const previous = target?.previousMove;
+  // A move called through Sleep Talk, Metronome and the like is the one that hit, so it is mirrored.
+  const last = previous && target?.calledBy?.via === previous ? target.calledBy.move : previous;
   return last && flag(last, 'mirror') ? [last] : [];
 }
 

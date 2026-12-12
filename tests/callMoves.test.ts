@@ -168,3 +168,16 @@ test('Mimic copies the target\'s last move until a switch; Sketch keeps it', () 
   assert.deepEqual(back.battle.team[0].moves, ['Mimic', 'Sand Attack', 'Tackle']);
   assert.equal(back.battle.team[0].pp![0], 9);
 });
+
+test('Mirror Move copies the move a sleeping target called with Sleep Talk, not Sleep Talk itself', () => {
+  const b = battle([mon('Pidgeotto', ['Mirror Move'])], [mon('Snorlax', ['Sleep Talk', 'Body Slam'], { status: 'slp' })]);
+  const r = resolveTurn(b, {
+    player: act('Mirror Move'), foe: act('Sleep Talk', { calledMove: 'Body Slam' }), first: 'foe', remaining: {},
+  });
+  assert.ok(!r.error, r.error);
+  assert.equal(r.battle.foes[0].previousMove, 'Sleep Talk', 'Encore and Disable still see Sleep Talk');
+  assert.ok(r.events.some((e) => e.text.includes('uses Mirror Move · copies Body Slam')), texts(r));
+  // A stale record from an earlier call is ignored once the last move changes.
+  const later = battle([mon('Pidgeotto', ['Mirror Move'])], [mon('Snorlax', ['Tackle'], { previousMove: 'Tackle', calledBy: { via: 'Sleep Talk', move: 'Body Slam' } })]);
+  assert.deepEqual(mirrorMoveChoices(later, 'player'), ['Tackle']);
+});

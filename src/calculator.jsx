@@ -73,7 +73,7 @@ export function aiOdds(battle) {
 export const formatOdds=probability=>Number.isFinite(probability)?(probability*100).toFixed(1)+'%':'—';
 export function Result({row}) {
   if(!row)return <span>—</span>;
-  if(row.error || ['Manual','Status'].includes(row.category))return <span>{row.error?'—':row.category}</span>;
+  if(row.error || ['Manual','Status'].includes(row.category))return <span title={row.error||row.note||undefined}>{row.error?'—':row.category}</span>;
   return <span className="range"><b>{row.minPercent.toFixed(1)}–{row.maxPercent.toFixed(1)}%</b><small>{row.min}–{row.max} HP</small></span>;
 }
 function StatEditor({mon,p,update,side}) {

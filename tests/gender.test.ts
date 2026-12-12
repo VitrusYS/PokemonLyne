@@ -132,3 +132,25 @@ test('the AI counts Attract and Captivate as failing only when the genders are k
   const infatuated = repeatEffectOptions(battle(mon('Nidoqueen', { volatileStatus: 0x20000 }), mon('Nidoking')));
   assert.ok(infatuated['knownFailure:Attract'] && !infatuated['knownFailure:Captivate']);
 });
+
+test('a battler without live stats (older reader) is not flagged as having changed stats', () => {
+  const record = (species: string, id: string) => {
+    const m = makeMon(species, 'rnb', { level: 12, moves: ['Tackle', '', '', ''] }),
+      p = pokemon(m, 'rnb');
+    return {
+      id, slot: 1, speciesName: species, level: 12, hp: p.maxHP(), maxHP: p.maxHP(), heldItem: 0, itemName: '',
+      abilityName: m.ability, natureName: m.nature, statusName: '', moveNames: m.moves, pp: [20, 0, 0, 0],
+      ivs: m.ivs, evs: m.evs,
+    };
+  };
+  const boosts = { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, accuracy: 0, evasion: 0 };
+  const own = record('Bulbasaur', 'own1'), foe = record('Zigzagoon', 'foe1');
+  const state = importLiveSnapshot({
+    schemaVersion: 1, kind: 'party', sessionId: 's1', sequence: 1, party: [own],
+    battle: {
+      inBattle: true, phase: 'active', type: 'wild', typeFlags: 4, battlerCount: 2, enemyParty: [foe],
+      battlers: [{ ...own, side: 'player', position: 0, boosts }, { ...foe, side: 'enemy', position: 1, boosts }],
+    },
+  });
+  assert.deepEqual(state.battle.liveInfo?.warnings, []);
+});

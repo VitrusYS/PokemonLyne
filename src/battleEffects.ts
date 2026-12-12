@@ -94,6 +94,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'choiceMove',
     'imprisoning',
     'previousMove',
+    'calledBy',
     'protectPreviousTwo',
     'protectStreak',
   ] as const)
