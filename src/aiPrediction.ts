@@ -1,4 +1,5 @@
 import { ESCAPE_BIT } from './faintMoves';
+import { FOCUS_ENERGY_BIT } from './changeMoves';
 import { moveRestriction } from './engine';
 import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
 import { oppositeGenders } from './gender';
@@ -92,6 +93,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (user?.ingrained) failed.push('Ingrain');
   if (enemySide?.wishTurns) failed.push('Wish');
   if (user?.previousMove === 'Destiny Bond') failed.push('Destiny Bond');
+  if (user && (user.volatileStatus ?? 0) & FOCUS_ENERGY_BIT) failed.push('Focus Energy');
   if (target && (target.volatileStatus ?? 0) & ESCAPE_BIT) failed.push('Mean Look', 'Block', 'Spider Web');
   if (target?.perishCount !== undefined && user?.perishCount !== undefined) failed.push('Perish Song');
   if (target && user) {
