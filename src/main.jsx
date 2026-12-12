@@ -1,14 +1,14 @@
 import {lazy,Suspense,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {effectiveness,familyFor,natureTitle,natureTone,areas,areaFor,choices,claimKey,fields,gen,keyOf,nextTrainer,rosterFor,rosterMon,speciesFor,statLabels,trainers} from './catalog';
+import {areas,choices,keyOf,nextTrainer,speciesFor,trainers} from './catalog';
 import {useBridge,useWorkspace} from './state';
 import {recordVisit,remember,usePrevious} from './trail';
 import {setNodeBattle} from './lyne';
-import {activeProfile,attemptForSave,correctionOf,currentAttempt,findAttempt,observe,trackEncounters,undoCorrection,updateLynes,updateRun} from './workspace';
+import {activeProfile,correctionOf,currentAttempt,findAttempt,undoCorrection,updateLynes,updateRun} from './workspace';
 import {RuleNotices,UndoToast} from './rule-notices';
 import {ConnectionNotice,useConnectionWatch} from './connection-notice';
-import {recordBattle,recordLevelUps,revive} from './runEvents';
-import {looksLikeCrit} from './critEstimate';
+import {revive} from './runEvents';
+import {applyObservations,lineKeyFor} from './liveRecording';
 import {ProfileChip,ProfilesPage,RunNotices,useConfirm} from './profile-pages';
 import {StatsPage} from './stats-page';
 import {TeamPage} from './team-page';
@@ -17,7 +17,7 @@ import {planFor} from './planner/planFor';
 import {Overview,Timeline} from './run-pages';
 import {AreaIndex,RoutePage,TrainerPage} from './place-pages';
 import {Calculator,MovePicker,NumberField,safePokemon} from './calculator';
-import {BattleLine,LivePage,Planner,observedEvents} from './battle-pages';
+import {BattleLine,LivePage,Planner} from './battle-pages';
 import {Heading,pathFor,Sprite,Tags} from './shared';
 // Planner styles stay in the main stylesheet, before the app styles, so the cascade is the same as before the split.
 import '@xyflow/react/dist/style.css';
@@ -128,9 +128,7 @@ function Main({store}) {
   const [lineKey,setLineKey]=useState('free'),[selected,setSelected]=useState(null),[observed,setObserved]=useState([]);
   const liveLine=useRef({attemptId:null,nodes:[]});
   const live=feed.state, battle=live?.battle, next=nextTrainer(run);
-  const matchTrainer=name=>trainers.find(t=>t.name===name||t.calculatorNames.some(n=>n.trim()===name));
-  const keyFor=b=>matchTrainer(b?.trainerName)?.id || (b?.liveInfo?.battleType==='wild'?'wild:'+keyOf(b?.foes[b.opponent]?.species||''):'live');
-  const liveKey=keyFor(battle);
+  const liveKey=lineKeyFor(battle);
   const activeLyne=lyneForKey(ws,lineKey), liveLyne=lyneForKey(ws,liveKey);
   const planned=activeLyne?.nodes||[];
   useEffect(()=>{
@@ -152,45 +150,13 @@ function Main({store}) {
     const observations=feed.drainObservations();
     if(!observations.length)return;
     const playerName=feed.state?.saveIdentity?.playerName;
-    let {attemptId:lineAttempt,nodes:line}=liveLine.current;
+    let line=liveLine.current;
     update(w=>{
-      let next=w;
-      const finish=()=>{
-        if(line.length&&lineAttempt)next=updateRun(next,lineAttempt,r=>({...r,recorded:{...r.recorded,[line[0].id]:line}}));
-        line=[];
-      };
-      for(const observation of observations){
-        const b=observation.battle;
-        const before=b.liveInfo?.saveKey?attemptForSave(next,b.liveInfo.saveKey)?.attempt.run:currentAttempt(next).run;
-        const routed=observe(next,b,Date.now(),playerName);
-        next=routed.ws;
-        if(!routed.recording||!routed.attemptId){finish();lineAttempt=null;continue;}
-        if(lineAttempt!==routed.attemptId){finish();lineAttempt=routed.attemptId;}
-        const area=areaFor(b.liveInfo?.location?.areaName || b.liveInfo?.observedArea || '');
-        if(area)next=updateRun(next,lineAttempt,r=>r.visited[claimKey(area)]?r:{...r,visited:{...r.visited,[claimKey(area)]:true}});
-        const owned=run=>[...run.party,...run.box,...Object.values(run.claims).filter(c=>c.outcome==='Caught')];
-        if(before)next=trackEncounters(next,lineAttempt,before,b,area&&claimKey(area),Date.now(),species=>owned(before).some(m=>familyFor(m.species)===familyFor(species)));
-        if(before)next=updateRun(next,lineAttempt,r=>recordLevelUps(r,before.party,{areaKey:area&&claimKey(area)}));
-        const trainer=matchTrainer(b.trainerName);
-        next=updateRun(next,lineAttempt,r=>recordBattle(r,b,{
-          areaKey:area&&claimKey(area),trainerId:trainer?.id,trainerName:trainer?.name||b.trainerName,
-          trainerIndex:id=>trainers.findIndex(t=>t.id===id),
-          effectiveness,
-          isCrit:looksLikeCrit,
-          isDupe:species=>owned(r).some(m=>familyFor(m.species)===familyFor(species)),
-        }));
-        if(observation.phase==='outside'){finish();continue;}
-        if(observation.phase!=='active'||b.emptyPlayer||b.emptyFoe||b.liveInfo?.updating)continue;
-        const key=keyFor(b);
-        const last=line.at(-1);
-        if(last&&(last.battle.liveInfo?.session!==observation.session||last.key!==key||(last.battle.turn||1)>(b.turn||1)))finish();
-        else if(last&&(last.battle.turn||1)===(b.turn||1))continue;
-        const {box,pc,entryReport,...snapshot}=b;
-        line=[...line,{id:'obs-'+observation.session+'-'+observation.sequence,key,at:Date.now(),battle:snapshot,events:line.length?observedEvents(line.at(-1).battle,b):[]}];
-      }
-      return next;
+      const result=applyObservations(w,observations,line,{playerName});
+      line=result.line;
+      return result.ws;
     });
-    if(liveLine.current.nodes!==line||liveLine.current.attemptId!==lineAttempt){liveLine.current={attemptId:lineAttempt,nodes:line};setObserved(line);}
+    if(liveLine.current!==line){liveLine.current=line;setObserved(line.nodes);}
   },[feed.state,feed.label]);
   const following=!!battle && attempt.status==='active' && (!battle.liveInfo?.saveKey || battle.liveInfo.saveKey===attempt.saveKey);
   const displayRun=following&&battle.team.length ? {...run,party:battle.team,box:battle.pc?.status==='complete'?battle.box??[]:run.box}:run;

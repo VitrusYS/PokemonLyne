@@ -24,19 +24,6 @@ function selfHitRange(battle,side) {
   try{const rolls=confusionDamageRolls(battle,side);return rolls&&[rolls[rolls.length-1],rolls[0]];}catch{return undefined;}
 }
 
-export function observedEvents(from,to) {
-  return ['player','foe'].flatMap(side=>{
-    const before=activeMon(from,side), after=activeMon(to,side);
-    if(!before || !after)return [];
-    const events=[];
-    if(before.id!==after.id || before.species!==after.species)events.push(after.species+' switched in');
-    if(after.previousMove && (before.previousMove!==after.previousMove || before.pp?.some((n,i)=>after.pp?.[i]!==n)))
-      events.push(after.species+' · '+after.previousMove);
-    const a=safePokemon(before)?.originalCurHP,b=safePokemon(after)?.originalCurHP;
-    if(before.id===after.id && a!==undefined && b!==undefined && a!==b)events.push(after.species+' · '+a+' → '+b+' HP');
-    return events;
-  });
-}
 /**
  * Recorded turns on top, planned turns underneath, each plan in the column after the turn it
  * branches from. Clicking a turn opens its details; `edit` enables naming, notes, tags and deleting.
