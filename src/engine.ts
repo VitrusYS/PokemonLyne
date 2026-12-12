@@ -64,6 +64,10 @@ export type Mon = {
   /** Ability before Worry Seed, Skill Swap and similar changed it; it returns on the next switch-in. */
   originalAbility?: string;
   /** Transform: what it copied, and its own moves and PP, which come back on its next switch-in. Planned turns only. */
+  /** Imprison: the opponent can't use moves this Pokémon also knows while it stays in. Planned turns only. */
+  imprisoning?: boolean;
+  /** Mimic: the slot it took over and Mimic's PP; Mimic comes back on the next switch-in. Planned turns only. */
+  mimicked?: { slot: number; pp?: number };
   transformed?: { species: string; moves: string[]; pp?: number[] };
   aquaRing?: boolean;
   /** Perish Song: the game's perish count (3, 2, 1, 0); it faints at the end of the turn it is 0. Planned turns only. */
@@ -302,8 +306,10 @@ export function moveRestriction(
   mode: string,
   name: string,
   slot = mon.moves.indexOf(name),
+  opponent?: Mon,
 ): string | undefined {
   if (slot >= 0 && mon.pp?.[slot] === 0) return 'No PP';
+  if (opponent?.imprisoning && name !== 'Struggle' && opponent.moves.includes(name)) return 'Imprisoned';
   if (mon.disableTurnsRemaining && mon.disabledMove === name) return 'Disabled';
   if (mon.encoreTurnsRemaining && mon.encoreMove && mon.encoreMove !== name) return 'Encore';
   if (mon.tormented && name !== 'Struggle' && mon.previousMove === name) return 'Tormented';

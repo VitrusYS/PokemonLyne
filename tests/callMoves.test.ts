@@ -116,3 +116,55 @@ test('Transform fails when the user or the target has already transformed', () =
   const first = resolveTurn(b, { player: act('Transform'), foe: act('Transform'), first: 'player', remaining: {} });
   assert.ok(first.events.some((e) => e.text.includes('has transformed itself')), texts(first));
 });
+
+test('Imprison stops the opponent from using moves its user also knows until the user leaves', () => {
+  const b = battle([mon('Abra', ['Imprison', 'Tackle']), mon('Zigzagoon', ['Growl'])], [mon('Poochyena', ['Tackle', 'Growl'])]);
+  const r = resolveTurn(b, { player: act('Imprison'), foe: act('Tackle'), first: 'player', remaining: {} });
+  assert.ok(!r.error, r.error);
+  assert.ok(r.events.some((e) => e.text.includes("Poochyena can't use Tackle while Abra stays in")), texts(r));
+  assert.ok(r.events.some((e) => e.text.includes("cannot use Tackle: Abra's Imprison")), texts(r));
+  assert.equal(r.battle.team[0].hp, 100);
+  const blocked = resolveTurn(r.battle, { player: act('Tackle'), foe: act('Tackle'), first: 'player', remaining: {} });
+  assert.match(blocked.error ?? '', /Imprisoned/);
+  const free = resolveTurn(r.battle, { player: act('Tackle'), foe: act('Growl'), first: 'player', remaining: {} });
+  assert.ok(!free.error, free.error);
+  const again = resolveTurn(r.battle, { player: act('Imprison'), foe: act('Growl'), first: 'player', remaining: {} });
+  assert.ok(again.events.some((e) => e.text.includes('it fails: already in effect')), texts(again));
+  const out = resolveTurn(r.battle, { player: { ...act(''), outcome: 'switch', switchIndex: 1 } as TurnAction, foe: act('Growl'), first: 'player', remaining: {} });
+  assert.ok(!out.error, out.error);
+  const back = resolveTurn(out.battle, { player: { ...act(''), outcome: 'switch', switchIndex: 0 } as TurnAction, foe: act('Tackle'), first: 'player', remaining: {} });
+  assert.ok(!back.error, back.error);
+  assert.equal(back.battle.team[0].imprisoning, undefined);
+});
+
+test('Snatch takes the opponent\'s self-help move this turn', () => {
+  const b = battle([mon('Absol', ['Snatch'])], [mon('Zigzagoon', ['Swords Dance', 'Tackle'])]);
+  const r = resolveTurn(b, { player: act('Snatch'), foe: act('Swords Dance'), first: 'player', remaining: {} });
+  assert.ok(!r.error, r.error);
+  assert.ok(r.events.some((e) => e.text.includes('Absol snatches it')), texts(r));
+  assert.equal(r.battle.team[0].boosts.atk, 2);
+  assert.equal(r.battle.foes[0].boosts.atk, 0);
+  assert.equal(r.battle.playerSide.isSnatch, undefined, 'Snatch ends with the turn');
+  const late = resolveTurn(b, { player: act('Snatch'), foe: act('Swords Dance'), first: 'foe', remaining: {} });
+  assert.equal(late.battle.foes[0].boosts.atk, 2, 'a move used before Snatch is not stolen');
+  const attack = resolveTurn(b, { player: act('Snatch'), foe: act('Tackle'), first: 'player', remaining: {} });
+  assert.ok(attack.battle.team[0].hp < 100, 'attacks are not snatched');
+});
+
+test('Mimic copies the target\'s last move until a switch; Sketch keeps it', () => {
+  const b = battle([mon('Mr. Mime', ['Mimic', 'Sketch', 'Tackle']), mon('Zigzagoon', ['Growl'])], [mon('Poochyena', ['Bite', 'Sand Attack'], { previousMove: 'Bite' })]);
+  const r = resolveTurn(b, { player: act('Mimic'), foe: act('Sand Attack'), first: 'player', remaining: {} });
+  assert.ok(!r.error, r.error);
+  assert.ok(r.events.some((e) => e.text.includes('Mr. Mime learns Bite until it switches out')), texts(r));
+  assert.deepEqual(r.battle.team[0].moves, ['Bite', 'Sketch', 'Tackle']);
+  assert.equal(r.battle.team[0].pp![0], 25);
+  const sketch = resolveTurn(r.battle, { player: act('Sketch'), foe: act('Bite'), first: 'foe', remaining: {} });
+  assert.ok(sketch.events.some((e) => e.text.includes('it fails: Mr. Mime already knows Bite')), texts(sketch));
+  const sand = resolveTurn(r.battle, { player: act('Sketch'), foe: act('Bite'), first: 'player', remaining: {} });
+  assert.ok(sand.events.some((e) => e.text.includes('Mr. Mime sketches Sand Attack for good')), texts(sand));
+  const out = resolveTurn(sand.battle, { player: { ...act(''), outcome: 'switch', switchIndex: 1 } as TurnAction, foe: act('Bite'), first: 'player', remaining: {} });
+  const back = resolveTurn(out.battle, { player: { ...act(''), outcome: 'switch', switchIndex: 0 } as TurnAction, foe: act('Bite'), first: 'player', remaining: {} });
+  assert.ok(!back.error, back.error);
+  assert.deepEqual(back.battle.team[0].moves, ['Mimic', 'Sand Attack', 'Tackle']);
+  assert.equal(back.battle.team[0].pp![0], 9);
+});

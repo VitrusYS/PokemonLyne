@@ -92,6 +92,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'stockpile',
     'roost',
     'choiceMove',
+    'imprisoning',
     'previousMove',
     'protectPreviousTwo',
     'protectStreak',
@@ -120,6 +121,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   effects.isHelpingHand = false;
   effects.isSubstitute = false;
   delete effects.isMagicCoat;
+  delete effects.isSnatch;
   if (next.liveInfo)
     next.liveInfo.unknown = next.liveInfo.unknown.filter(
       (k) => !['isSeeded', 'isProtected', 'isHelpingHand'].some((name) => k === key + '.' + name),

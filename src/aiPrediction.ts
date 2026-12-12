@@ -178,7 +178,7 @@ export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Pred
       unavailable:
         enemy.pp?.[slot] === 0 ||
         settings.excluded.includes(slot) ||
-        !!moveRestriction(enemy, b.mode, name, slot),
+        !!moveRestriction(enemy, b.mode, name, slot, own),
     }))
     .filter((m) => m.name);
   const available = slots.filter((m) => !m.unavailable);
