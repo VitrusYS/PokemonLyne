@@ -1,5 +1,5 @@
 import { ACUPRESSURE_STATS, acupressure, statusAction } from './statusActions';
-import { CALLING_MOVES, resolveCall } from './callMoves';
+import { CALLING_MOVES, meFirstCopy, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
 import { INFATUATION_BITS, snapOutChance } from './actionChance';
@@ -84,6 +84,7 @@ export const TIMED_EFFECTS = [
   ['wonderRoom', 'Wonder Room'],
   ['mudSport', 'Mud Sport'],
   ['waterSport', 'Water Sport'],
+  ['fairyLock', 'Fairy Lock'],
   ['playerSide.isReflect', 'Your Reflect'],
   ['foeSide.isReflect', 'Enemy Reflect'],
   ['playerSide.isLightScreen', 'Your Light Screen'],
@@ -133,7 +134,22 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
     delete side.isMagicCoat;
     delete side.isSnatch;
   }
+  delete b.ionDeluge;
   return b;
+}
+
+/** Damage with the move's base power raised by half (Me First). */
+function boostedDamage(b: Battle, user: Mon, side: TurnSide, move: string, critical: boolean) {
+  const base = generation(b.mode).moves.get(move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.basePower ?? 0;
+  if (!base) return damage(b, side, move, critical);
+  const edits = user.moveEdits;
+  user.moveEdits = { ...edits, [move]: { ...edits?.[move], basePower: Math.floor(base * 1.5) } };
+  try {
+    return damage(b, side, move, critical);
+  } finally {
+    if (edits) user.moveEdits = edits;
+    else delete user.moveEdits;
+  }
 }
 
 export function turnInput(b: Battle): TurnInput {
@@ -399,6 +415,8 @@ export function resolveTurn(
           return fail('Ingrain keeps this Pokémon from switching out.');
         if (mon(side).noRetreat && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
           return fail('No Retreat keeps this Pokémon from switching out.');
+        if (b.fairyLock && !pokemon(mon(side), b.mode).types.includes('Ghost') && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
+          return fail("Fairy Lock keeps every Pokémon from switching out this turn.");
         if (escapeBlocked(b, mon(side))) return fail("This Pokémon can't escape: it can't switch out while the trapper stays in.");
         if (mon(side).trappingTurnsRemaining && !pokemon(mon(side), b.mode).types.includes('Ghost'))
           return fail('This Pokémon is trapped; switch escape exceptions need a manual branch.');
@@ -640,13 +658,25 @@ export function resolveTurn(
         if (!call.called) continue;
         a = { ...a, move: call.called, calledMove: undefined };
       }
+      let meFirst = false;
+      if (a.move === 'Me First') {
+        const other = input[target];
+        const copy = meFirstCopy(side === first, ['switch', 'skip'].includes(other.outcome) ? undefined : other.move);
+        if (!copy.copied) {
+          event('action', `${name(side)} uses Me First · it fails: ${copy.fails}.`);
+          continue;
+        }
+        event('action', `${name(side)} uses Me First · copies ${copy.copied} with 1.5× power.`);
+        a = { ...a, move: copy.copied, calledMove: undefined };
+        meFirst = true;
+      }
       b.lastMoveUsed = a.move;
       if (a.critical && (target === 'player' ? b.playerSide : b.foeSide).isLuckyChant) {
         event('note', `${name(side)}'s ${a.move} can't be a critical hit: Lucky Chant.`);
         a = { ...a, critical: false };
       }
       if (guardOf(a.move)) {
-        const used = useGuard(tools, side, a, streak, side !== first);
+        const used = useGuard(tools, side, a, streak, side !== first, wasFirstTurn);
         if (used.guard) guards[side] = used.guard;
         event('action', used.text + '.');
         continue;
@@ -655,7 +685,7 @@ export function resolveTurn(
         event('action', `${name(side)} uses ${a.move} · it fails: Damp stops it.`);
         continue;
       }
-      if (a.outcome !== 'manual' && guardBlocks(b, guards[target], mon(side), a.move)) {
+      if (a.outcome !== 'manual' && guardBlocks(b, guards[target], mon(side), a.move, priorities[side])) {
         blockedMove(b, tools, side, a.move, guards[target]!).forEach((text) => event('action', text + '.'));
         selfKO(side, a.move, false);
         continue;
@@ -685,7 +715,7 @@ export function resolveTurn(
         }
         amount = Math.max(1, Math.floor(hit.amount * counter.factor));
       } else {
-        const r = damage(b, side, a.move, a.critical);
+        const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical) : damage(b, side, a.move, a.critical);
         if (r.error) return fail(r.error);
         if (r.category === 'Status') {
           const effect = a.move === 'Acupressure' ? acupressure(b, side, a.raisedStat) : statusAction(b, side, a.move, false, side !== first);

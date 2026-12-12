@@ -1,9 +1,11 @@
 // Status moves that change types, abilities, stat stages, PP, items or the field in planned
 // turns: Soak, Reflect Type, Conversion, Worry Seed, Simple Beam, Gastro Acid, Entrainment,
 // Role Play, Skill Swap, Psych Up, Defog, Spite, Venom Drench, Focus Energy, Foresight,
-// Recycle, Bestow and Splash. Changed abilities come back when the Pokémon switches back in.
+// Recycle, Bestow, Splash, Magic Powder, Camouflage, Conversion 2, Flower Shield, Rototiller,
+// Gear Up, Magnetic Flux and Court Change. Changed abilities come back when the Pokémon switches back in.
 import { type Battle, type Mon, generation, pokemon } from './engine';
 import { applyBoosts } from './statusActions';
+import { grounded } from './battleEffects';
 
 type Side = 'player' | 'foe';
 export const FOCUS_ENERGY_BIT = 1 << 20;
@@ -11,6 +13,22 @@ export const IDENTIFIED_BIT = 1 << 29;
 export const NO_ABILITY = 'No Ability';
 const name = (m: Mon) => m.nickname || m.species;
 const typesOf = (b: Battle, m: Mon) => pokemon(m, b.mode).types as string[];
+
+const heldItem = (m: Mon, item: string) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz';
+const TERRAIN_TYPES: Record<string, string> = { Electric: 'Electric', Grassy: 'Grass', Misty: 'Fairy', Psychic: 'Psychic' };
+/** Side conditions Court Change swaps: screens, Tailwind, Safeguard, Mist, Lucky Chant and hazards. */
+const COURT = [
+  ['isReflect', 'Reflect'], ['isLightScreen', 'Light Screen'], ['isAuroraVeil', 'Aurora Veil'], ['isTailwind', 'Tailwind'],
+  ['isSafeguard', 'Safeguard'], ['isMist', 'Mist'], ['isLuckyChant', 'Lucky Chant'],
+  ['isSR', 'Stealth Rock'], ['spikes', 'Spikes'], ['toxicSpikes', 'Toxic Spikes'], ['isStickyWeb', 'Sticky Web'],
+] as const;
+/** Types that resist (or are immune to) an attacking type. */
+function resisting(b: Battle, attackType: string): string[] {
+  const gen = generation(b.mode);
+  const chart = gen.types.get(attackType.toLowerCase() as any)?.effectiveness as Record<string, number> | undefined;
+  if (!chart) return [];
+  return Object.entries(chart).filter(([t, n]) => n < 1 && t !== '???' && t !== 'Stellar').map(([t]) => t);
+}
 
 /** Abilities no move can replace or suppress. */
 const FIXED = ['Multitype', 'Stance Change', 'Schooling', 'Comatose', 'Shields Down', 'Disguise', 'RKS System', 'Battle Bond', 'Power Construct', 'Zen Mode', 'Ice Face', 'Gulp Missile'];
@@ -41,12 +59,78 @@ export function changeMoveAction(b: Battle, side: Side, move: string): string[] 
     case 'Splash':
     case 'Celebrate':
     case 'Hold Hands':
+    case 'Happy Hour':
       return ['nothing happens'];
     case 'Soak': {
       const types = typesOf(b, target);
       if (types.length === 1 && types[0] === 'Water') return [`Soak failed: ${name(target)} is already pure Water`];
       target.currentTypes = ['Water'];
       return [`${name(target)} becomes Water type`];
+    }
+    case 'After You':
+    case 'Quash':
+    case 'Ally Switch':
+      return [`${move} fails in a single battle`];
+    case 'Magic Powder': {
+      const types = typesOf(b, target);
+      if (types.length === 1 && types[0] === 'Psychic') return [`Magic Powder failed: ${name(target)} is already pure Psychic`];
+      if (target.ability === 'Overcoat' || types.includes('Grass') || heldItem(target, 'Safety Goggles'))
+        return [`Magic Powder failed: ${types.includes('Grass') ? 'Grass types' : target.ability === 'Overcoat' ? 'Overcoat' : 'Safety Goggles'} block powder`];
+      target.currentTypes = ['Psychic'];
+      return [`${name(target)} becomes Psychic type`];
+    }
+    case 'Camouflage': {
+      // With a terrain up the type follows it; otherwise it depends on where the battle is.
+      const type = b.terrain ? TERRAIN_TYPES[b.terrain] : undefined;
+      if (!type) return [`${name(own)}'s new type depends on where the battle takes place · not assumed`];
+      if (typesOf(b, own).length === 1 && typesOf(b, own)[0] === type) return ['Camouflage failed'];
+      own.currentTypes = [type];
+      return [`${name(own)} becomes ${type} type`];
+    }
+    case 'Conversion 2': {
+      // A random type that resists the type of the target's last move.
+      const last = target.previousMove && generation(b.mode).moves.get(target.previousMove.toLowerCase().replace(/[^a-z0-9]/g, ''));
+      if (!last || last.name === 'Struggle') return [`Conversion 2 failed: ${name(target)} hasn't used a move yet`];
+      const current = typesOf(b, own);
+      const choices = resisting(b, last.type).filter((t) => !(current.length === 1 && current[0] === t));
+      if (!choices.length) return ['Conversion 2 failed'];
+      if (choices.length > 1)
+        return [`${name(own)} becomes ${choices.join(', ').replace(/, ([^,]*)$/, ' or $1')} type at random (resists ${last.type}) · not assumed`];
+      own.currentTypes = [choices[0]];
+      return [`${name(own)} becomes ${choices[0]} type`];
+    }
+    case 'Flower Shield':
+    case 'Rototiller': {
+      // Raises the stats of every Grass-type Pokémon on the field (Rototiller: grounded ones only).
+      const boost = move === 'Flower Shield' ? { def: 1 } : { atk: 1, spa: 1 };
+      const sides = [[own, side === 'player' ? 'playerSide' : 'foeSide'], [target, targetSide]] as const;
+      const hit = sides.filter(([m]) => typesOf(b, m).includes('Grass') && (move === 'Flower Shield' || grounded(b, m)));
+      if (!hit.length) return [`${move} failed: no ${move === 'Rototiller' ? 'grounded ' : ''}Grass-type Pokémon on the field`];
+      return hit.flatMap(([m, s]) => applyBoosts(b, m, own, boost, m !== own, s));
+    }
+    case 'Gear Up':
+    case 'Magnetic Flux': {
+      // Only Pokémon with Plus or Minus on the user's side get the boost.
+      if (!['Plus', 'Minus'].includes(own.ability)) return [`${move} failed: ${name(own)} doesn't have Plus or Minus`];
+      const boost = move === 'Gear Up' ? { atk: 1, spa: 1 } : { def: 1, spd: 1 };
+      return applyBoosts(b, own, own, boost, false, side === 'player' ? 'playerSide' : 'foeSide');
+    }
+    case 'Court Change': {
+      const swapped: string[] = [];
+      b.effectTurns ??= {};
+      for (const [key, label] of COURT) {
+        const mine = b.playerSide[key], theirs = b.foeSide[key];
+        if (!mine && !theirs) continue;
+        b.playerSide[key] = theirs;
+        b.foeSide[key] = mine;
+        const t1 = b.effectTurns[`playerSide.${key}`], t2 = b.effectTurns[`foeSide.${key}`];
+        delete b.effectTurns[`playerSide.${key}`];
+        delete b.effectTurns[`foeSide.${key}`];
+        if (t2) b.effectTurns[`playerSide.${key}`] = t2;
+        if (t1) b.effectTurns[`foeSide.${key}`] = t1;
+        swapped.push(label);
+      }
+      return [swapped.length ? `Court Change swaps ${swapped.join(', ').replace(/, ([^,]*)$/, ' and $1')} between the sides` : 'Court Change: nothing to swap'];
     }
     case 'Reflect Type': {
       const types = typesOf(b, target);

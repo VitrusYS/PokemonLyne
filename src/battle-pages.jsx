@@ -1,6 +1,6 @@
 import {nextPlannedMove} from './readiness';
 import {sleepText,sleepTalkMoves} from './sleep';
-import {guardOf,protectStreak} from './protect';
+import {mayFailInARow,protectStreak} from './protect';
 import {acupressureStats} from './statusActions';
 import {calledMoveChoices} from './callMoves';
 import {actionCue,confusionTurns,isConfused} from './actionChance';
@@ -119,7 +119,7 @@ const actionChoices = (battle,side,action,crit) => {
   if(move==='Acupressure'&&acupressureStats(activeMon(battle,side)).length)
     return acupressureStats(activeMon(battle,side)).map(raisedStat=>({...base,move,critical:crit,outcome:'max',raisedStat}));
   // Protect right after a Protect that worked may fail: plan both outcomes.
-  if(guardOf(move)&&protectStreak(activeMon(battle,side))>0)
+  if(mayFailInARow(move)&&protectStreak(activeMon(battle,side))>0)
     return ['works','fails'].map(protect=>({...base,move,critical:crit,outcome:'max',protect}));
   if(!action.range || !result.rolls.length)return [{...base,move,critical:crit,outcome:'max'}];
   return [...new Set(action.range)].map(roll=>({...base,move,critical:crit,outcome:'max',rollIndex:result.rolls.indexOf(roll)})).filter(a=>a.rollIndex>=0);
@@ -314,7 +314,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       {(()=>{const step=!wild&&lyne&&nextPlannedMove(lyne,battle);return step&&<p className="plan-hint" role="status"><span className="muted">Planned in “{lyne.name}”</span>
         <b>You: {step.plan.player}</b><span>Them: {step.plan.foe}</span>{step.tag==='risk'&&<span className="tag">Risk</span>}</p>;})()}
       <div className={'live-scene'+(['Rain','Sun','Sand','Hail'].includes(battle.weather)?' '+battle.weather.toLowerCase():'')}>
-        <Badges items={[battle.weather&&{text:battle.weather+(battle.effectTurns?.weather?' · '+battle.effectTurns.weather:'')},battle.terrain&&{text:battle.terrain+' Terrain'+(battle.effectTurns?.terrain?' · '+battle.effectTurns.terrain:'')},...[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room'],['mudSport','Mud Sport'],['waterSport','Water Sport']].map(([k,label])=>battle[k]&&{text:label+(battle.effectTurns?.[k]?' · '+battle.effectTurns[k]:'')})].filter(Boolean)}/>
+        <Badges items={[battle.weather&&{text:battle.weather+(battle.effectTurns?.weather?' · '+battle.effectTurns.weather:'')},battle.terrain&&{text:battle.terrain+' Terrain'+(battle.effectTurns?.terrain?' · '+battle.effectTurns.terrain:'')},...[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room'],['mudSport','Mud Sport'],['waterSport','Water Sport'],['fairyLock','Fairy Lock'],['ionDeluge','Ion Deluge']].map(([k,label])=>battle[k]&&{text:label+(battle.effectTurns?.[k]?' · '+battle.effectTurns[k]:'')})].filter(Boolean)}/>
         <div className="calc-columns"><LiveMon {...{battle,swap,setSwap}} side="player"/><LiveMon {...{battle,swap,setSwap}} side="foe"/></div>
         <SpeedOrderLine battle={battle}/>
       </div>

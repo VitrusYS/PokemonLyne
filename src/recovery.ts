@@ -1,6 +1,6 @@
 // Healing and cleansing status moves in planned turns: Recover and friends, weather healing,
 // Rest, Swallow, Wish, Aqua Ring/Ingrain, Strength Sap, Pain Split, Refresh, Heal Bell/Aromatherapy,
-// Psycho Shift and Haze. Amounts follow the game: rounded down, at least 1 HP.
+// Psycho Shift, Haze, Floral Healing, Purify and Jungle Healing. Amounts follow the game: rounded down, at least 1 HP.
 import { type Battle, type Mon, pokemon, statWithModifier } from './engine';
 import { moveEffects } from './moveEffects';
 import { applyBoosts, inflict, STATUS_NAMES, statusBlocked } from './statusActions';
@@ -92,6 +92,27 @@ export function recoveryAction(b: Battle, side: Side, move: string): string[] | 
       if (foe.now >= foe.max) return [`Heal Pulse failed: ${name(target)}'s HP is already full`];
       const share = own.ability === 'Mega Launcher' ? 0.75 : 0.5;
       return [restore(b, target, Math.floor(foe.max * share), `Heal Pulse on ${name(target)}`)];
+    }
+    case 'Floral Healing': {
+      const foe = hpOf(b, target);
+      if (target.healBlockTurnsRemaining) return ['Floral Healing failed: Heal Block'];
+      if (foe.now >= foe.max) return [`Floral Healing failed: ${name(target)}'s HP is already full`];
+      const [n, d] = b.terrain === 'Grassy' ? [2, 3] : [1, 2];
+      return [restore(b, target, Math.floor((foe.max * n) / d), `Floral Healing on ${name(target)}`)];
+    }
+    case 'Purify': {
+      // Cures the target's status; the user heals half its max HP for it.
+      if (!target.status) return [`Purify failed: ${name(target)} has no status to cure`];
+      const cured = cure(target);
+      return now >= max ? [cured] : [cured, restore(b, own, Math.floor(max / 2), 'Purify')];
+    }
+    case 'Jungle Healing': {
+      // Heals a quarter of max HP and cures the status of the user (and its ally in doubles).
+      if (now >= max && !own.status) return ['Jungle Healing failed: HP is full and there is no status to cure'];
+      const text: string[] = [];
+      if (now < max) text.push(restore(b, own, Math.floor(max / 4), 'Jungle Healing'));
+      if (own.status) text.push(cure(own));
+      return text;
     }
     case 'Swallow': {
       const pile = own.stockpile;
