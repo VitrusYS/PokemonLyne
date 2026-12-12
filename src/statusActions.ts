@@ -493,6 +493,8 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     'Shell Smash': { atk: 2, spa: 2, spe: 2, def: -1, spd: -1 },
     'Work Up': { atk: 1, spa: 1 },
     'Hone Claws': { atk: 1, accuracy: 1 },
+    // Howl raises the user and its partners; in a single battle that is only the user.
+    Howl: { atk: 1 },
   };
   if (boosts[move]) return applyBoosts(b, own, own, boosts[move], false, ownSide);
   const effect = moveEffects(move);
