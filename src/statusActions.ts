@@ -316,6 +316,20 @@ const SELF_SETUP: Record<string, (b: Battle, own: Mon) => string> = {
 };
 
 type Side = 'player' | 'foe';
+/** Acupressure raises one of these by 2 at random, never one already at +6. */
+export const ACUPRESSURE_STATS = ['atk', 'def', 'spa', 'spd', 'spe', 'accuracy', 'evasion'] as const;
+export const acupressureStats = (m: Mon) =>
+  ACUPRESSURE_STATS.filter((stat) => ((m.boosts as Record<string, number>)[stat] ?? 0) < 6);
+export const statName = (stat: string) => STAT_NAMES[stat] ?? stat;
+/** Acupressure with the stat the planner chose (each stat is its own branch). */
+export function acupressure(b: Battle, side: Side, stat?: string): string[] {
+  const own = side === 'player' ? b.team[b.active] : b.foes[b.opponent];
+  const open = acupressureStats(own);
+  if (!open.length) return ['it fails: every stat is already at +6'];
+  if (!stat || !(open as string[]).includes(stat))
+    return [`it raises ${open.map(statName).join(', ').replace(/, ([^,]*)$/, ' or $1')} by 2 at random · not assumed`];
+  return [`raises ${statName(stat)} (1 in ${open.length})`, ...applyBoosts(b, own, own, { [stat]: 2 }, false, side === 'player' ? 'playerSide' : 'foeSide')];
+}
 /**
  * Magic Bounce sends a reflectable move back at its user, which then takes the effect.
  * A bounced move is never bounced again.

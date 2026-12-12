@@ -1,4 +1,4 @@
-import { statusAction } from './statusActions';
+import { ACUPRESSURE_STATS, acupressure, statusAction } from './statusActions';
 import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
 import { INFATUATION_BITS, snapOutChance } from './actionChance';
@@ -52,6 +52,8 @@ export type TurnAction = {
   activation?: TurnActivation;
   /** Sleep Talk: the move it calls (the game picks one at random; each is its own branch). */
   calledMove?: string;
+  /** Acupressure: the stat it raises (random in the game; each is its own branch). */
+  raisedStat?: string;
   /** A protecting move used right after another one that worked: whether it works again. */
   protect?: 'works' | 'fails';
 };
@@ -196,6 +198,7 @@ export function validateTurnInput(input: any): input is TurnInput {
       (a.rollIndex === undefined ||
         (Number.isInteger(a.rollIndex) && a.rollIndex >= 0 && a.rollIndex < 256)) &&
       (a.calledMove === undefined || (typeof a.calledMove === 'string' && a.move === 'Sleep Talk')) &&
+      (a.raisedStat === undefined || (a.move === 'Acupressure' && (ACUPRESSURE_STATS as readonly string[]).includes(a.raisedStat))) &&
       (a.protect === undefined || ['works', 'fails'].includes(a.protect)) &&
       Number.isInteger(a.manualDamage) &&
       a.manualDamage >= 0 &&
@@ -674,7 +677,7 @@ export function resolveTurn(
         const r = damage(b, side, a.move, a.critical);
         if (r.error) return fail(r.error);
         if (r.category === 'Status') {
-          const effect = statusAction(b, side, a.move, false, side !== first);
+          const effect = a.move === 'Acupressure' ? acupressure(b, side, a.raisedStat) : statusAction(b, side, a.move, false, side !== first);
           if (effect) {
             effect.forEach((text) => event('action', `${name(side)} uses ${a.move} · ${text}.`));
             if (!effect.some((text) => /^(Blocked|Status failed)/.test(text) || faintMoveFailed(text))) selfKO(side, a.move, true);
