@@ -196,7 +196,7 @@ test('Leech Seed names the target and misses Grass types', () => {
 test('other status moves fall back to their catalog effect', () => {
   const b = battle(mon('Zigzagoon'), mon('Poochyena'));
   assert.deepEqual(statusAction(b, 'player', 'Growl'), ["Poochyena's Attack -1 (now -1)"]);
-  assert.deepEqual(statusAction(b, 'player', 'Embargo'), ["embargo isn't simulated yet"]);
+  assert.deepEqual(statusAction(b, 'player', 'Grudge'), ["grudge isn't simulated yet"]);
 });
 
 test('Safeguard and Mist go up on the user side for 5 turns and fail while up', () => {

@@ -2,6 +2,7 @@ import { type Battle, type Mon, battleSpeeds, clone, pokemon } from './engine';
 import { fieldUnknown, grounded, residualDamage } from './battleEffects';
 import { inflict, statusBlocked } from './statusActions';
 import { bigRoot } from './recovery';
+import { octolockDrop } from './conditionMoves';
 
 const CURED: Record<string, string> = { par: 'paralysis', brn: 'burn', psn: 'poison', tox: 'poison', slp: 'sleep', frz: 'freeze' };
 
@@ -14,6 +15,9 @@ const TIMER_NAMES = {
   disableTurnsRemaining: 'disable',
   tauntTurnsRemaining: 'taunt',
   healBlockTurnsRemaining: 'Heal Block',
+  magnetRiseTurnsRemaining: 'Magnet Rise',
+  telekinesisTurnsRemaining: 'Telekinesis',
+  embargoTurnsRemaining: 'Embargo',
 } as const;
 
 /** Deterministic residual projection. Unobserved counters are ranges, never invented facts. */
@@ -158,6 +162,9 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
       'disableTurnsRemaining',
       'tauntTurnsRemaining',
       'healBlockTurnsRemaining',
+      'magnetRiseTurnsRemaining',
+      'telekinesisTurnsRemaining',
+      'embargoTurnsRemaining',
     ] as const) {
       if (m[key] && hp(s) > 0) {
         m[key]!--;
@@ -165,6 +172,7 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
           if (key === 'trappingTurnsRemaining') delete m.trappingMove;
           if (key === 'encoreTurnsRemaining') delete m.encoreMove;
           if (key === 'disableTurnsRemaining') delete m.disabledMove;
+          if (key === 'embargoTurnsRemaining') delete m.itemSuppressed;
           events.push({
             phase: 'timer',
             text: `${label(s)} · ${TIMER_NAMES[key]} expired.`,
@@ -172,6 +180,9 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
         }
       }
     }
+    if (hp(s) > 0 && m.octolocked)
+      for (const text of octolockDrop(battle, m, mon(s === 'player' ? 'foe' : 'player')))
+        events.push({ phase: 'timer', text: `${text} · Octolock.` });
     if (hp(s) > 0 && m.ability === 'Speed Boost' && m.firstTurn === false && m.boosts.spe < 6) {
       m.boosts.spe++;
       events.push({ phase: 'timer', text: `${label(s)} · Speed Boost: Speed +1 (now +${m.boosts.spe}).` });

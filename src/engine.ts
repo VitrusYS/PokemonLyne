@@ -73,6 +73,17 @@ export type Mon = {
   substituteHp?: number;
   /** Stockpile: how many times (1–3) and the Defense and Sp. Def stages it actually added. Planned turns only. */
   stockpile?: { count: number; def: number; spd: number };
+  /** Magnet Rise and Telekinesis: turns left off the ground. Planned turns only. */
+  magnetRiseTurnsRemaining?: number;
+  telekinesisTurnsRemaining?: number;
+  /** Embargo: turns left without its held item (itemSuppressed is set meanwhile). Planned turns only. */
+  embargoTurnsRemaining?: number;
+  /** Tar Shot: Fire moves hit it twice as hard until it switches out. */
+  tarShot?: boolean;
+  /** Forest's Curse or Trick-or-Treat: the type added on top of its own (also in currentTypes). */
+  addedType?: string;
+  /** Octolock: can't escape and loses 1 Defense and Sp. Def stage each turn while the user stays in. */
+  octolocked?: boolean;
   /** Roost used this turn by a Flying type: the types to give back when the turn ends. */
   roost?: { types?: string[] };
   choiceMove?: string;
@@ -233,6 +244,38 @@ export function pokemon(mon: Mon, mode: string): any {
   return p;
 }
 
+const IDENTIFIED = 1 << 29;
+const holds = (m: Mon, item: string) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz';
+
+/** Magnet Rise or Telekinesis keeps it off the ground (Gravity and an Iron Ball still pull it down). */
+export function lifted(b: Battle, m: Mon): boolean {
+  return !b.gravity && !holds(m, 'Iron Ball') && !!(m.magnetRiseTurnsRemaining || m.telekinesisTurnsRemaining);
+}
+
+/**
+ * Type multiplier the damage calculator can't see: Tar Shot doubles Fire damage, and an added
+ * third type (Forest's Curse, Trick-or-Treat) counts like any other type.
+ */
+export function extraEffectiveness(b: Battle, attacker: Mon, defender: Mon, moveType: string): { factor: number; reasons: string[] } {
+  let factor = 1;
+  const reasons: string[] = [];
+  if (defender.tarShot && moveType === 'Fire') {
+    factor *= 2;
+    reasons.push('Tar Shot doubles Fire damage');
+  }
+  const chart = generation(b.mode).types.get(standard.toID(moveType));
+  for (const type of (defender.currentTypes ?? []).slice(2)) {
+    let n = chart?.effectiveness?.[type] ?? 1;
+    const seesGhost = attacker.ability === 'Scrappy' || (defender.volatileStatus ?? 0) & IDENTIFIED;
+    if (n === 0 && type === 'Ghost' && ['Normal', 'Fighting'].includes(moveType) && seesGhost) n = 1;
+    if (n !== 1) {
+      factor *= n;
+      reasons.push(`added ${type} type: ${n}×`);
+    }
+  }
+  return { factor, reasons };
+}
+
 const healingMove = (name: string) =>
   !!(moveCatalog.moves as Record<string, { flags?: Record<string, number> }>)[name.toLowerCase().replace(/[^a-z0-9]/g, '')]?.flags?.heal;
 
@@ -319,9 +362,11 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
         category: 'Manual',
         note: `${moveName} depends on damage received earlier. Record that damage and its conditions in the node notes; no automatic damage is assumed.`,
       };
-    const mon = side === 'player' ? b.team[b.active] : b.foes[b.opponent];
+    const mon = side === 'player' ? b.team[b.active] : b.foes[b.opponent],
+      target = side === 'player' ? b.foes[b.opponent] : b.team[b.active];
+    // Lucky Chant on the defender's side stops critical hits.
     const move = new lib.Move(gen, moveName, {
-      isCrit: crit,
+      isCrit: crit && !(side === 'player' ? b.foeSide : b.playerSide)?.isLuckyChant,
       ability: a.ability,
       item: a.item,
       species: a.name,
@@ -344,13 +389,24 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
     const hits = Math.max(1, resolved.hits || 1);
     // The R&B fork returns per-hit ranges; Smogon 0.10 returns total damage.
     const multiplier = b.mode === 'rnb' ? hits : 1;
-    const [baseMin, baseMax] = result.range();
+    if (resolved.type === 'Ground' && resolved.category !== 'Status' && moveName !== 'Thousand Arrows' && lifted(b, target))
+      return {
+        ...empty,
+        type: resolved.type,
+        category: resolved.category,
+        hits,
+        note: `${target.nickname || target.species} is off the ground (${target.magnetRiseTurnsRemaining ? 'Magnet Rise' : 'Telekinesis'}): Ground moves miss it.`,
+      };
+    // Tar Shot and an added third type scale the final damage; the calculator only knows two types.
+    const extra = extraEffectiveness(b, mon, target, resolved.type);
+    const scale = (n: number) => Math.floor(n * extra.factor);
+    const [baseMin, baseMax] = result.range().map((n: number) => scale(n));
     const min = baseMin * multiplier,
       max = baseMax * multiplier;
     let rolls: number[] = [];
-    if (typeof result.damage === 'number') rolls = [result.damage * multiplier];
+    if (typeof result.damage === 'number') rolls = [scale(result.damage) * multiplier];
     else if (Array.isArray(result.damage) && typeof result.damage[0] === 'number')
-      rolls = result.damage.map((n: number) => n * multiplier);
+      rolls = result.damage.map((n: number) => scale(n) * multiplier);
     else if (Array.isArray(result.damage)) {
       // Multi-hit rolls are convolutions, not a uniform min/max spread.
       let dist = new Map<number, number>([[0, 1]]);
@@ -358,14 +414,15 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
         const next = new Map<number, number>();
         for (const [total, weight] of dist)
           for (const n of hit)
-            next.set(total + n, (next.get(total + n) || 0) + weight / hit.length);
+            next.set(total + scale(n), (next.get(total + scale(n)) || 0) + weight / hit.length);
         dist = next;
       }
       rolls = [...dist.keys()].sort((a, b) => a - b);
     }
     let ko = '';
     try {
-      ko = result.kochance().text || '';
+      // The calculator's KO chance doesn't include the extra multiplier.
+      if (extra.factor === 1) ko = result.kochance().text || '';
     } catch {}
     let description = '';
     try {
@@ -386,9 +443,10 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       ko,
       hits,
       note:
-        hits > 1
-          ? `${hits} hits, assuming all connect. Range bars show total damage bounds, not outcome probabilities.`
-          : undefined,
+        [
+          hits > 1 ? `${hits} hits, assuming all connect. Range bars show total damage bounds, not outcome probabilities.` : '',
+          extra.reasons.length ? `${extra.reasons.join(' · ')}.` : '',
+        ].filter(Boolean).join(' ') || undefined,
     };
   } catch (e) {
     return { ...empty, error: e instanceof Error ? e.message : String(e) };

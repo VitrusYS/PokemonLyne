@@ -1,4 +1,4 @@
-import { Battle, Mon, clone, generation, pokemon, statTable } from './engine';
+import { Battle, Mon, clone, generation, lifted, pokemon, statTable } from './engine';
 import { ESCAPE_BIT, healingWishEntry } from './faintMoves';
 import { restoreAbility } from './changeMoves';
 
@@ -36,6 +36,7 @@ export function statusBerry(m: Mon, opponent?: Mon): string {
 export function grounded(b: Battle, m: Mon): boolean {
   if (b.gravity || held(m, 'Iron Ball')) return true;
   return (
+    !lifted(b, m) &&
     !pokemon(m, b.mode).types.includes('Flying') &&
     m.ability !== 'Levitate' &&
     !held(m, 'Air Balloon')
@@ -78,6 +79,12 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'perishCount',
     'ingrained',
     'noRetreat',
+    'magnetRiseTurnsRemaining',
+    'telekinesisTurnsRemaining',
+    'embargoTurnsRemaining',
+    'tarShot',
+    'addedType',
+    'octolocked',
     'substituteHp',
     'stockpile',
     'roost',
@@ -93,6 +100,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   const other = side === 'player' ? next.foes[next.opponent] : next.team[next.active];
   // The same goes for Mean Look and Block: the trapped Pokémon is free once its trapper leaves.
   if (other?.volatileStatus) other.volatileStatus = (other.volatileStatus & ~(0xf0000 | ESCAPE_BIT)) >>> 0;
+  if (other) delete other.octolocked;
   if (side === 'player') next.active = index;
   else next.opponent = index;
   const slot = side === 'player' ? 'emptyPlayer' : 'emptyFoe';

@@ -42,6 +42,8 @@ export function automaticAIOptions(b: Battle): Record<string, boolean> {
     lastMonAiOpt: b.foes.filter((m) => m.hp > 0).length === 1,
     playerLastMonAiOpt: b.team.filter((m) => m.hp > 0).length === 1,
     ...(own?.tauntTurnsRemaining !== undefined ? { tauntAiOpt: !!own.tauntTurnsRemaining } : {}),
+    // Only planned turns know about Magnet Rise; the reader doesn't, so it is never assumed off.
+    ...(enemy?.magnetRiseTurnsRemaining ? { magnetRiseAiOpt: true } : {}),
     // Confusion from the decoded counter or the raw status2 bits; infatuation only from the bits.
     ...(own && (isConfused(own) || ((own.volatileStatus ?? 0) & INFATUATION_BITS))
       ? { playerCharmedOrConfusedAiOpt: true }
@@ -78,6 +80,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
     ['isTailwind', 'Tailwind'],
     ['isSafeguard', 'Safeguard'],
     ['isMist', 'Mist'],
+    ['isLuckyChant', 'Lucky Chant'],
   ] as const)
     if (known('foeSide.' + key) && enemySide[key]) failed.push(move);
   if (target?.tauntTurnsRemaining) failed.push('Taunt');
@@ -86,6 +89,9 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (target?.tormented) failed.push('Torment');
   if (target?.healBlockTurnsRemaining) failed.push('Heal Block');
   if (target?.yawnTurnsRemaining) failed.push('Yawn');
+  if (target?.embargoTurnsRemaining) failed.push('Embargo');
+  if (target?.telekinesisTurnsRemaining) failed.push('Telekinesis');
+  if (target?.octolocked) failed.push('Octolock');
   if (target && isConfused(target))
     failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
   const user = b.foes[b.opponent];
