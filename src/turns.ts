@@ -131,6 +131,7 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
     side.isProtected = false;
     side.isHelpingHand = false;
     delete side.isMagicCoat;
+    delete side.isSnatch;
   }
   return b;
 }
@@ -409,7 +410,7 @@ export function resolveTurn(
       if (a.forcedIndex !== undefined && !benchOf(b, other).includes(a.forcedIndex))
         return fail(`Choose a living benched Pokémon for ${a.move} to drag in.`);
       if (!['skip', 'switch', 'manual'].includes(a.outcome)) {
-        const reason = moveRestriction(mon(side), b.mode, a.move);
+        const reason = moveRestriction(mon(side), b.mode, a.move, undefined, mon(other));
         if (reason) return fail(`${name(side)} cannot use ${a.move}: ${reason}.`);
       }
       if (a.outcome === 'manual' && !a.note.trim())
@@ -496,13 +497,14 @@ export function resolveTurn(
           event('note', `${name(side)} is encored: it uses ${own.encoreMove} instead of ${a.move}.`);
           a = { ...a, move: own.encoreMove };
         }
-        const reason = moveRestriction(own, b.mode, a.move);
-        if (reason && ['Taunted', 'Disabled', 'Tormented', 'Heal Blocked'].includes(reason)) {
+        const reason = moveRestriction(own, b.mode, a.move, undefined, mon(target));
+        if (reason && ['Taunted', 'Disabled', 'Tormented', 'Heal Blocked', 'Imprisoned'].includes(reason)) {
           own.firstTurn = false;
           const why =
             reason === 'Taunted' ? 'taunted'
             : reason === 'Disabled' ? 'it is disabled'
             : reason === 'Tormented' ? 'tormented, it used it last turn'
+            : reason === 'Imprisoned' ? `${name(target)}'s Imprison`
             : 'Heal Block';
           event('action', `${name(side)} cannot use ${a.move}: ${why}; no PP spent.`);
           continue;

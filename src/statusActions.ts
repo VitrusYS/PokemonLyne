@@ -374,6 +374,24 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     b[ownSide].isMagicCoat = true;
     return [`${name(own)} will bounce status moves back this turn`];
   }
+  if (move === 'Snatch') {
+    b[ownSide].isSnatch = true;
+    return [`${name(own)} waits to snatch a move this turn`];
+  }
+  // Snatch takes the next self-help move (healing, stat boosts, screens…) and uses it for its user.
+  if (b[targetSide]?.isSnatch && moveEffects(move)?.flags?.snatch) {
+    delete b[targetSide].isSnatch;
+    const stolen = statusAction(b, side === 'player' ? 'foe' : 'player', move, true);
+    return [`${name(target)} snatches it`, ...(stolen ?? [])];
+  }
+  if (move === 'Imprison') {
+    if (own.imprisoning) return ['it fails: already in effect'];
+    own.imprisoning = true;
+    const shared = target.moves.filter((m) => m && own.moves.includes(m));
+    return [shared.length
+      ? `${name(target)} can't use ${shared.join(', ').replace(/, ([^,]*)$/, ' or $1')} while ${name(own)} stays in`
+      : `${name(own)} seals its moves; ${name(target)} knows none of them`];
+  }
   if (reflectable.includes(move) && reflects(b, target, targetSide) && !bounced) return bounce(b, side, move);
   if (reflectable.includes(move) && b[targetSide].isProtected) return ['Blocked by Protect'];
   if (reflectable.includes(move) && b[targetSide].isSubstitute && !moveEffects(move)?.flags?.bypasssub)

@@ -195,6 +195,7 @@ export function liveBadges(battle,side) {
   if(mon.octolocked)badges.push({text:'Octolock',tone:'bad'});
   if(mon.stockpile?.count)badges.push({text:'Stockpile ×'+mon.stockpile.count,tone:'good'});
   if(mon.noRetreat)badges.push({text:'No Retreat · can\'t switch',tone:'bad'});
+  if(mon.imprisoning)badges.push({text:'Imprison',tone:'good'});
   if(mon.transformed)badges.push({text:`Transformed · ${mon.transformed.species}`});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
   badges.push(...volatileEffects(mon.volatileStatus).map(x=>x.text==='Substitute'&&mon.substituteHp?{...x,text:`Substitute · ${mon.substituteHp} HP`}:x));
