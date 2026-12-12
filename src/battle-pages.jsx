@@ -1,4 +1,5 @@
 import {nextPlannedMove} from './readiness';
+import {holdSettled} from './liveHold';
 import {sleepText,sleepTalkMoves} from './sleep';
 import {mayFailInARow,protectStreak} from './protect';
 import {acupressureStats} from './statusActions';
@@ -281,12 +282,9 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
   // While the game animates or the player is in the bag/party menu, the reader marks updates as
   // in progress. Keep showing the last settled decision of the same fight until the turn settles.
   const settled=useRef(null);
-  const incoming=feed.state?.battle;
-  const sameFight=(a,b)=>a&&b&&a.liveInfo?.session===b.liveInfo?.session&&a.foes.map(f=>f.id).join()===b.foes.map(f=>f.id).join();
-  if(incoming&&feed.state?.phase==='active'&&!incoming.liveInfo?.updating&&!incoming.emptyFoe&&!incoming.emptyPlayer)settled.current=incoming;
-  else if(feed.state?.phase!=='active')settled.current=null;
-  const holding=!!(incoming?.liveInfo?.updating&&sameFight(settled.current,incoming));
-  const battle=holding?settled.current:incoming;
+  const held=holdSettled(settled.current,feed.state);
+  settled.current=held.settled;
+  const battle=held.battle;
   const area=areaFor(battle?.liveInfo?.location?.areaName || battle?.liveInfo?.observedArea||'');
   const live=feed.state?.phase==='active'&&!battle?.emptyFoe&&!battle?.emptyPlayer;
   const next=nextTrainer(run);
