@@ -1,3 +1,4 @@
+import { ESCAPE_BIT } from './faintMoves';
 import { moveRestriction } from './engine';
 import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
 import { oppositeGenders } from './gender';
@@ -90,6 +91,9 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (user?.aquaRing) failed.push('Aqua Ring');
   if (user?.ingrained) failed.push('Ingrain');
   if (enemySide?.wishTurns) failed.push('Wish');
+  if (user?.previousMove === 'Destiny Bond') failed.push('Destiny Bond');
+  if (target && (target.volatileStatus ?? 0) & ESCAPE_BIT) failed.push('Mean Look', 'Block', 'Spider Web');
+  if (target?.perishCount !== undefined && user?.perishCount !== undefined) failed.push('Perish Song');
   if (target && user) {
     // Attract and Captivate need known opposite genders; unknown genders aren't counted as failure.
     const notOpposite = oppositeGenders(user, target) === false || target.ability === 'Oblivious';

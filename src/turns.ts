@@ -8,6 +8,7 @@ import { turnTools, switchOut, afterHit, contactRecoilPerHit } from './turnSteps
 import { resolveHits, splitHits } from './multiHit';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
+import { bondTriggers, endBond, escapeBlocked, faintMoveFailed } from './faintMoves';
 import {
   battleSpeeds,
   clone,
@@ -314,6 +315,14 @@ export function resolveTurn(
     setHP(side, 0);
     event('action', `${name(side)} faints from using ${move}. ${hpText(side, before, 0)}`);
   };
+  /** A move just knocked out a Pokémon with Destiny Bond up: its attacker faints too. */
+  const destinyBond = (side: TurnSide, targetBefore: number) => {
+    const target: TurnSide = side === 'player' ? 'foe' : 'player';
+    if (!targetBefore || hp(target) || !hp(side) || !bondTriggers(mon(target), mon(side))) return;
+    const before = hp(side);
+    setHP(side, 0);
+    event('action', `${name(target)} took ${name(side)} down with it · Destiny Bond. ${hpText(side, before, 0)}`);
+  };
   const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
   try {
     b.effectTurns = { ...b.effectTurns, ...input.remaining };
@@ -333,6 +342,7 @@ export function resolveTurn(
           return fail('Choose a living benched Pokémon to switch in.');
         if (mon(side).ingrained && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
           return fail('Ingrain keeps this Pokémon from switching out.');
+        if (escapeBlocked(b, mon(side))) return fail("This Pokémon can't escape: it can't switch out while the trapper stays in.");
         if (mon(side).trappingTurnsRemaining && !pokemon(mon(side), b.mode).types.includes('Ghost'))
           return fail('This Pokémon is trapped; switch escape exceptions need a manual branch.');
         priorities[side] = 6;
@@ -446,6 +456,7 @@ export function resolveTurn(
       }
       const wasFirstTurn = mon(side).firstTurn !== false;
       mon(side).firstTurn = false;
+      endBond(mon(side));
       if (flinched.has(side)) {
         // The game checks the recharge before the flinch, so a flinched turn still uses it up.
         const bits = mon(side).volatileStatus ?? 0;
@@ -601,17 +612,12 @@ export function resolveTurn(
           const effect = statusAction(b, side, a.move, false, side !== first);
           if (effect) {
             effect.forEach((text) => event('action', `${name(side)} uses ${a.move} · ${text}.`));
-            if (!effect.some((text) => /^(Blocked|Status failed)/.test(text))) selfKO(side, a.move, true);
+            if (!effect.some((text) => /^(Blocked|Status failed)/.test(text) || faintMoveFailed(text))) selfKO(side, a.move, true);
             continue;
           }
         }
         if (r.category === 'Status') {
-          event(
-            'action',
-            ['Healing Wish', 'Lunar Dance'].includes(a.move)
-              ? `${name(side)} uses ${a.move} · the next Pokémon to come in is fully healed (not simulated; set it in the Full calculator).`
-              : `${name(side)} uses ${a.move} · its effect isn't simulated yet; set it in the Full calculator if it matters.`,
-          );
+          event('action', `${name(side)} uses ${a.move} · its effect isn't simulated yet; set it in the Full calculator if it matters.`);
           selfKO(side, a.move, true);
           continue;
         }
@@ -642,6 +648,7 @@ export function resolveTurn(
         if (guards[target] === 'Endure' && hp(target) === 1 && landed.dealt) event('action', `${name(target)} endures the hit.`);
         afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed });
         selfKO(side, a.move, landed.dealt > 0);
+        destinyBond(side, before);
         continue;
       }
       if (
@@ -683,6 +690,7 @@ export function resolveTurn(
       }
       afterHit(b, tools, warnings, { side, a, actual, first, flinched });
       selfKO(side, a.move, amount > 0);
+      destinyBond(side, before);
     }
     const residual = resolveEndTurn(b);
     events.push(...residual.events);
