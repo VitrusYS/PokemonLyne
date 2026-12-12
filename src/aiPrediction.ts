@@ -87,6 +87,9 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (target && isConfused(target))
     failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
   const user = b.foes[b.opponent];
+  if (user?.aquaRing) failed.push('Aqua Ring');
+  if (user?.ingrained) failed.push('Ingrain');
+  if (enemySide?.wishTurns) failed.push('Wish');
   if (target && user) {
     // Attract and Captivate need known opposite genders; unknown genders aren't counted as failure.
     const notOpposite = oppositeGenders(user, target) === false || target.ability === 'Oblivious';

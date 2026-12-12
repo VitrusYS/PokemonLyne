@@ -180,7 +180,7 @@ test('Recover heals half and fails at full HP', () => {
   const [text] = statusAction(b, 'player', 'Recover')!;
   const after = pokemon(b.team[0], 'rnb').originalCurHP as number;
   assert.equal(after, Math.min(max, before + Math.floor(max / 2)));
-  assert.equal(text, `Recover: +${after - before} HP`);
+  assert.equal(text, `Recover: +${after - before} HP (${after} / ${max})`);
   b.team[0].hp = 100;
   assert.deepEqual(statusAction(b, 'player', 'Recover'), ['Recover failed: HP is already full']);
 });

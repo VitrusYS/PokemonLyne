@@ -7,6 +7,7 @@ import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit, contactRecoilPerHit } from './turnSteps';
 import { resolveHits, splitHits } from './multiHit';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
+import { endRoost } from './recovery';
 import {
   battleSpeeds,
   clone,
@@ -110,6 +111,7 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
     }
   }
   // One-turn effects must not leak into the following turn.
+  for (const m of [...b.team, ...b.foes]) endRoost(m);
   for (const side of [b.playerSide, b.foeSide]) {
     side.isProtected = false;
     side.isHelpingHand = false;
@@ -329,6 +331,8 @@ export function resolveTurn(
         const index = side === 'player' ? b.active : b.opponent;
         if (a.switchIndex === index || !roster[a.switchIndex!] || roster[a.switchIndex!].hp <= 0)
           return fail('Choose a living benched Pokémon to switch in.');
+        if (mon(side).ingrained && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
+          return fail('Ingrain keeps this Pokémon from switching out.');
         if (mon(side).trappingTurnsRemaining && !pokemon(mon(side), b.mode).types.includes('Ghost'))
           return fail('This Pokémon is trapped; switch escape exceptions need a manual branch.');
         priorities[side] = 6;

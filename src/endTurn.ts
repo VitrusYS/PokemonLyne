@@ -1,6 +1,7 @@
 import { type Battle, type Mon, battleSpeeds, clone, pokemon } from './engine';
 import { fieldUnknown, grounded, residualDamage } from './battleEffects';
 import { inflict, statusBlocked } from './statusActions';
+import { bigRoot } from './recovery';
 
 const CURED: Record<string, string> = { par: 'paralysis', brn: 'burn', psn: 'poison', tox: 'poison', slp: 'sleep', frz: 'freeze' };
 
@@ -88,6 +89,19 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
       ))
         change(s, -source[range], source.name);
   }
+  // Wish lands at the end of the turn after it was used, on whoever is in by then.
+  for (const s of order) {
+    const field = s === 'player' ? battle.playerSide : battle.foeSide;
+    if (!field.wishTurns) continue;
+    field.wishTurns--;
+    if (field.wishTurns) continue;
+    const amount = field.wishHp;
+    delete field.wishTurns;
+    delete field.wishHp;
+    if (!hp(s)) continue;
+    if (!change(s, amount, 'Wish') && !mon(s).healBlockTurnsRemaining)
+      events.push({ phase: 'recovery', text: `${label(s)} · Wish: HP is already full.` });
+  }
   for (const s of order) {
     if (!hp(s)) continue;
     const m = mon(s),
@@ -108,6 +122,8 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
     if (battle.terrain === 'Grassy' && grounded(battle, m)) heal(s, 1 / 16, 'Grassy Terrain');
     if (held(s, 'Leftovers')) heal(s, 1 / 16, 'Leftovers at end of turn');
     if (held(s, 'Black Sludge') && types.includes('Poison')) heal(s, 1 / 16, 'Black Sludge');
+    if (m.ingrained) change(s, bigRoot(m, Math.max(1, Math.floor(max(s) / 16))), 'Ingrain');
+    if (m.aquaRing) change(s, bigRoot(m, Math.max(1, Math.floor(max(s) / 16))), 'Aqua Ring');
   }
   for (const s of order) {
     const other: Side = s === 'player' ? 'foe' : 'player';
