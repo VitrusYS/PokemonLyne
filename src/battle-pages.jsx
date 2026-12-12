@@ -7,6 +7,7 @@ import {WildPanel} from './wild-panel';
 import {residualDamage,switchEntry} from './battleEffects';
 import {planLanes,planOutcome} from './battleLine';
 import {describeAction} from './lines';
+import {benchOf,forcesSwitch,selfSwitches} from './switchMoves';
 import {useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
@@ -91,7 +92,16 @@ function TurnInspector({node,plan,edit,onLoad,onDelete,onClose}) {
   </aside>;
 }
 
-const actionOptions = (battle,side,action,crit) => {
+// Pivot moves: plan a branch for each Pokémon that can come in. Roar and Dragon Tail pick the
+// incoming foe at random, so each benched foe is its own branch too.
+const actionOptions = (battle,side,action,crit) => actionChoices(battle,side,action,crit).flatMap(a=>{
+  if(!a.move)return [a];
+  const own=benchOf(battle,side), other=benchOf(battle,side==='player'?'foe':'player');
+  if(selfSwitches(a.move)&&own.length)return own.map(switchIndex=>({...a,switchIndex}));
+  if(forcesSwitch(a.move)&&other.length)return other.map(forcedIndex=>({...a,forcedIndex}));
+  return [a];
+});
+const actionChoices = (battle,side,action,crit) => {
   const base={move:'',critical:false,manualDamage:0,note:''};
   if(action.kind==='switch')return [{...base,outcome:'switch',switchIndex:action.index}];
   const move=activeMon(battle,side).moves[action.slot], result=matchMoves(battle,side,crit)[action.slot];
@@ -110,7 +120,9 @@ const readableEvent=text=>!/^(Projected actions|Timer rows|Without recorded acti
 export function planTurn(battle,actions,crit) {
   if (!actions.player || !actions.foe) return {result:[],error:'Choose one action on each side.'};
   const plans=new Map(), errors=[];
-  const clean={...battle,liveInfo:undefined};
+  // Only whether the battle is wild matters to the turn (Roar and Teleport end a wild battle).
+  const wild=battle.liveInfo?.battleType==='wild';
+  const clean={...battle,liveInfo:wild?{session:'',sequence:0,phase:'',battleType:'wild',unknown:[],warnings:[]}:undefined};
   for (const player of actionOptions(clean,'player',actions.player,crit)) {
     for (const foe of actionOptions(clean,'foe',actions.foe,crit)) {
       try {
@@ -121,7 +133,8 @@ export function planTurn(battle,actions,crit) {
           foe:describeAction(clean,'foe',foe,matchMoves(clean,'foe',crit)[actions.foe.slot]?.rolls?.length)};
         for(const turn of turns){
           if(turn.error){errors.push(turn.error);continue;}
-          plans.set(battleSignature(turn.battle),{battle:turn.battle,plan,events:turn.events.map(e=>e.text.replace(' · explicit branch assumption',' (speed tie)').replace(/\s*Timer rows report[^.]*\./,'')).filter(readableEvent)});
+          const after={...turn.battle,liveInfo:undefined};
+          plans.set(battleSignature(after),{battle:after,plan,events:turn.events.map(e=>e.text.replace(' · explicit branch assumption',' (speed tie)').replace(/\s*Timer rows report[^.]*\./,'')).filter(readableEvent)});
         }
       } catch (error) {errors.push(error.message);}
     }

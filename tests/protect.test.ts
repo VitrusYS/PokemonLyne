@@ -63,7 +63,7 @@ test('a second Protect in a row is assumed to work unless the branch says it fai
   const fails = turn(b, act('Tackle'), act('Protect', { protect: 'fails' }));
   assert.match(fails.text, /it fails: used again right after Protect/);
   assert.ok(fails.battle.foes[0].hp < 100);
-  assert.equal(describeAction(b, 'foe', act('Protect', { protect: 'fails' })), 'Protect (fails, highest roll)');
+  assert.equal(describeAction(b, 'foe', act('Protect', { protect: 'fails' })), 'Protect (fails)');
 });
 
 test('shield variants punish contact; King\'s Shield lets status moves through', () => {

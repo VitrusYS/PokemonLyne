@@ -32,3 +32,11 @@ test('lines round-trip as text with fresh ids, without live links, and reject ot
   assert.equal(imported.nodes[0].battle.liveInfo, undefined);
   assert.throws(() => importLine('hello', () => 'x'), /not a Pokémon Lyne line/);
 });
+
+test('describeAction names who comes in after a pivot move or a dragging move', () => {
+  const m = (species: string) => makeMon(species, 'rnb', { level: 20 });
+  const b = { mode: 'rnb', team: [m('Ninjask'), m('Aggron')], foes: [m('Linoone'), m('Zigzagoon')], active: 0, opponent: 0 } as any;
+  const base = { critical: false, manualDamage: 0, note: '' };
+  assert.equal(describeAction(b, 'player', { ...base, move: 'U-turn', outcome: 'max', switchIndex: 1 }), 'U-turn (highest roll), then Aggron');
+  assert.equal(describeAction(b, 'player', { ...base, move: 'Roar', outcome: 'max', forcedIndex: 1 }), 'Roar, drags in Zigzagoon');
+});

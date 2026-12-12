@@ -9,6 +9,7 @@ import { resolveHits, splitHits } from './multiHit';
 import { damageSubstitute, hitsSubstitute } from './substitute';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
+import { applyBaton, batonState, benchOf, dragBlocked, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
 import { bondTriggers, endBond, escapeBlocked, faintMoveFailed } from './faintMoves';
 import {
   battleSpeeds,
@@ -38,7 +39,10 @@ export type TurnActivation = {
 export type TurnAction = {
   move: string;
   outcome: 'min' | 'max' | 'miss' | 'manual' | 'skip' | 'switch';
+  /** 'switch': who comes in. A pivot move (U-turn, Baton Pass …): who comes in after it. */
   switchIndex?: number;
+  /** Roar, Whirlwind, Dragon Tail, Circle Throw: the benched Pokémon dragged in (random in the game). */
+  forcedIndex?: number;
   /** Uniform damage-roll slot, used by the outcome explorer; never a HP override. */
   rollIndex?: number;
   critical: boolean;
@@ -181,6 +185,11 @@ export function validateTurnInput(input: any): input is TurnInput {
       ['min', 'max', 'miss', 'manual', 'skip', 'switch'].includes(a.outcome) &&
       (a.outcome !== 'switch' ||
         (Number.isInteger(a.switchIndex) && a.switchIndex >= 0 && a.switchIndex < 6)) &&
+      (a.switchIndex === undefined ||
+        a.outcome === 'switch' ||
+        (selfSwitches(a.move) && Number.isInteger(a.switchIndex) && a.switchIndex >= 0 && a.switchIndex < 6)) &&
+      (a.forcedIndex === undefined ||
+        (forcesSwitch(a.move) && Number.isInteger(a.forcedIndex) && a.forcedIndex >= 0 && a.forcedIndex < 6)) &&
       (a.rollIndex === undefined ||
         (Number.isInteger(a.rollIndex) && a.rollIndex >= 0 && a.rollIndex < 256)) &&
       (a.calledMove === undefined || (typeof a.calledMove === 'string' && a.move === 'Sleep Talk')) &&
@@ -220,6 +229,8 @@ export function priorityFor(b: Battle, mon: Mon, move: string): number {
   // The damage dex omits some negative-priority entries because damage does not use them.
   const negative: Record<string, number> = {
     'Trick Room': -7,
+    // From Gen 8 on Teleport switches the user out at −6.
+    ...(gen.num >= 8 ? { Teleport: -6 } : {}),
     Roar: -6,
     Whirlwind: -6,
     'Dragon Tail': -6,
@@ -328,6 +339,34 @@ export function resolveTurn(
     setHP(side, 0);
     event('action', `${name(target)} took ${name(side)} down with it · Destiny Bond. ${hpText(side, before, 0)}`);
   };
+  /** Pokémon dragged out this turn before they moved, by the side they were on. */
+  const dragged = new Map<TurnSide, string>();
+  /** The user of a pivot move switches out; Baton Pass hands its stat changes and effects on. */
+  const pivot = (side: TurnSide, a: TurnAction) => {
+    if (!hp(side) || !benchOf(b, side).length) return;
+    if (a.switchIndex === undefined) {
+      event('note', `${name(side)} switches out after ${a.move} · choose who comes in to plan the rest.`);
+      return;
+    }
+    const passed = a.move === 'Baton Pass' ? batonState(b, side) : undefined;
+    b = switchOut(b, tools, warnings, side, a, (next) => (b = next));
+    if (passed) event('action', applyBaton(b, side, passed) + '.');
+    pinchBerry(side);
+  };
+  /** Roar, Whirlwind, Dragon Tail, Circle Throw: the target leaves and a benched Pokémon comes in. */
+  const drag = (side: TurnSide, a: TurnAction) => {
+    const target: TurnSide = side === 'player' ? 'foe' : 'player';
+    if (!hp(target) || !benchOf(b, target).length || dragBlocked(b, a.move, mon(target))) return;
+    if (a.forcedIndex === undefined) {
+      event('note', `${name(target)} is dragged out and a random Pokémon comes in · choose which one to plan the rest.`);
+      return;
+    }
+    const out = name(target);
+    if (moveEffects(a.move)?.category !== 'Status') event('action', `${out} is dragged out.`);
+    b = switchOut(b, tools, warnings, target, { ...a, switchIndex: a.forcedIndex }, (next) => (b = next), 'dragged');
+    dragged.set(target, out);
+    pinchBerry(target);
+  };
   const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
   try {
     b.effectTurns = { ...b.effectTurns, ...input.remaining };
@@ -354,6 +393,11 @@ export function resolveTurn(
           return fail('This Pokémon is trapped; switch escape exceptions need a manual branch.');
         priorities[side] = 6;
       } else if (a.outcome !== 'skip') priorities[side] = priorityFor(b, mon(side), a.move);
+      const other: TurnSide = side === 'player' ? 'foe' : 'player';
+      if (a.outcome !== 'switch' && a.switchIndex !== undefined && !benchOf(b, side).includes(a.switchIndex))
+        return fail(`Choose a living benched Pokémon to come in after ${a.move}.`);
+      if (a.forcedIndex !== undefined && !benchOf(b, other).includes(a.forcedIndex))
+        return fail(`Choose a living benched Pokémon for ${a.move} to drag in.`);
       if (!['skip', 'switch', 'manual'].includes(a.outcome)) {
         const reason = moveRestriction(mon(side), b.mode, a.move);
         if (reason) return fail(`${name(side)} cannot use ${a.move}: ${reason}.`);
@@ -412,6 +456,10 @@ export function resolveTurn(
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) {
       let a = input[side];
       const target: TurnSide = side === 'player' ? 'foe' : 'player';
+      if (dragged.has(side)) {
+        event('action', `${dragged.get(side)} was dragged out before it could move.`);
+        continue;
+      }
       if (!hp(side)) {
         event('action', `${name(side)} cannot act: it fainted earlier this turn.`);
         continue;
@@ -624,6 +672,10 @@ export function resolveTurn(
           if (effect) {
             effect.forEach((text) => event('action', `${name(side)} uses ${a.move} · ${text}.`));
             if (!effect.some((text) => /^(Blocked|Status failed)/.test(text) || faintMoveFailed(text))) selfKO(side, a.move, true);
+            if (switchMoveWorked(a.move, effect)) {
+              if (selfSwitches(a.move)) pivot(side, a);
+              if (forcesSwitch(a.move)) drag(side, a);
+            }
             continue;
           }
         }
@@ -679,6 +731,7 @@ export function resolveTurn(
           destinyBond(side, before);
         } else afterHit(b, tools, warnings, { side, a, actual: dealt, first, flinched, intoSubstitute: true });
         selfKO(side, a.move, true);
+        if (selfSwitches(a.move)) pivot(side, a);
         continue;
       }
       if (moveData?.multihit && hits > 1 && a.outcome !== 'manual') {
@@ -730,6 +783,8 @@ export function resolveTurn(
       afterHit(b, tools, warnings, { side, a, actual, first, flinched });
       selfKO(side, a.move, amount > 0);
       destinyBond(side, before);
+      if (amount > 0 && selfSwitches(a.move)) pivot(side, a);
+      if (actual > 0 && forcesSwitch(a.move)) drag(side, a);
     }
     const residual = resolveEndTurn(b);
     events.push(...residual.events);

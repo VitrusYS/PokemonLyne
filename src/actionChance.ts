@@ -10,7 +10,7 @@ const SLEEP_MOVES = ['Sleep Talk', 'Snore'];
 /** Moves that thaw the user out and are used the same turn. */
 const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
 /** Raw status2 bits from the game. */
-const CONFUSION_BITS = 0x7;
+export const CONFUSION_BITS = 0x7;
 export const INFATUATION_BITS = 0xf0000;
 const RECHARGE_BIT = 0x400000;
 const RAMPAGE_BITS = 0xc00;

@@ -1,3 +1,4 @@
+import { switchMoveAction } from './switchMoves';
 import { type Battle, type Mon, pokemon } from './engine';
 import { grounded, statusBerry } from './battleEffects';
 import { moveEffects } from './moveEffects';
@@ -462,7 +463,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
       const why = genderBlocked(own, target);
       if (why) return [`Captivate failed: ${why}`];
     }
-    const healing = substituteAction(b, side, move) ?? faintMoveAction(b, side, move) ?? recoveryAction(b, side, move) ?? changeMoveAction(b, side, move) ?? fieldMoveAction(b, side, move) ?? swapMoveAction(b, side, move) ?? conditionMoveAction(b, side, move) ?? berryMoveAction(b, side, move);
+    const healing = substituteAction(b, side, move) ?? faintMoveAction(b, side, move) ?? recoveryAction(b, side, move) ?? changeMoveAction(b, side, move) ?? fieldMoveAction(b, side, move) ?? swapMoveAction(b, side, move) ?? conditionMoveAction(b, side, move) ?? berryMoveAction(b, side, move) ?? switchMoveAction(b, side, move);
     if (healing) return healing;
     const events: string[] = [];
     let handled = false;

@@ -1,6 +1,7 @@
 // Planned battle lines: the turns a player plans under a fight, kept per trainer (or wild/free key).
 // Pure helpers for describing, editing, removing and sharing them.
 import type { Battle } from './engine';
+import { moveEffects } from './moveEffects';
 import type { TurnAction } from './turns';
 
 export type LineTag = 'main' | 'risk';
@@ -26,10 +27,17 @@ export function describeAction(battle: Battle, side: 'player' | 'foe', action: T
   const details = [
     action.critical && 'crit',
     action.protect === 'fails' && 'fails',
-    action.rollIndex !== undefined ? `roll ${action.rollIndex + 1}${rolls ? '/' + rolls : ''}` : outcomeText[action.outcome],
+    action.rollIndex !== undefined
+      ? `roll ${action.rollIndex + 1}${rolls ? '/' + rolls : ''}`
+      : moveEffects(action.move)?.category === 'Status' && ['min', 'max'].includes(action.outcome)
+        ? ''
+        : outcomeText[action.outcome],
   ].filter(Boolean);
   const move = action.calledMove ? `${action.move} → ${action.calledMove}` : action.move;
-  return `${move}${details.length ? ` (${details.join(', ')})` : ''}`;
+  const own = (side === 'player' ? battle.team : battle.foes)[action.switchIndex ?? -1];
+  const dragged = (side === 'player' ? battle.foes : battle.team)[action.forcedIndex ?? -1];
+  const then = own ? `, then ${own.nickname || own.species}` : dragged ? `, drags in ${dragged.nickname || dragged.species}` : '';
+  return `${move}${details.length ? ` (${details.join(', ')})` : ''}${then}`;
 }
 
 /** Ids of a node and every planned turn that follows from it. */

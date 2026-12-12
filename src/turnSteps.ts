@@ -70,6 +70,8 @@ export function switchOut(
   side: TurnSide,
   a: TurnAction,
   setB: (b: Battle) => void,
+  /** 'dragged': Roar, Whirlwind, Dragon Tail or Circle Throw pulled it out. */
+  how: 'switch' | 'dragged' = 'switch',
 ): Battle {
   const { mon, maxHP, name, event, heal, hp } = t;
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
@@ -81,7 +83,7 @@ export function switchOut(
   const entry = switchEntry(b, side, a.switchIndex!);
   b = entry.battle;
   setB(b); // the helpers read the battle through the caller, so they see the switched-in Pokémon
-  event('action', `${outgoing} switches to ${name(side)}.`);
+  event('action', how === 'dragged' ? `${name(side)} is dragged in.` : `${outgoing} switches to ${name(side)}.`);
   entry.report.events.forEach((text) => event('action', `${name(side)} · ${text}.`));
   warnings.push(
     ...entry.report.warnings.filter((text) => !text.startsWith('Entry abilities')),
