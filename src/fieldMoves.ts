@@ -1,7 +1,8 @@
 // Field-wide status moves in planned turns: Trick Room, Magic Room and Wonder Room (using one
 // again while it is up ends it), Gravity and the four terrains. Durations follow the game:
 // 5 turns, terrains 8 with a Terrain Extender. Mud Sport and Water Sport weaken Electric and Fire
-// moves for 5 turns.
+// moves for 5 turns. Fairy Lock stops switching next turn; Ion Deluge turns Normal moves Electric
+// for the rest of the turn.
 import { type Battle, type Mon } from './engine';
 
 type Side = 'player' | 'foe';
@@ -49,6 +50,17 @@ export function fieldMoveAction(b: Battle, side: Side, move: string): string[] |
     b[sport.key] = true;
     b.effectTurns[sport.key] = 5;
     return [`${move}: 5 turns · ${sport.type} moves have about 1/3 power`];
+  }
+  if (move === 'Fairy Lock') {
+    // Nobody can switch out during the next turn (Ghost types and Shed Shell still can).
+    if (b.fairyLock) return ['Fairy Lock failed: it is already in effect'];
+    b.fairyLock = true;
+    b.effectTurns.fairyLock = 2;
+    return ["Fairy Lock: no Pokémon can switch out next turn"];
+  }
+  if (move === 'Ion Deluge') {
+    b.ionDeluge = true;
+    return ['Ion Deluge: Normal-type moves become Electric type this turn'];
   }
   const terrain = TERRAINS[move];
   if (terrain) {

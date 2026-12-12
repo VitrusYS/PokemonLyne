@@ -5,10 +5,21 @@ import { makesContact, type TurnTools } from './turnSteps';
 import type { TurnAction, TurnSide } from './turns';
 
 /** Moves that shield their user for the rest of the turn; Detect works like Protect. */
-export type Guard = 'Protect' | "King's Shield" | 'Spiky Shield' | 'Baneful Bunker' | 'Obstruct' | 'Endure';
-const GUARDS: Guard[] = ['Protect', "King's Shield", 'Spiky Shield', 'Baneful Bunker', 'Obstruct', 'Endure'];
-/** Every move that shares the "used in a row" counter. */
-export const PROTECT_MOVES = [...GUARDS, 'Detect'];
+export type Guard =
+  | 'Protect' | "King's Shield" | 'Spiky Shield' | 'Baneful Bunker' | 'Obstruct' | 'Endure'
+  | 'Quick Guard' | 'Wide Guard' | 'Crafty Shield' | 'Mat Block';
+/** Guards that only stop some moves. They never fail for being used twice in a row. */
+const PARTIAL_GUARDS: Guard[] = ['Quick Guard', 'Wide Guard', 'Crafty Shield', 'Mat Block'];
+const GUARDS: Guard[] = ['Protect', "King's Shield", 'Spiky Shield', 'Baneful Bunker', 'Obstruct', 'Endure', ...PARTIAL_GUARDS];
+/** Every move that shares the "used in a row" counter (Quick Guard and Wide Guard add to it). */
+export const PROTECT_MOVES = ['Protect', "King's Shield", 'Spiky Shield', 'Baneful Bunker', 'Obstruct', 'Endure', 'Detect', 'Quick Guard', 'Wide Guard'];
+/** Whether using this move right after a successful protecting move may fail. */
+export const mayFailInARow = (move: string) => {
+  const guard = guardOf(move);
+  return !!guard && !PARTIAL_GUARDS.includes(guard);
+};
+const SPREAD_TARGETS = ['allAdjacent', 'allAdjacentFoes'];
+const TARGETED = ['normal', 'any', 'adjacentFoe', 'allAdjacent', 'allAdjacentFoes', 'randomNormal'];
 
 export const guardOf = (move: string): Guard | undefined =>
   move === 'Detect' ? 'Protect' : GUARDS.find((g) => g === move);
@@ -35,6 +46,7 @@ export function useGuard(
   a: TurnAction,
   streak: number,
   movesLast: boolean,
+  firstTurn = true,
 ): { guard?: Guard; text: string } {
   const own = t.mon(side);
   const guard = guardOf(a.move)!;
@@ -42,6 +54,20 @@ export function useGuard(
   if (movesLast) {
     own.protectStreak = 0;
     return { text: `${label} · it fails: it moved last` };
+  }
+  if (PARTIAL_GUARDS.includes(guard)) {
+    if (guard === 'Mat Block' && !firstTurn) {
+      own.protectStreak = 0;
+      return { text: `${label} · it fails: it only works on the first turn after coming in` };
+    }
+    own.protectStreak = PROTECT_MOVES.includes(guard) ? streak + 1 : 0;
+    const blocks: Record<string, string> = {
+      'Quick Guard': 'moves with raised priority',
+      'Wide Guard': 'moves that hit more than one Pokémon',
+      'Crafty Shield': 'status moves',
+      'Mat Block': 'damaging moves',
+    };
+    return { guard, text: `${label} · it blocks ${blocks[guard]} this turn` };
   }
   if (streak > 0 && a.protect === 'fails') {
     own.protectStreak = 0;
@@ -55,12 +81,21 @@ export function useGuard(
   };
 }
 
-/** Whether the guard stops this move. King's Shield and Obstruct let status moves through. */
-export function guardBlocks(b: Battle, guard: Guard | undefined, attacker: Mon, move: string): boolean {
+/**
+ * Whether the guard stops this move. King's Shield and Obstruct let status moves through; Quick
+ * Guard stops moves with raised priority, Wide Guard spread moves, Crafty Shield status moves and
+ * Mat Block damaging moves.
+ */
+export function guardBlocks(b: Battle, guard: Guard | undefined, attacker: Mon, move: string, priority = 0): boolean {
   if (!guard || guard === 'Endure') return false;
   const effect = moveEffects(move);
+  if (guard === 'Crafty Shield')
+    return effect?.category === 'Status' && TARGETED.includes(String(effect.target));
   if (!effect?.flags?.protect) return false;
   if (attacker.ability === 'Unseen Fist' && makesContact(b, attacker, move)) return false;
+  if (guard === 'Quick Guard') return priority > 0;
+  if (guard === 'Wide Guard') return SPREAD_TARGETS.includes(String(effect.target));
+  if (guard === 'Mat Block') return effect.category !== 'Status';
   if ((guard === "King's Shield" || guard === 'Obstruct') && effect.category === 'Status') return false;
   return true;
 }

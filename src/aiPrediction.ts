@@ -114,6 +114,21 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (user?.moves.includes('Assist') && !assistChoices(b, 'foe').length) failed.push('Assist');
   if (user?.moves.includes('Copycat') && !copycatChoices(b, 'foe').length) failed.push('Copycat');
   if (user && (user.volatileStatus ?? 0) & FOCUS_ENERGY_BIT) failed.push('Focus Energy');
+  // Moves that do nothing in this position: single-battle-only failures and missing targets.
+  // Only listed when the enemy knows them, so the option list stays short.
+  const knows = (move: string) => !!user?.moves.includes(move);
+  const fails = (move: string, why: boolean) => {
+    if (why && knows(move)) failed.push(move);
+  };
+  for (const move of ['After You', 'Quash', 'Ally Switch']) fails(move, true);
+  fails('Fairy Lock', known('fairyLock') && !!b.fairyLock);
+  fails('Purify', !!target && !target.status);
+  fails('Corrosive Gas', !!target && !target.item);
+  for (const move of ['Gear Up', 'Magnetic Flux']) fails(move, !!user && !['Plus', 'Minus'].includes(user.ability));
+  fails('Magic Powder', !!target && (pokemon(target, b.mode).types as string[]).join() === 'Psychic');
+  const grass = !!target && !!user && [user, target].some((m) => (pokemon(m, b.mode).types as string[]).includes('Grass'));
+  for (const move of ['Flower Shield', 'Rototiller']) fails(move, !!target && !!user && !grass);
+  fails('Conversion 2', !!target && !target.previousMove);
   if (target && (target.volatileStatus ?? 0) & ESCAPE_BIT) failed.push('Mean Look', 'Block', 'Spider Web');
   if (target?.perishCount !== undefined && user?.perishCount !== undefined) failed.push('Perish Song');
   if (target && user) {

@@ -1,6 +1,6 @@
 // Status moves that swap, split or reset stats and items in planned turns: Power Swap, Guard
 // Swap, Heart Swap, Speed Swap, Power Split, Guard Split, Power Trick, Topsy-Turvy, Belly Drum,
-// Trick, Switcheroo and No Retreat, plus the "next move" setups Lock-On, Mind Reader and Laser Focus.
+// Trick, Switcheroo, Corrosive Gas and No Retreat, plus the "next move" setups Lock-On, Mind Reader and Laser Focus.
 // Changed stats live in `battleStats`, which a switch-in clears, just like in the game.
 import { type Battle, type Mon, type Stat, generation, pokemon } from './engine';
 import { applyBoosts } from './statusActions';
@@ -102,6 +102,16 @@ export function swapMoveAction(b: Battle, side: Side, move: string): string[] | 
       : own.item ? `${name(own)} takes ${name(target)}'s ${own.item}`
       : `${name(target)} receives ${target.item}`,
     ];
+  }
+  if (move === 'Corrosive Gas') {
+    // The target's item melts away for the rest of the battle; Recycle can't bring it back.
+    if (!target.item) return [`Corrosive Gas failed: ${name(target)} holds no item`];
+    if (fixedItem(target.item)) return [`Corrosive Gas failed: ${target.item} can't be removed`];
+    if (target.ability === 'Sticky Hold') return ['Corrosive Gas failed: Sticky Hold'];
+    const lost = target.item;
+    target.item = '';
+    delete target.choiceMove;
+    return [`${name(target)}'s ${lost} melts away`];
   }
   if (move === 'No Retreat') {
     if (own.noRetreat) return [`No Retreat failed: ${name(own)} already can't switch out`];

@@ -1,4 +1,4 @@
-// Moves that call another move: Mirror Move, Copycat, Assist and Metronome.
+// Moves that call another move: Mirror Move, Copycat, Assist, Metronome, Nature Power and Me First.
 // The called move then runs as if the user had chosen it; only the calling move spends PP.
 import type { Battle, Mon } from './engine';
 import { moveEffects } from './moveEffects';
@@ -9,7 +9,14 @@ const targetOf = (b: Battle, side: Side): Mon | undefined => (side === 'player' 
 const flag = (move: string, key: string) => !!moveEffects(move)?.flags?.[key];
 const unique = (moves: (string | undefined)[]) => [...new Set(moves.filter((m): m is string => !!m))];
 
-export const CALLING_MOVES = ['Mirror Move', 'Copycat', 'Assist', 'Metronome'];
+export const CALLING_MOVES = ['Mirror Move', 'Copycat', 'Assist', 'Metronome', 'Nature Power'];
+
+const NATURE_POWER: Record<string, string> = { Electric: 'Thunderbolt', Grassy: 'Energy Ball', Misty: 'Moonblast', Psychic: 'Psychic' };
+/** Nature Power turns into a move that fits the terrain; without one it depends on the place. */
+export function naturePowerChoices(b: Battle): string[] {
+  const called = b.terrain ? NATURE_POWER[b.terrain] : undefined;
+  return called ? [called] : [];
+}
 
 /** Mirror Move uses the target's last move, if that move can be mirrored. */
 export function mirrorMoveChoices(b: Battle, side: Side): string[] {
@@ -41,6 +48,7 @@ export function calledMoveChoices(b: Battle, side: Side, move: string, ownPrevio
   if (move === 'Mirror Move') return mirrorMoveChoices(b, side);
   if (move === 'Copycat') return copycatChoices(b, side, ownPrevious);
   if (move === 'Assist') return assistChoices(b, side);
+  if (move === 'Nature Power') return naturePowerChoices(b);
   return undefined;
 }
 
@@ -64,6 +72,12 @@ export function resolveCall(b: Battle, side: Side, move: string, chosen?: string
     if (chosen && metronomeCalls(chosen)) return { kind: 'action', text: `calls ${chosen}`, called: chosen };
     return { kind: 'note', text: 'it calls a random move · not assumed' };
   }
+  if (move === 'Nature Power') {
+    const [called] = naturePowerChoices(b);
+    if (called) return { kind: 'action', text: `turns into ${called}`, called };
+    if (chosen && metronomeCalls(chosen)) return { kind: 'action', text: `turns into ${chosen}`, called: chosen };
+    return { kind: 'note', text: 'the move it turns into depends on where the battle takes place · not assumed' };
+  }
   const choices = calledMoveChoices(b, side, move, ownPrevious);
   if (!choices) return undefined;
   if (!choices.length) return { kind: 'action', text: `it fails: ${FAILS[move]}` };
@@ -80,4 +94,16 @@ export function resolveCall(b: Battle, side: Side, move: string, chosen?: string
     text: move === 'Copycat' ? `copies ${chosen}` : `calls ${chosen} (1 in ${choices.length})`,
     called: chosen,
   };
+}
+
+/**
+ * Me First uses the target's chosen damaging move with 1.5× power, but only when its user moves
+ * before the target. Returns the copied move, or why it fails.
+ */
+export function meFirstCopy(movesFirst: boolean, targetMove: string | undefined): { copied?: string; fails?: string } {
+  if (!movesFirst) return { fails: 'it moved last' };
+  const effect = targetMove ? moveEffects(targetMove) : undefined;
+  if (!targetMove || !effect || effect.category === 'Status' || effect.flags?.failmefirst)
+    return { fails: "the target isn't using a damaging move it can copy" };
+  return { copied: targetMove };
 }

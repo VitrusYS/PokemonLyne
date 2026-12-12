@@ -154,6 +154,10 @@ export type Battle = {
   wonderRoom?: boolean;
   /** Mud Sport / Water Sport: Electric / Fire moves have about 1/3 power while they last. */
   mudSport?: boolean;
+  /** Fairy Lock: nobody can switch out until the end of the next turn. */
+  fairyLock?: boolean;
+  /** Ion Deluge: Normal-type moves are Electric for the rest of this turn. */
+  ionDeluge?: boolean;
   waterSport?: boolean;
   /** The last move anyone used in this battle (Copycat); unknown for positions read from Live. */
   lastMoveUsed?: string;
@@ -294,6 +298,7 @@ export function sportWeakens(b: Battle, moveType: string): string | undefined {
   if (b.mudSport && moveType === 'Electric') return 'Mud Sport';
   if (b.waterSport && moveType === 'Fire') return 'Water Sport';
 }
+const ATE_ABILITIES = ['Aerilate', 'Pixilate', 'Refrigerate', 'Galvanize'];
 /** Moves whose power the calculator works out itself, so a base power override does nothing. */
 const COMPUTED_POWER = ['Electro Ball', 'Eruption', 'Heat Crash', 'Heavy Slam', 'Low Kick', 'Grass Knot', 'Fling', 'Natural Gift', 'Weather Ball', 'Return', 'Frustration'];
 
@@ -388,13 +393,17 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
     const mon = side === 'player' ? b.team[b.active] : b.foes[b.opponent],
       target = side === 'player' ? b.foes[b.opponent] : b.team[b.active];
     // Lucky Chant on the defender's side stops critical hits.
+    // Ion Deluge turns Normal moves Electric (after -ate abilities, which change the type first).
+    const deluged =
+      b.ionDeluge && gen.moves.get(standard.toID(moveName))?.type === 'Normal' && !ATE_ABILITIES.includes(a.ability as string);
+    const edits = deluged ? { ...mon.moveEdits?.[moveName], type: 'Electric' as const } : mon.moveEdits?.[moveName];
     const move = new lib.Move(gen, moveName, {
       isCrit: crit && !(side === 'player' ? b.foeSide : b.playerSide)?.isLuckyChant,
       ability: a.ability,
       item: a.item,
       species: a.name,
       hits: mon.hits?.[moveName],
-      overrides: mon.moveEdits?.[moveName],
+      overrides: edits,
     });
     const field = new lib.Field({
       gameType: b.doubles ? 'Doubles' : 'Singles',
@@ -418,7 +427,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
         item: a.item,
         species: a.name,
         hits: mon.hits?.[moveName],
-        overrides: { ...mon.moveEdits?.[moveName], basePower: Math.max(1, Math.round((result.move.bp * 1352) / 4096)) },
+        overrides: { ...edits, basePower: Math.max(1, Math.round((result.move.bp * 1352) / 4096)) },
       });
       result = lib.calculate(gen, a, d, weakened, field);
     } else if (sport) sportFactor = 1352 / 4096;
