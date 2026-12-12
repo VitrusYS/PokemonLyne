@@ -58,6 +58,8 @@ export type Mon = {
   tormented?: boolean;
   /** Heal Block: no healing and no moves that heal. Planned turns only. */
   healBlockTurnsRemaining?: number;
+  /** Yawn: drowsy; falls asleep when this reaches 0 at the end of a turn (2 → 1 → asleep). Planned turns only. */
+  yawnTurnsRemaining?: number;
   choiceMove?: string;
   firstTurn?: boolean;
   previousMove?: string;

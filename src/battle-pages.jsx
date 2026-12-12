@@ -161,6 +161,7 @@ export function liveBadges(battle,side) {
   if(mon.disableTurnsRemaining)badges.push({text:`Disabled · ${mon.disabledMove||'?'} · ${mon.disableTurnsRemaining}`,tone:'bad'});
   if(mon.tormented)badges.push({text:'Tormented',tone:'bad'});
   if(mon.healBlockTurnsRemaining)badges.push({text:`Heal Block · ${mon.healBlockTurnsRemaining}`,tone:'bad'});
+  if(mon.yawnTurnsRemaining)badges.push({text:mon.yawnTurnsRemaining>1?'Drowsy · sleeps end of next turn':'Drowsy · sleeps end of this turn',tone:'bad'});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
   badges.push(...volatileEffects(mon.volatileStatus));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});

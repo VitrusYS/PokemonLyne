@@ -162,6 +162,17 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
     }
     if (hp(s) > 0 && m.ability === 'Moody')
       events.push({ phase: 'note', text: `${label(s)} · Moody raises one stat by 2 and lowers another · not simulated.` });
+    if (m.yawnTurnsRemaining && hp(s) > 0) {
+      m.yawnTurnsRemaining--;
+      if (!m.yawnTurnsRemaining) {
+        delete m.yawnTurnsRemaining;
+        const why = statusBlocked(battle, mon(s === 'player' ? 'foe' : 'player'), m, 'slp', '');
+        events.push({
+          phase: 'timer',
+          text: why ? `${label(s)} · Yawn: doesn't fall asleep (${why}).` : `${inflict(m, 'slp')} · Yawn.`,
+        });
+      }
+    }
     // The orbs act last, so the new status does no damage this turn.
     const orb = held(s, 'Flame Orb') ? 'Flame Orb' : held(s, 'Toxic Orb') ? 'Toxic Orb' : '';
     const orbStatus = orb === 'Flame Orb' ? 'brn' : 'tox';
