@@ -5,15 +5,16 @@ import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, 
 import { INFATUATION_BITS, snapOutChance } from './actionChance';
 import { moveEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
-import { turnTools, switchOut, afterHit, contactRecoilPerHit } from './turnSteps';
-import { resolveHits, splitHits } from './multiHit';
+import { turnTools, switchOut, afterHit } from './turnSteps';
+import { turnOrder } from './turnOrder';
+import { turnMoveSteps } from './turnMoveSteps';
+import { splitHits } from './multiHit';
 import { damageSubstitute, hitsSubstitute } from './substitute';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
-import { applyBaton, batonState, benchOf, dragBlocked, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
-import { bondTriggers, endBond, escapeBlocked, faintMoveFailed, grudgeTriggers } from './faintMoves';
+import { forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
+import { endBond, faintMoveFailed } from './faintMoves';
 import {
-  battleSpeeds,
   clone,
   damage,
   generation,
@@ -250,37 +251,7 @@ export function validateTurnInput(input: any): input is TurnInput {
   });
 }
 
-export function priorityFor(b: Battle, mon: Mon, move: string): number {
-  const gen = generation(b.mode),
-    data = gen.moves.get(move.toLowerCase().replace(/[^a-z0-9]/g, ''));
-  if (!data) throw new Error(`Choose a valid move for ${mon.species}.`);
-  // The damage dex omits some negative-priority entries because damage does not use them.
-  const negative: Record<string, number> = {
-    'Trick Room': -7,
-    // From Gen 8 on Teleport switches the user out at −6.
-    ...(gen.num >= 8 ? { Teleport: -6 } : {}),
-    Roar: -6,
-    Whirlwind: -6,
-    'Dragon Tail': -6,
-    'Circle Throw': -6,
-    Counter: -5,
-    'Mirror Coat': -5,
-    Avalanche: -4,
-    Revenge: -4,
-    'Focus Punch': -3,
-  };
-  let priority = (gen.num >= 5 ? negative[move] : undefined) ?? data.priority ?? 0;
-  if (mon.ability === 'Prankster' && data.category === 'Status') priority++;
-  if (mon.ability === 'Gale Wings' && data.type === 'Flying' && (gen.num === 6 || mon.hp === 100))
-    priority++;
-  if (
-    mon.ability === 'Triage' &&
-    (data.drain ||
-      ['Recover', 'Roost', 'Synthesis', 'Moonlight', 'Morning Sun', 'Life Dew'].includes(move))
-  )
-    priority += 3;
-  return priority;
-}
+export { priorityFor } from './turnOrder';
 
 export function resolveTurn(
   start: Battle,
@@ -305,179 +276,23 @@ export function resolveTurn(
     );
   const tools = turnTools(() => b, events);
   const { mon, hp, maxHP, name, setHP, hpText, event, pinchBerry } = tools;
-  /** A multi-hit move, one hit at a time (see multiHit.ts). Returns what the hits did. */
-  const multiHit = (side: TurnSide, target: TurnSide, a: TurnAction, amount: number, hits: number, minimumHP: number, moveName: string) => {
-    const defender = mon(target);
-    const before = hp(target);
-    const sash = defender.item === 'Focus Sash' && tools.holdsItem(target);
-    const sturdy =
-      defender.ability === 'Sturdy' &&
-      !['Mold Breaker', 'Teravolt', 'Turboblaze'].includes(mon(side).ability);
-    const berryItem = defender.item;
-    const result = resolveHits({
-      hp: before,
-      maxHP: maxHP(target),
-      perHit: splitHits(amount, hits),
-      endure: b.mode === 'rnb' ? (sash ? 'Focus Sash' : sturdy ? 'Sturdy' : undefined) : undefined,
-      berryHeal: tools.berryHeal(target),
-      minimumHP,
-      recoil: { hp: hp(side), perHit: contactRecoilPerHit(b, tools, side, moveName) },
-    });
-    setHP(target, result.hp);
-    const count =
-      result.landed >= hits ? `${hits} hits`
-      : result.attackerFainted ? `${result.landed} of ${hits} hits before it faints to contact damage`
-      : `${result.landed} of ${hits} hits, the rest not needed`;
-    event(
-      'action',
-      `${name(side)} uses ${moveName}${a.critical ? ' · critical hit' : ''} · ${a.outcome} roll, ${count}: ${result.dealt} HP (${((result.dealt / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, result.hp)}${!result.hp ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
-    );
-    if (result.endured) {
-      event('action', `${name(target)} · ${result.endured} holds on through the first hit${result.landed > 1 ? ', not the next one' : ''}.`);
-      if (result.endured === 'Focus Sash') {
-        defender.previousItem = defender.item;
-        defender.item = '';
-      }
-    }
-    if (result.berry) {
-      defender.previousItem = berryItem;
-      defender.item = '';
-      event('recovery', `${name(target)} · ${berryItem} eaten after hit ${result.berry.afterHit}: +${result.berry.gain} HP.`);
-    }
-    return result;
-  };
+  const { multiHit, selfKO, destinyBond, pivot, drag, dragged } = turnMoveSteps(() => b, (next) => (b = next), tools, warnings);
   const flinched = new Set<TurnSide>();
   /** Damage each side took from the other's move this turn (Counter, Mirror Coat, Metal Burst). */
   const taken: Partial<Record<TurnSide, { amount: number; category: string }>> = {};
   /** Protect, Endure and the other shields that worked this turn. */
   const guards: Partial<Record<TurnSide, Guard>> = {};
-  /** Explosion-type moves: the user faints ('always' even when it misses; 'ifHit' only when it lands). */
-  const selfKO = (side: TurnSide, move: string, landed: boolean) => {
-    const kind = moveEffects(move)?.selfdestruct;
-    if (!kind || (kind === 'ifHit' && !landed) || !hp(side)) return;
-    const before = hp(side);
-    setHP(side, 0);
-    event('action', `${name(side)} faints from using ${move}. ${hpText(side, before, 0)}`);
-  };
-  /** A move just knocked out a Pokémon with Destiny Bond up: its attacker faints too. */
-  const destinyBond = (side: TurnSide, targetBefore: number, move: string) => {
-    const target: TurnSide = side === 'player' ? 'foe' : 'player';
-    if (!targetBefore || hp(target)) return;
-    const grudge = grudgeTriggers(mon(target), mon(side), move);
-    if (grudge) event('action', grudge + '.');
-    if (!hp(side) || !bondTriggers(mon(target), mon(side))) return;
-    const before = hp(side);
-    setHP(side, 0);
-    event('action', `${name(target)} took ${name(side)} down with it · Destiny Bond. ${hpText(side, before, 0)}`);
-  };
-  /** Pokémon dragged out this turn before they moved, by the side they were on. */
-  const dragged = new Map<TurnSide, string>();
-  /** The user of a pivot move switches out; Baton Pass hands its stat changes and effects on. */
-  const pivot = (side: TurnSide, a: TurnAction) => {
-    if (!hp(side) || !benchOf(b, side).length) return;
-    if (a.switchIndex === undefined) {
-      event('note', `${name(side)} switches out after ${a.move} · choose who comes in to plan the rest.`);
-      return;
-    }
-    const passed = a.move === 'Baton Pass' ? batonState(b, side) : undefined;
-    b = switchOut(b, tools, warnings, side, a, (next) => (b = next));
-    if (passed) event('action', applyBaton(b, side, passed) + '.');
-    pinchBerry(side);
-  };
-  /** Roar, Whirlwind, Dragon Tail, Circle Throw: the target leaves and a benched Pokémon comes in. */
-  const drag = (side: TurnSide, a: TurnAction) => {
-    const target: TurnSide = side === 'player' ? 'foe' : 'player';
-    if (!hp(target) || !benchOf(b, target).length || dragBlocked(b, a.move, mon(target))) return;
-    if (a.forcedIndex === undefined) {
-      event('note', `${name(target)} is dragged out and a random Pokémon comes in · choose which one to plan the rest.`);
-      return;
-    }
-    const out = name(target);
-    if (moveEffects(a.move)?.category !== 'Status') event('action', `${out} is dragged out.`);
-    b = switchOut(b, tools, warnings, target, { ...a, switchIndex: a.forcedIndex }, (next) => (b = next), 'dragged');
-    dragged.set(target, out);
-    pinchBerry(target);
-  };
   const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
   try {
     b.effectTurns = { ...b.effectTurns, ...input.remaining };
-    const sides: TurnSide[] = ['player', 'foe'];
     if (!hp('player') || !hp('foe'))
       return fail(
         'The starting position contains a fainted Pokémon. Choose its replacement first.',
       );
     for (const side of ['player', 'foe'] as TurnSide[]) pinchBerry(side);
-    const priorities = { player: 0, foe: 0 };
-    for (const side of sides) {
-      const a = input[side];
-      if (a.outcome === 'switch') {
-        const roster = side === 'player' ? b.team : b.foes;
-        const index = side === 'player' ? b.active : b.opponent;
-        if (a.switchIndex === index || !roster[a.switchIndex!] || roster[a.switchIndex!].hp <= 0)
-          return fail('Choose a living benched Pokémon to switch in.');
-        if (mon(side).ingrained && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
-          return fail('Ingrain keeps this Pokémon from switching out.');
-        if (mon(side).noRetreat && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
-          return fail('No Retreat keeps this Pokémon from switching out.');
-        if (b.fairyLock && !pokemon(mon(side), b.mode).types.includes('Ghost') && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
-          return fail("Fairy Lock keeps every Pokémon from switching out this turn.");
-        if (escapeBlocked(b, mon(side))) return fail("This Pokémon can't escape: it can't switch out while the trapper stays in.");
-        if (mon(side).trappingTurnsRemaining && !pokemon(mon(side), b.mode).types.includes('Ghost'))
-          return fail('This Pokémon is trapped; switch escape exceptions need a manual branch.');
-        priorities[side] = 6;
-      } else if (a.outcome !== 'skip') priorities[side] = priorityFor(b, mon(side), a.move);
-      const other: TurnSide = side === 'player' ? 'foe' : 'player';
-      if (a.outcome !== 'switch' && a.switchIndex !== undefined && !benchOf(b, side).includes(a.switchIndex))
-        return fail(`Choose a living benched Pokémon to come in after ${a.move}.`);
-      if (a.forcedIndex !== undefined && !benchOf(b, other).includes(a.forcedIndex))
-        return fail(`Choose a living benched Pokémon for ${a.move} to drag in.`);
-      if (!['skip', 'switch', 'manual'].includes(a.outcome)) {
-        const reason = moveRestriction(mon(side), b.mode, a.move, undefined, mon(other));
-        if (reason) return fail(`${name(side)} cannot use ${a.move}: ${reason}.`);
-      }
-      if (a.outcome === 'manual' && !a.note.trim())
-        return fail(`Explain ${name(side)}'s manual outcome in its note.`);
-      if (!['skip', 'switch'].includes(a.outcome) && !mon(side).moves.includes(a.move))
-        return fail(`${name(side)} does not have ${a.move} in this snapshot's moveset.`);
-    }
-    const [ps, fs] = battleSpeeds(b);
-    if (!Number.isFinite(ps) || !Number.isFinite(fs))
-      return fail('Unable to calculate the starting speed stats.');
-    const specialOrder = sides.some(
-      (s) =>
-        ['Quick Claw', 'Custap Berry', 'Lagging Tail', 'Full Incense'].includes(mon(s).item) ||
-        ['Stall', 'Quick Draw', 'Mycelium Might'].includes(mon(s).ability),
-    );
-    let first: TurnSide;
-    if (input.first !== 'auto') {
-      first = input.first;
-      event(
-        'order',
-        `${name(first)} moves first · explicit branch assumption. Priority ${priorities.player} : ${priorities.foe}; speed ${ps} : ${fs}.`,
-      );
-    } else if (input.player.outcome === 'skip' || input.foe.outcome === 'skip') {
-      first = input.player.outcome === 'skip' ? 'foe' : 'player';
-      event('order', 'Only the recorded non-skipped action is resolved.');
-    } else if (specialOrder || (priorities.player === priorities.foe && ps === fs)) {
-      return fail(
-        specialOrder
-          ? 'Order depends on an item or ability. Choose which side moves first for this branch.'
-          : 'Speed tie: choose which side wins the tie for this branch.',
-      );
-    } else {
-      first =
-        priorities.player !== priorities.foe
-          ? priorities.player > priorities.foe
-            ? 'player'
-            : 'foe'
-          : (b.trickRoom ? ps < fs : ps > fs)
-            ? 'player'
-            : 'foe';
-      event(
-        'order',
-        `${name(first)} moves first · ${priorities.player !== priorities.foe ? `${input[first].move} priority ${priorities[first] >= 0 ? '+' : ''}${priorities[first]} (${priorities.player} vs ${priorities.foe})` : `${b.trickRoom ? 'Trick Room, ' : ''}speed ${ps} vs ${fs}`}.`,
-      );
-    }
+    const order = turnOrder(b, input, tools);
+    if ('error' in order) return fail(order.error);
+    const { first, priorities } = order;
     if (b.weather)
       event(
         'note',
