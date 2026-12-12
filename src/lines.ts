@@ -2,6 +2,7 @@
 // Pure helpers for describing, editing, removing and sharing them.
 import type { Battle } from './engine';
 import { moveEffects } from './moveEffects';
+import { statName } from './statusActions';
 import type { TurnAction } from './turns';
 
 export type LineTag = 'main' | 'risk';
@@ -33,7 +34,11 @@ export function describeAction(battle: Battle, side: 'player' | 'foe', action: T
         ? ''
         : outcomeText[action.outcome],
   ].filter(Boolean);
-  const move = action.calledMove ? `${action.move} → ${action.calledMove}` : action.move;
+  const move = action.calledMove
+    ? `${action.move} → ${action.calledMove}`
+    : action.raisedStat
+      ? `${action.move} → ${statName(action.raisedStat).replace(/^./, (c) => c.toUpperCase())}`
+      : action.move;
   const own = (side === 'player' ? battle.team : battle.foes)[action.switchIndex ?? -1];
   const dragged = (side === 'player' ? battle.foes : battle.team)[action.forcedIndex ?? -1];
   const then = own ? `, then ${own.nickname || own.species}` : dragged ? `, drags in ${dragged.nickname || dragged.species}` : '';

@@ -60,3 +60,17 @@ test('Mud Sport and Water Sport weaken Electric and Fire moves for 5 turns', () 
   assert.equal(t.mudSport, false);
   assert.equal(t.waterSport, false);
 });
+
+test('Acupressure raises the chosen stat by 2; without a choice nothing is assumed; at +6 it fails', () => {
+  const b = battle(mon('Shuckle', { moves: ['Acupressure'] }), mon('Zigzagoon', { moves: ['Tackle'] }));
+  const r = resolveTurn(b, { player: { ...act('Acupressure'), raisedStat: 'spe' }, foe: act('Tackle', 'miss'), first: 'player', remaining: {} });
+  assert.equal(r.battle.team[0].boosts.spe, 2);
+  assert.ok(r.events.some((e) => e.text.includes('raises Speed (1 in 7)')), JSON.stringify(r.events));
+  const open = resolveTurn(b, { player: act('Acupressure'), foe: act('Tackle', 'miss'), first: 'player', remaining: {} });
+  assert.equal(open.battle.team[0].boosts.spe, 0);
+  assert.ok(open.events.some((e) => /at random · not assumed/.test(e.text)), JSON.stringify(open.events));
+  const maxed = battle(mon('Shuckle', { moves: ['Acupressure'] }), mon('Zigzagoon'));
+  Object.assign(maxed.team[0].boosts, { atk: 6, def: 6, spa: 6, spd: 6, spe: 6, accuracy: 6, evasion: 6 });
+  const f = resolveTurn(maxed, { player: act('Acupressure'), foe: act('Tackle', 'miss'), first: 'player', remaining: {} });
+  assert.ok(f.events.some((e) => e.text.includes('every stat is already at +6')), JSON.stringify(f.events));
+});
