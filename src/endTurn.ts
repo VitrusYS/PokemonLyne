@@ -189,6 +189,17 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
         });
       }
     }
+    if (m.perishCount !== undefined && hp(s) > 0) {
+      if (m.perishCount === 0) {
+        delete m.perishCount;
+        const before = hp(s);
+        m.hp = 0;
+        events.push({ phase: 'recovery', text: `${label(s)} · Perish Song: perish count 0 · fainted. ${before} → 0 / ${max(s)} HP.` });
+      } else {
+        events.push({ phase: 'timer', text: `${label(s)} · Perish Song: perish count ${m.perishCount}.` });
+        m.perishCount--;
+      }
+    }
     // The orbs act last, so the new status does no damage this turn.
     const orb = held(s, 'Flame Orb') ? 'Flame Orb' : held(s, 'Toxic Orb') ? 'Toxic Orb' : '';
     const orbStatus = orb === 'Flame Orb' ? 'brn' : 'tox';

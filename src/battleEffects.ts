@@ -1,4 +1,5 @@
 import { Battle, Mon, clone, generation, pokemon, statTable } from './engine';
+import { ESCAPE_BIT, healingWishEntry } from './faintMoves';
 
 export type EffectReport = { events: string[]; warnings: string[] };
 const keyFor = (side: 'player' | 'foe') => (side === 'player' ? 'playerSide' : 'foeSide');
@@ -72,6 +73,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'healBlockTurnsRemaining',
     'yawnTurnsRemaining',
     'aquaRing',
+    'perishCount',
     'ingrained',
     'roost',
     'choiceMove',
@@ -84,7 +86,8 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   if (m.status === 'tox') m.toxicCounter = 0;
   // Infatuation is toward the Pokémon that leaves; it ends when that Pokémon switches out.
   const other = side === 'player' ? next.foes[next.opponent] : next.team[next.active];
-  if (other?.volatileStatus) other.volatileStatus = (other.volatileStatus & ~0xf0000) >>> 0;
+  // The same goes for Mean Look and Block: the trapped Pokémon is free once its trapper leaves.
+  if (other?.volatileStatus) other.volatileStatus = (other.volatileStatus & ~(0xf0000 | ESCAPE_BIT)) >>> 0;
   if (side === 'player') next.active = index;
   else next.opponent = index;
   const slot = side === 'player' ? 'emptyPlayer' : 'emptyFoe';
@@ -104,6 +107,9 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
       (k) => !['isSeeded', 'isProtected', 'isHelpingHand'].some((name) => k === key + '.' + name),
     );
   let hp = before;
+  const wish = healingWishEntry(next, side, m, max, hp);
+  hp = wish.hp;
+  if (wish.text) report.events.push(wish.text);
   const unknown = (name: string) => {
     if (fieldUnknown(b, key + '.' + name)) {
       report.warnings.push(name + ' unknown');
