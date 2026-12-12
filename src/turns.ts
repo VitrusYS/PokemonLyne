@@ -19,6 +19,11 @@ import {
 } from './engine';
 
 export type TurnSide = 'player' | 'foe';
+const COUNTER_MOVES: Record<string, { category?: string; factor: number; immune?: string }> = {
+  Counter: { category: 'Physical', factor: 2, immune: 'Ghost' },
+  'Mirror Coat': { category: 'Special', factor: 2, immune: 'Dark' },
+  'Metal Burst': { factor: 1.5 },
+};
 export type TurnActivation = {
   thaw?: boolean;
   /** 'snapOut' only for a confusion whose counter wasn't read. */
@@ -295,6 +300,8 @@ export function resolveTurn(
     return result;
   };
   const flinched = new Set<TurnSide>();
+  /** Damage each side took from the other's move this turn (Counter, Mirror Coat, Metal Burst). */
+  const taken: Partial<Record<TurnSide, { amount: number; category: string }>> = {};
   /** Protect, Endure and the other shields that worked this turn. */
   const guards: Partial<Record<TurnSide, Guard>> = {};
   /** Explosion-type moves: the user faints ('always' even when it misses; 'ifHit' only when it lands). */
@@ -569,8 +576,21 @@ export function resolveTurn(
       }
       let amount: number;
       let hits = 1;
+      const counter = COUNTER_MOVES[a.move];
       if (a.outcome === 'manual') amount = a.manualDamage;
-      else {
+      else if (counter) {
+        // Counter, Mirror Coat and Metal Burst return the damage taken earlier this turn.
+        const hit = taken[side];
+        const immune = counter.immune && pokemon(mon(target), b.mode).types.includes(counter.immune);
+        if (!hit || (counter.category && hit.category !== counter.category) || immune) {
+          event(
+            'action',
+            `${name(side)} uses ${a.move} · it fails: ${immune ? `${counter.immune} types are immune` : `it wasn't hit by ${counter.category ? `a ${counter.category.toLowerCase()} move` : 'a move'} this turn`}.`,
+          );
+          continue;
+        }
+        amount = Math.max(1, Math.floor(hit.amount * counter.factor));
+      } else {
         const r = damage(b, side, a.move, a.critical);
         if (r.error) return fail(r.error);
         if (r.category === 'Status') {
@@ -614,6 +634,7 @@ export function resolveTurn(
       let minimumHP = ['False Swipe', 'Hold Back'].includes(a.move) || guards[target] === 'Endure' ? 1 : 0;
       if (moveData?.multihit && hits > 1 && a.outcome !== 'manual') {
         const landed = multiHit(side, target, a, amount, hits, minimumHP, moveData.name);
+        if (landed.dealt > 0) taken[target] = { amount: landed.dealt, category: moveData.category };
         if (guards[target] === 'Endure' && hp(target) === 1 && landed.dealt) event('action', `${name(target)} endures the hit.`);
         afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed });
         selfKO(side, a.move, landed.dealt > 0);
@@ -646,9 +667,10 @@ export function resolveTurn(
       }
       const actual = Math.min(amount, Math.max(0, before - minimumHP));
       setHP(target, before - actual);
+      if (actual > 0 && !counter) taken[target] = { amount: actual, category: moveData?.category ?? '' };
       event(
         'action',
-        `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
+        `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : counter ? `${counter.factor}× the damage it took` : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
       );
       if (guards[target] === 'Endure' && amount >= before && before > 1) event('action', `${name(target)} endures the hit.`);
       if (amount > 0 && moveEffects(a.move)?.flags?.recharge) {
