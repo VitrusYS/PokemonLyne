@@ -165,12 +165,18 @@ export function liveBadges(battle,side) {
   if(mon.perishCount!==undefined)badges.push({text:mon.perishCount?`Perish count ${mon.perishCount}`:'Perish count 0 · faints this turn',tone:'bad'});
   if(mon.aquaRing)badges.push({text:'Aqua Ring',tone:'good'});
   if(mon.ingrained)badges.push({text:'Rooted',tone:'good'});
+  if(mon.magnetRiseTurnsRemaining)badges.push({text:`Magnet Rise · ${mon.magnetRiseTurnsRemaining}`,tone:'good'});
+  if(mon.telekinesisTurnsRemaining)badges.push({text:`Telekinesis · ${mon.telekinesisTurnsRemaining}`});
+  if(mon.embargoTurnsRemaining)badges.push({text:`Embargo · ${mon.embargoTurnsRemaining}`,tone:'bad'});
+  if(mon.tarShot)badges.push({text:'Tar Shot · weak to Fire',tone:'bad'});
+  if(mon.addedType)badges.push({text:`+${mon.addedType} type`,tone:'bad'});
+  if(mon.octolocked)badges.push({text:'Octolock',tone:'bad'});
   if(mon.stockpile?.count)badges.push({text:'Stockpile ×'+mon.stockpile.count,tone:'good'});
   if(mon.noRetreat)badges.push({text:'No Retreat · can\'t switch',tone:'bad'});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
   badges.push(...volatileEffects(mon.volatileStatus).map(x=>x.text==='Substitute'&&mon.substituteHp?{...x,text:`Substitute · ${mon.substituteHp} HP`}:x));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
-  for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind'],['isSafeguard','Safeguard'],['isMist','Mist']])
+  for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind'],['isSafeguard','Safeguard'],['isMist','Mist'],['isLuckyChant','Lucky Chant']])
     if(field[k])badges.push({text:label+(turns(k)?' · '+turns(k):''),tone:'good'});
   if(field.wishTurns)badges.push({text:field.wishTurns>1?'Wish · heals end of next turn':'Wish · heals end of this turn',tone:'good'});
   if(field.healingWish)badges.push({text:field.healingWish+' · heals the next one in',tone:'good'});

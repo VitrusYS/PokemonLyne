@@ -71,6 +71,7 @@ export function escapeBlocked(b: Battle, m: Mon): boolean {
 /** The trapper left: whoever it held can switch again. */
 export function releaseEscape(m: Mon | undefined) {
   if (m && has(m, ESCAPE_BIT)) set(m, ESCAPE_BIT, false);
+  if (m) delete m.octolocked;
 }
 
 /**

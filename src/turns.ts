@@ -87,6 +87,8 @@ export const TIMED_EFFECTS = [
   ['foeSide.isSafeguard', 'Enemy Safeguard'],
   ['playerSide.isMist', 'Your Mist'],
   ['foeSide.isMist', 'Enemy Mist'],
+  ['playerSide.isLuckyChant', 'Your Lucky Chant'],
+  ['foeSide.isLuckyChant', 'Enemy Lucky Chant'],
 ] as const;
 
 export function effectActive(b: Battle, key: string): boolean {
@@ -570,6 +572,10 @@ export function resolveTurn(
         }
         event('action', `${name(side)} uses Sleep Talk · calls ${a.calledMove} (1 in ${callable.length}).`);
         a = { ...a, move: a.calledMove, calledMove: undefined };
+      }
+      if (a.critical && (target === 'player' ? b.playerSide : b.foeSide).isLuckyChant) {
+        event('note', `${name(side)}'s ${a.move} can't be a critical hit: Lucky Chant.`);
+        a = { ...a, critical: false };
       }
       if (guardOf(a.move)) {
         const used = useGuard(tools, side, a, streak, side !== first);

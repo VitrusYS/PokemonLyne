@@ -9,7 +9,7 @@ import {colorStyle,Heading,ItemArt,Sprite,Tags} from './shared';
 
 const sides=['player','foe'];
 const statuses={ '':'Healthy',brn:'Burned',par:'Paralyzed',slp:'Asleep',psn:'Poisoned',tox:'Badly poisoned',frz:'Frozen' };
-const sideFlags={isSR:'Stealth Rock',isStickyWeb:'Sticky Web',isReflect:'Reflect',isLightScreen:'Light Screen',isTailwind:'Tailwind',isAuroraVeil:'Aurora Veil',isSafeguard:'Safeguard',isMist:'Mist',isProtected:'Protect',isSeeded:'Leech Seed',isHelpingHand:'Helping Hand',isFriendGuard:'Friend Guard'};
+const sideFlags={isSR:'Stealth Rock',isStickyWeb:'Sticky Web',isReflect:'Reflect',isLightScreen:'Light Screen',isTailwind:'Tailwind',isAuroraVeil:'Aurora Veil',isSafeguard:'Safeguard',isMist:'Mist',isLuckyChant:'Lucky Chant',isProtected:'Protect',isSeeded:'Leech Seed',isHelpingHand:'Helping Hand',isFriendGuard:'Friend Guard'};
 export const sideKey=side=>side==='player'?'playerSide':'foeSide';
 export const activeMon=(battle,side)=>side==='player'?battle.team[battle.active]:battle.foes[battle.opponent];
 export const ppFor=(mon,name,i)=>mon.pp?.[i] ?? movePP[keyOf(name)];
@@ -56,7 +56,7 @@ export function Conditions({battle,side,history=true}) {
     mon?.status && statuses[mon.status],field.spikes && 'Spikes ×'+field.spikes,field.toxicSpikes && 'Toxic Spikes ×'+field.toxicSpikes,
     ...Object.entries(sideFlags).map(([key,text])=>field[key] && text+(battle.effectTurns?.[sideKey(side)+'.'+key] ? ' '+battle.effectTurns[sideKey(side)+'.'+key] : '')),
     mon?.confusionTurnsRemaining ? 'Confusion '+mon.confusionTurnsRemaining : mon?.confusionTurnsElapsed!==undefined && 'Confused',mon?.tauntTurnsRemaining && 'Taunt '+mon.tauntTurnsRemaining,
-    mon?.encoreTurnsRemaining && 'Encore · '+(mon.encoreMove||'?'),mon?.disableTurnsRemaining && 'Disable · '+(mon.disabledMove||'?'),mon?.tormented && 'Torment',mon?.healBlockTurnsRemaining && 'Heal Block '+mon.healBlockTurnsRemaining,mon?.yawnTurnsRemaining && 'Drowsy',mon?.perishCount!==undefined && 'Perish '+mon.perishCount,mon?.aquaRing && 'Aqua Ring',mon?.ingrained && 'Rooted',mon?.choiceMove && 'Choice · '+mon.choiceMove,
+    mon?.encoreTurnsRemaining && 'Encore · '+(mon.encoreMove||'?'),mon?.disableTurnsRemaining && 'Disable · '+(mon.disabledMove||'?'),mon?.tormented && 'Torment',mon?.healBlockTurnsRemaining && 'Heal Block '+mon.healBlockTurnsRemaining,mon?.yawnTurnsRemaining && 'Drowsy',mon?.perishCount!==undefined && 'Perish '+mon.perishCount,mon?.aquaRing && 'Aqua Ring',mon?.ingrained && 'Rooted',mon?.magnetRiseTurnsRemaining && 'Magnet Rise '+mon.magnetRiseTurnsRemaining,mon?.telekinesisTurnsRemaining && 'Telekinesis '+mon.telekinesisTurnsRemaining,mon?.embargoTurnsRemaining && 'Embargo '+mon.embargoTurnsRemaining,mon?.tarShot && 'Tar Shot',mon?.octolocked && 'Octolock',mon?.choiceMove && 'Choice · '+mon.choiceMove,
     history && 'First turn · '+(mon?.firstTurn===undefined?'?':mon.firstTurn?'Yes':'No'),
     history && 'Previous · '+(mon?.previousMove===undefined?'?':mon.previousMove||'None'),
     history && 'Protect twice · '+(mon?.protectPreviousTwo===undefined?'?':mon.protectPreviousTwo?'Yes':'No')
