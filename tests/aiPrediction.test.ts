@@ -165,3 +165,19 @@ test('double battles show damage for the shown pair; AI odds stay off', () => {
   assert.ok(damage(state.battle, 'player', 'Tackle').max > 0);
   assert.throws(() => predictEnemyMoves(state.battle, { ...settings, acceptUnknown: true }), /doubles/);
 });
+
+test('enemy AI odds count calling and copying moves that would fail as failing', () => {
+  const b = battle();
+  b.foes[0] = makeMon('Pidgeotto', 'rnb', { level: 20, moves: ['Mirror Move', 'Copycat', 'Assist', 'Transform'] });
+  b.foes[1] = makeMon('Zigzagoon', 'rnb', { level: 18, moves: ['Protect', '', '', ''] });
+  let failed = repeatEffectOptions(b);
+  assert.ok(failed['knownFailure:Mirror Move'] && failed['knownFailure:Copycat'] && failed['knownFailure:Assist']);
+  assert.equal(failed['knownFailure:Transform'], undefined);
+  b.team[0].previousMove = 'Razor Leaf';
+  b.foes[0].transformed = { species: 'Grotle', moves: ['Mirror Move'] };
+  b.foes[0].imprisoning = true;
+  failed = repeatEffectOptions(b);
+  assert.equal(failed['knownFailure:Mirror Move'], undefined);
+  assert.equal(failed['knownFailure:Copycat'], undefined);
+  assert.ok(failed['knownFailure:Transform'] && failed['knownFailure:Imprison']);
+});

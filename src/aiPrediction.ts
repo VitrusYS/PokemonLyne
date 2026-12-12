@@ -5,6 +5,7 @@ import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
 import { oppositeGenders } from './gender';
 import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
 import { type Battle, engine, generation, pokemon } from './engine';
+import { assistChoices, copycatChoices, mirrorMoveChoices } from './callMoves';
 
 export const AI_OPTIONS = {
   firstTurnOutAiOpt: 'Enemy is on its first turn out',
@@ -107,6 +108,11 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (user?.ingrained) failed.push('Ingrain');
   if (enemySide?.wishTurns) failed.push('Wish');
   if (user?.previousMove === 'Destiny Bond') failed.push('Destiny Bond');
+  if (user?.imprisoning) failed.push('Imprison');
+  if (user?.transformed || target?.transformed) failed.push('Transform');
+  if (user?.moves.includes('Mirror Move') && !mirrorMoveChoices(b, 'foe').length) failed.push('Mirror Move');
+  if (user?.moves.includes('Assist') && !assistChoices(b, 'foe').length) failed.push('Assist');
+  if (user?.moves.includes('Copycat') && !copycatChoices(b, 'foe').length) failed.push('Copycat');
   if (user && (user.volatileStatus ?? 0) & FOCUS_ENERGY_BIT) failed.push('Focus Energy');
   if (target && (target.volatileStatus ?? 0) & ESCAPE_BIT) failed.push('Mean Look', 'Block', 'Spider Web');
   if (target?.perishCount !== undefined && user?.perishCount !== undefined) failed.push('Perish Song');
