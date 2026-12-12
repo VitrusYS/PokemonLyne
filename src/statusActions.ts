@@ -507,6 +507,18 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
       const why = genderBlocked(own, target);
       if (why) return [`Captivate failed: ${why}`];
     }
+    if (move === 'Electrify') {
+      if (targetActed) return [`Electrify failed: ${name(target)} already moved this turn`];
+      target.electrified = true;
+      return [`${name(target)}'s move this turn becomes Electric type`];
+    }
+    if (move === 'Powder') {
+      const types = pokemon(target, b.mode).types as string[];
+      if (types.includes('Grass') || target.ability === 'Overcoat' || (target.item === 'Safety Goggles' && !target.itemSuppressed && target.ability !== 'Klutz'))
+        return [`Powder failed: ${name(target)} is immune to powder`];
+      target.powdered = true;
+      return [`${name(target)} is covered in powder: a Fire move this turn explodes and hurts it`];
+    }
     const healing = substituteAction(b, side, move) ?? faintMoveAction(b, side, move) ?? recoveryAction(b, side, move) ?? changeMoveAction(b, side, move) ?? fieldMoveAction(b, side, move) ?? swapMoveAction(b, side, move) ?? transformAction(b, side, move) ?? conditionMoveAction(b, side, move) ?? berryMoveAction(b, side, move) ?? switchMoveAction(b, side, move);
     if (healing) return healing;
     const events: string[] = [];

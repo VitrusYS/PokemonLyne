@@ -196,7 +196,8 @@ test('Leech Seed names the target and misses Grass types', () => {
 test('other status moves fall back to their catalog effect', () => {
   const b = battle(mon('Zigzagoon'), mon('Poochyena'));
   assert.deepEqual(statusAction(b, 'player', 'Growl'), ["Poochyena's Attack -1 (now -1)"]);
-  assert.deepEqual(statusAction(b, 'player', 'Powder'), ["powder isn't simulated yet"]);
+  // Guards are resolved in turns.ts; statusAction alone falls back to the catalog effect.
+  assert.deepEqual(statusAction(b, 'player', 'Max Guard'), ["maxguard isn't simulated yet"]);
 });
 
 test('Safeguard and Mist go up on the user side for 5 turns and fail while up', () => {

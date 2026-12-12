@@ -178,6 +178,7 @@ export function liveBadges(battle,side) {
   if(mon.telekinesisTurnsRemaining)badges.push({text:`Telekinesis · ${mon.telekinesisTurnsRemaining}`});
   if(mon.embargoTurnsRemaining)badges.push({text:`Embargo · ${mon.embargoTurnsRemaining}`,tone:'bad'});
   if(mon.tarShot)badges.push({text:'Tar Shot · weak to Fire',tone:'bad'});
+  if(mon.miracleEyed)badges.push({text:'Miracle Eye · Psychic hits it',tone:'bad'});
   if(mon.addedType)badges.push({text:`+${mon.addedType} type`,tone:'bad'});
   if(mon.octolocked)badges.push({text:'Octolock',tone:'bad'});
   if(mon.stockpile?.count)badges.push({text:'Stockpile ×'+mon.stockpile.count,tone:'good'});
