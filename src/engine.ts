@@ -146,6 +146,9 @@ export type Battle = {
   gravity: boolean;
   magicRoom?: boolean;
   wonderRoom?: boolean;
+  /** Mud Sport / Water Sport: Electric / Fire moves have about 1/3 power while they last. */
+  mudSport?: boolean;
+  waterSport?: boolean;
   playerSide: Record<string, any>;
   foeSide: Record<string, any>;
 };
@@ -278,6 +281,14 @@ export function extraEffectiveness(b: Battle, attacker: Mon, defender: Mon, move
   return { factor, reasons };
 }
 
+/** Mud Sport weakens Electric moves and Water Sport Fire moves (base power × 1352/4096). */
+export function sportWeakens(b: Battle, moveType: string): string | undefined {
+  if (b.mudSport && moveType === 'Electric') return 'Mud Sport';
+  if (b.waterSport && moveType === 'Fire') return 'Water Sport';
+}
+/** Moves whose power the calculator works out itself, so a base power override does nothing. */
+const COMPUTED_POWER = ['Electro Ball', 'Eruption', 'Heat Crash', 'Heavy Slam', 'Low Kick', 'Grass Knot', 'Fling', 'Natural Gift', 'Weather Ball', 'Return', 'Frustration'];
+
 const healingMove = (name: string) =>
   !!(moveCatalog.moves as Record<string, { flags?: Record<string, number> }>)[name.toLowerCase().replace(/[^a-z0-9]/g, '')]?.flags?.heal;
 
@@ -386,8 +397,22 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       attackerSide: side === 'player' ? b.playerSide : b.foeSide,
       defenderSide: side === 'player' ? b.foeSide : b.playerSide,
     });
-    const result = lib.calculate(gen, a, d, move, field),
-      resolved = result.move;
+    let result = lib.calculate(gen, a, d, move, field);
+    // Mud Sport / Water Sport cut the base power; moves with computed power scale the damage instead.
+    const sport = result.move.category !== 'Status' ? sportWeakens(b, result.move.type) : undefined;
+    let sportFactor = 1;
+    if (sport && !COMPUTED_POWER.includes(moveName) && result.move.bp > 0) {
+      const weakened = new lib.Move(gen, moveName, {
+        isCrit: move.isCrit,
+        ability: a.ability,
+        item: a.item,
+        species: a.name,
+        hits: mon.hits?.[moveName],
+        overrides: { ...mon.moveEdits?.[moveName], basePower: Math.max(1, Math.round((result.move.bp * 1352) / 4096)) },
+      });
+      result = lib.calculate(gen, a, d, weakened, field);
+    } else if (sport) sportFactor = 1352 / 4096;
+    const resolved = result.move;
     const hits = Math.max(1, resolved.hits || 1);
     // The R&B fork returns per-hit ranges; Smogon 0.10 returns total damage.
     const multiplier = b.mode === 'rnb' ? hits : 1;
@@ -401,6 +426,8 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       };
     // Tar Shot and an added third type scale the final damage; the calculator only knows two types.
     const extra = extraEffectiveness(b, mon, target, resolved.type);
+    if (sportFactor !== 1) extra.factor *= sportFactor;
+    if (sport) extra.reasons.push(`${sport}: ${resolved.type} moves have about 1/3 power`);
     const scale = (n: number) => Math.floor(n * extra.factor);
     const [baseMin, baseMax] = result.range().map((n: number) => scale(n));
     const min = baseMin * multiplier,

@@ -321,9 +321,14 @@ type Side = 'player' | 'foe';
  * A bounced move is never bounced again.
  */
 function bounce(b: Battle, side: Side, move: string): string[] | undefined {
+  const targetSide = side === 'player' ? 'foeSide' : 'playerSide';
+  const by = b[targetSide]?.isMagicCoat ? 'Magic Coat' : 'Magic Bounce';
   const back = statusAction(b, side === 'player' ? 'foe' : 'player', move, true);
-  return back && ['Bounced back by Magic Bounce', ...back];
+  return back && [`Bounced back by ${by}`, ...back];
 }
+/** Magic Bounce, or a Magic Coat used earlier this turn, reflects the move. */
+const reflects = (b: Battle, target: Mon, targetSide: 'playerSide' | 'foeSide') =>
+  target.ability === 'Magic Bounce' || !!b[targetSide]?.isMagicCoat;
 
 /** Explicit supported effects. Hit/accuracy is chosen by the turn branch, not guessed here. */
 /** `targetActed`: the target already moved this turn (Taunt lasts a turn longer then). */
@@ -350,7 +355,11 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     'Lovely Kiss',
     'Grass Whistle',
   ];
-  if (reflectable.includes(move) && target.ability === 'Magic Bounce' && !bounced) return bounce(b, side, move);
+  if (move === 'Magic Coat') {
+    b[ownSide].isMagicCoat = true;
+    return [`${name(own)} will bounce status moves back this turn`];
+  }
+  if (reflectable.includes(move) && reflects(b, target, targetSide) && !bounced) return bounce(b, side, move);
   if (reflectable.includes(move) && b[targetSide].isProtected) return ['Blocked by Protect'];
   if (reflectable.includes(move) && b[targetSide].isSubstitute && !moveEffects(move)?.flags?.bypasssub)
     return ['Blocked by Substitute'];
@@ -419,7 +428,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     return [`${move}: ${b.effectTurns[ownSide + '.' + key]} turns`];
   }
   if (['Stealth Rock', 'Sticky Web', 'Spikes', 'Toxic Spikes'].includes(move)) {
-    if (target.ability === 'Magic Bounce' && !bounced) return bounce(b, side, move);
+    if (reflects(b, target, targetSide) && !bounced) return bounce(b, side, move);
     const key = {
       'Stealth Rock': 'isSR',
       'Sticky Web': 'isStickyWeb',
@@ -456,7 +465,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
   const effect = moveEffects(move);
   if (effect && effect.category === 'Status') {
     const hitsTarget = effect.target !== 'self' && !String(effect.target).startsWith('ally');
-    if (hitsTarget && effect.flags?.reflectable && target.ability === 'Magic Bounce' && !bounced) return bounce(b, side, move);
+    if (hitsTarget && effect.flags?.reflectable && reflects(b, target, targetSide) && !bounced) return bounce(b, side, move);
     if (hitsTarget && effect.flags?.protect && b[targetSide].isProtected) return ['Blocked by Protect'];
     if (hitsTarget && b[targetSide].isSubstitute && !effect.flags?.bypasssub) return ['Blocked by Substitute'];
     if (move === 'Captivate') {

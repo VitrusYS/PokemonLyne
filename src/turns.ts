@@ -79,6 +79,8 @@ export const TIMED_EFFECTS = [
   ['gravity', 'Gravity'],
   ['magicRoom', 'Magic Room'],
   ['wonderRoom', 'Wonder Room'],
+  ['mudSport', 'Mud Sport'],
+  ['waterSport', 'Water Sport'],
   ['playerSide.isReflect', 'Your Reflect'],
   ['foeSide.isReflect', 'Enemy Reflect'],
   ['playerSide.isLightScreen', 'Your Light Screen'],
@@ -125,6 +127,7 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
   for (const side of [b.playerSide, b.foeSide]) {
     side.isProtected = false;
     side.isHelpingHand = false;
+    delete side.isMagicCoat;
   }
   return b;
 }

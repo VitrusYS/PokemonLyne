@@ -1,6 +1,7 @@
 // Field-wide status moves in planned turns: Trick Room, Magic Room and Wonder Room (using one
 // again while it is up ends it), Gravity and the four terrains. Durations follow the game:
-// 5 turns, terrains 8 with a Terrain Extender.
+// 5 turns, terrains 8 with a Terrain Extender. Mud Sport and Water Sport weaken Electric and Fire
+// moves for 5 turns.
 import { type Battle, type Mon } from './engine';
 
 type Side = 'player' | 'foe';
@@ -18,6 +19,10 @@ const TERRAINS: Record<string, string> = {
   'Psychic Terrain': 'Psychic',
 };
 
+const SPORTS: Record<string, { key: 'mudSport' | 'waterSport'; type: string }> = {
+  'Mud Sport': { key: 'mudSport', type: 'Electric' },
+  'Water Sport': { key: 'waterSport', type: 'Fire' },
+};
 export function fieldMoveAction(b: Battle, side: Side, move: string): string[] | undefined {
   const own = side === 'player' ? b.team[b.active] : b.foes[b.opponent];
   b.effectTurns = { ...b.effectTurns };
@@ -37,6 +42,13 @@ export function fieldMoveAction(b: Battle, side: Side, move: string): string[] |
     b.gravity = true;
     b.effectTurns.gravity = 5;
     return ['Gravity: 5 turns · every Pokémon is grounded and moves are more accurate'];
+  }
+  const sport = SPORTS[move];
+  if (sport) {
+    if (b[sport.key]) return [`${move} failed: it is already in effect`];
+    b[sport.key] = true;
+    b.effectTurns[sport.key] = 5;
+    return [`${move}: 5 turns · ${sport.type} moves have about 1/3 power`];
   }
   const terrain = TERRAINS[move];
   if (terrain) {
