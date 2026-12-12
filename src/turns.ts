@@ -6,6 +6,7 @@ import { moveEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit, contactRecoilPerHit } from './turnSteps';
 import { resolveHits, splitHits } from './multiHit';
+import { damageSubstitute, hitsSubstitute } from './substitute';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
 import { bondTriggers, endBond, escapeBlocked, faintMoveFailed } from './faintMoves';
@@ -646,6 +647,34 @@ export function resolveTurn(
       const before = hp(target);
       const moveData = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
       let minimumHP = ['False Swipe', 'Hold Back'].includes(a.move) || guards[target] === 'Endure' ? 1 : 0;
+      if (a.outcome !== 'manual' && amount > 0 && hitsSubstitute(b, side, a.move)) {
+        // Hits go into the substitute; once it breaks, later hits of a multi-hit move reach the target.
+        const perHit = moveData?.multihit && hits > 1 ? splitHits(amount, hits) : [amount];
+        let used = 0, dealt = 0, broke = false, unsure = false, left: number | undefined;
+        while (used < perHit.length && !broke) {
+          const r = damageSubstitute(b, target, perHit[used], dealt);
+          used++;
+          dealt += r.dealt;
+          ({ broke, unsure, left } = r);
+        }
+        const count = perHit.length > 1 ? `, ${used} hit${used === 1 ? '' : 's'}` : '';
+        event(
+          'action',
+          `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome} roll${count}: the substitute takes ${dealt} HP${broke ? ' and breaks' : unsure ? ' · it may break (its HP isn\'t known)' : ` (${left} HP left)`}${a.note ? ` · ${a.note}` : ''}.`,
+        );
+        if (moveEffects(a.move)?.flags?.recharge) {
+          mon(side).volatileStatus = ((mon(side).volatileStatus ?? 0) | MUST_RECHARGE) >>> 0;
+          event('action', `${name(side)} must recharge next turn.`);
+        }
+        const rest = perHit.slice(used);
+        if (rest.length) {
+          const landed = multiHit(side, target, a, rest.reduce((x, y) => x + y, 0), rest.length, minimumHP, moveData!.name);
+          afterHit(b, tools, warnings, { side, a, actual: dealt + landed.dealt, first, flinched, landed: used + landed.landed });
+          destinyBond(side, before);
+        } else afterHit(b, tools, warnings, { side, a, actual: dealt, first, flinched, intoSubstitute: true });
+        selfKO(side, a.move, true);
+        continue;
+      }
       if (moveData?.multihit && hits > 1 && a.outcome !== 'manual') {
         const landed = multiHit(side, target, a, amount, hits, minimumHP, moveData.name);
         if (landed.dealt > 0) taken[target] = { amount: landed.dealt, category: moveData.category };
