@@ -117,6 +117,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   effects.isProtected = false;
   effects.isHelpingHand = false;
   effects.isSubstitute = false;
+  delete effects.isMagicCoat;
   if (next.liveInfo)
     next.liveInfo.unknown = next.liveInfo.unknown.filter(
       (k) => !['isSeeded', 'isProtected', 'isHelpingHand'].some((name) => k === key + '.' + name),

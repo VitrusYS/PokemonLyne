@@ -196,7 +196,7 @@ export function Calculator({battle,onChange,crit,setCrit,actions,setActions,chil
   return <><Heading title="Calculator"><a href="#/live" className="button">Return to live battle</a></Heading>
     <BattleBar crit={crit} setCrit={setCrit}><label>Weather <select value={battle.weather} onChange={e=>onChange({...battle,weather:e.target.value})}>{weather.map(w=><option key={w} value={w}>{w||'Clear'}</option>)}</select></label></BattleBar>
     <div className="field-checks"><label>Terrain <select value={battle.terrain} onChange={e=>onChange({...battle,terrain:e.target.value})}>{terrains.map(t=><option value={t} key={t}>{t||'None'}</option>)}</select></label>
-      {[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room']].map(([key,label])=><label key={key}>
+      {[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room'],['mudSport','Mud Sport'],['waterSport','Water Sport']].map(([key,label])=><label key={key}>
         <input type="checkbox" checked={!!battle[key]} onChange={e=>onChange({...battle,[key]:e.target.checked})}/>{label}</label>)}</div>
     <SpeedOrderLine battle={battle}/>
     <div className="calc-columns">{sides.map(side=><SideEditor key={side} battle={battle} side={side} onChange={onChange} crit={crit} action={actions[side]}
