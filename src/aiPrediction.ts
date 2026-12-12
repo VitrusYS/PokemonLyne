@@ -97,6 +97,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   const user = b.foes[b.opponent];
   if (user?.aquaRing) failed.push('Aqua Ring');
   if (user?.noRetreat) failed.push('No Retreat');
+  if (user?.moves.includes('Stuff Cheeks') && !/ Berry$/.test(user.item)) failed.push('Stuff Cheeks');
   if (user?.stockpile?.count === 3) failed.push('Stockpile');
   if (user?.moves.includes('Swallow') && !user.stockpile?.count && !b.liveInfo) failed.push('Swallow');
   if (user?.moves.includes('Nightmare') && target && target.status !== 'slp' && target.ability !== 'Comatose') failed.push('Nightmare');

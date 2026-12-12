@@ -5,7 +5,7 @@ import { statusAction } from '../src/statusActions';
 import { grounded, switchEntry } from '../src/battleEffects';
 import { resolveEndTurn } from '../src/endTurn';
 import { resolveTurn, type TurnAction } from '../src/turns';
-import { automaticAIOptions } from '../src/aiPrediction';
+import { automaticAIOptions, repeatEffectOptions } from '../src/aiPrediction';
 
 const battle = (player: Mon, foe: Mon): Battle =>
   ({
@@ -144,4 +144,43 @@ test('Lucky Chant stops critical hits against its side for 5 turns', () => {
   assert.ok(r.events.some((e) => e.text === "Zigzagoon's Tackle can't be a critical hit: Lucky Chant."), JSON.stringify(r.events));
   assert.ok(damage(r.battle, 'foe', 'Tackle', true).max < crit);
   assert.deepEqual(statusAction(r.battle, 'player', 'Lucky Chant'), ['Lucky Chant failed: it is already in effect']);
+});
+
+test('Stuff Cheeks eats the berry, then raises Defense by 2; it fails without a berry', () => {
+  const b = battle(mon('Skwovet', { item: 'Sitrus Berry', hp: 50, ability: 'Cheek Pouch' }), mon('Zigzagoon'));
+  const out = statusAction(b, 'player', 'Stuff Cheeks')!;
+  assert.match(out[0], /^Skwovet eats its Sitrus Berry · Sitrus Berry: \+\d+ HP .* · Cheek Pouch: \+\d+ HP/);
+  assert.equal(out[1], "Skwovet's Defense +2 (now +2)");
+  assert.equal(b.team[0].item, '');
+  assert.equal(b.team[0].previousItem, 'Sitrus Berry');
+  assert.deepEqual(statusAction(b, 'player', 'Stuff Cheeks'), ['Stuff Cheeks failed: Skwovet has no berry']);
+  const unnerved = battle(mon('Skwovet', { item: 'Oran Berry' }), mon('Meowth', { ability: 'Unnerve' }));
+  assert.deepEqual(statusAction(unnerved, 'player', 'Stuff Cheeks'), ['Stuff Cheeks failed: Unnerve']);
+  const ganlon = battle(mon('Skwovet', { item: 'Ganlon Berry', ability: 'Ripen' }), mon('Zigzagoon'));
+  assert.deepEqual(statusAction(ganlon, 'player', 'Stuff Cheeks'), [
+    "Skwovet eats its Ganlon Berry · Ganlon Berry: Skwovet's Defense +2 (now +2)",
+    "Skwovet's Defense +2 (now +4)",
+  ]);
+});
+
+test('Teatime makes both Pokémon eat their berries: cures, flavor confusion and stat berries', () => {
+  const b = battle(
+    mon('Zigzagoon', { item: 'Lum Berry', status: 'par' }),
+    mon('Poochyena', { item: 'Figy Berry', nature: 'Modest', hp: 40 }),
+  );
+  const out = statusAction(b, 'player', 'Teatime')!;
+  assert.equal(out[0], 'Zigzagoon eats its Lum Berry · Lum Berry cures it');
+  assert.match(out[1], /^Poochyena eats its Figy Berry · Figy Berry: \+\d+ HP .* · it dislikes the flavor · Poochyena: confused$/);
+  assert.equal(b.team[0].status, '');
+  assert.equal(b.foes[0].confusionTurnsElapsed, 0);
+  assert.deepEqual(statusAction(b, 'player', 'Teatime'), ['Teatime failed: nobody holds a berry']);
+});
+
+test('the AI counts Embargo, Telekinesis, Octolock, Lucky Chant and a berry-less Stuff Cheeks as failing', () => {
+  const b = battle(mon('Zigzagoon', { embargoTurnsRemaining: 2, telekinesisTurnsRemaining: 2, octolocked: true }), mon('Skwovet', { moves: ['Stuff Cheeks'] }));
+  b.foeSide.isLuckyChant = true;
+  const options = repeatEffectOptions(b);
+  for (const move of ['Embargo', 'Telekinesis', 'Octolock', 'Lucky Chant', 'Stuff Cheeks']) assert.ok(options['knownFailure:' + move], move);
+  b.foes[0].item = 'Oran Berry';
+  assert.equal(repeatEffectOptions(b)['knownFailure:Stuff Cheeks'], undefined);
 });
