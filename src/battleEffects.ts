@@ -77,6 +77,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'aquaRing',
     'perishCount',
     'ingrained',
+    'noRetreat',
     'roost',
     'choiceMove',
     'previousMove',

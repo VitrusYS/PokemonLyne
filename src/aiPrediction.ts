@@ -90,6 +90,10 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
     failed.push('Confuse Ray', 'Supersonic', 'Sweet Kiss', 'Teeter Dance');
   const user = b.foes[b.opponent];
   if (user?.aquaRing) failed.push('Aqua Ring');
+  if (user?.noRetreat) failed.push('No Retreat');
+  if (user && (user.boosts.atk === 6 || user.hp <= 50)) failed.push('Belly Drum');
+  if (known('gravity') && b.gravity) failed.push('Gravity');
+  if (known('terrain') && b.terrain) failed.push(`${b.terrain} Terrain`);
   if (user?.ingrained) failed.push('Ingrain');
   if (enemySide?.wishTurns) failed.push('Wish');
   if (user?.previousMove === 'Destiny Bond') failed.push('Destiny Bond');

@@ -6,6 +6,8 @@ import { oppositeGenders } from './gender';
 import { recoveryAction } from './recovery';
 import { faintMoveAction } from './faintMoves';
 import { changeMoveAction } from './changeMoves';
+import { fieldMoveAction } from './fieldMoves';
+import { swapMoveAction } from './swapMoves';
 
 /** Game status2 bits for a curse (1/4 HP each turn) and Nightmare (1/4 HP each turn while asleep). */
 export const CURSED_BIT = 1 << 28;
@@ -287,6 +289,13 @@ export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<
   return events;
 }
 
+/** Setup moves whose stat changes come from the move data; this adds what else they do. */
+const SELF_SETUP: Record<string, (b: Battle, own: Mon) => string> = {
+  defensecurl: () => '',
+  minimize: (_b, own) => `Stomp, Body Slam and Heavy Slam now hit ${name(own)} for double damage`,
+  charge: (_b, own) => `${name(own)}'s next Electric move has double power`,
+};
+
 type Side = 'player' | 'foe';
 /**
  * Magic Bounce sends a reflectable move back at its user, which then takes the effect.
@@ -435,7 +444,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
       const why = genderBlocked(own, target);
       if (why) return [`Captivate failed: ${why}`];
     }
-    const healing = faintMoveAction(b, side, move) ?? recoveryAction(b, side, move) ?? changeMoveAction(b, side, move);
+    const healing = faintMoveAction(b, side, move) ?? recoveryAction(b, side, move) ?? changeMoveAction(b, side, move) ?? fieldMoveAction(b, side, move) ?? swapMoveAction(b, side, move);
     if (healing) return healing;
     const events: string[] = [];
     let handled = false;
@@ -463,12 +472,14 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
             ? attract(b, own, target)
           : effect.volatileStatus === 'yawn'
             ? yawn(b, own, target)
+          : effect.volatileStatus in SELF_SETUP
+            ? SELF_SETUP[effect.volatileStatus](b, own)
             : effect.volatileStatus in RESTRICTION_MOVES
               ? restrict(own, target, effect.volatileStatus as Restriction, targetActed)
               : `${effect.volatileStatus} isn't simulated yet`,
       );
     }
-    if (handled) return events;
+    if (handled) return events.filter(Boolean);
   }
   return undefined;
 }

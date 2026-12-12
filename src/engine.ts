@@ -67,6 +67,8 @@ export type Mon = {
   /** Perish Song: the game's perish count (3, 2, 1, 0); it faints at the end of the turn it is 0. Planned turns only. */
   perishCount?: number;
   ingrained?: boolean;
+  /** No Retreat: it can't switch out until it faints. Planned turns only. */
+  noRetreat?: boolean;
   /** Roost used this turn by a Flying type: the types to give back when the turn ends. */
   roost?: { types?: string[] };
   choiceMove?: string;

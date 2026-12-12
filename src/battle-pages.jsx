@@ -165,6 +165,7 @@ export function liveBadges(battle,side) {
   if(mon.perishCount!==undefined)badges.push({text:mon.perishCount?`Perish count ${mon.perishCount}`:'Perish count 0 · faints this turn',tone:'bad'});
   if(mon.aquaRing)badges.push({text:'Aqua Ring',tone:'good'});
   if(mon.ingrained)badges.push({text:'Rooted',tone:'good'});
+  if(mon.noRetreat)badges.push({text:'No Retreat · can\'t switch',tone:'bad'});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
   badges.push(...volatileEffects(mon.volatileStatus));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
@@ -282,7 +283,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
       {(()=>{const step=!wild&&lyne&&nextPlannedMove(lyne,battle);return step&&<p className="plan-hint" role="status"><span className="muted">Planned in “{lyne.name}”</span>
         <b>You: {step.plan.player}</b><span>Them: {step.plan.foe}</span>{step.tag==='risk'&&<span className="tag">Risk</span>}</p>;})()}
       <div className={'live-scene'+(['Rain','Sun','Sand','Hail'].includes(battle.weather)?' '+battle.weather.toLowerCase():'')}>
-        <Badges items={[battle.weather&&{text:battle.weather+(battle.effectTurns?.weather?' · '+battle.effectTurns.weather:'')},battle.terrain&&{text:battle.terrain+' Terrain'+(battle.effectTurns?.terrain?' · '+battle.effectTurns.terrain:'')},battle.trickRoom&&{text:'Trick Room'+(battle.effectTurns?.trickRoom?' · '+battle.effectTurns.trickRoom:'')}].filter(Boolean)}/>
+        <Badges items={[battle.weather&&{text:battle.weather+(battle.effectTurns?.weather?' · '+battle.effectTurns.weather:'')},battle.terrain&&{text:battle.terrain+' Terrain'+(battle.effectTurns?.terrain?' · '+battle.effectTurns.terrain:'')},...[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room']].map(([k,label])=>battle[k]&&{text:label+(battle.effectTurns?.[k]?' · '+battle.effectTurns[k]:'')})].filter(Boolean)}/>
         <div className="calc-columns"><LiveMon {...{battle,swap,setSwap}} side="player"/><LiveMon {...{battle,swap,setSwap}} side="foe"/></div>
         <SpeedOrderLine battle={battle}/>
       </div>

@@ -72,6 +72,8 @@ export const TIMED_EFFECTS = [
   ['terrain', 'Terrain'],
   ['trickRoom', 'Trick Room'],
   ['gravity', 'Gravity'],
+  ['magicRoom', 'Magic Room'],
+  ['wonderRoom', 'Wonder Room'],
   ['playerSide.isReflect', 'Your Reflect'],
   ['foeSide.isReflect', 'Enemy Reflect'],
   ['playerSide.isLightScreen', 'Your Light Screen'],
@@ -342,6 +344,8 @@ export function resolveTurn(
           return fail('Choose a living benched Pokémon to switch in.');
         if (mon(side).ingrained && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
           return fail('Ingrain keeps this Pokémon from switching out.');
+        if (mon(side).noRetreat && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed))
+          return fail('No Retreat keeps this Pokémon from switching out.');
         if (escapeBlocked(b, mon(side))) return fail("This Pokémon can't escape: it can't switch out while the trapper stays in.");
         if (mon(side).trappingTurnsRemaining && !pokemon(mon(side), b.mode).types.includes('Ghost'))
           return fail('This Pokémon is trapped; switch escape exceptions need a manual branch.');
@@ -720,7 +724,7 @@ export function resolveTurn(
       if (count !== undefined)
         event(
           'timer',
-          `${key === 'weather' ? timed.weather : key === 'terrain' ? `${start.terrain} Terrain` : label}: ${count} → ${count - 1} turns${count === 1 ? ' · expired' : ''}.`,
+          `${key === 'weather' ? timed.weather : key === 'terrain' ? `${timed.terrain} Terrain` : label}: ${count} → ${count - 1} turns${count === 1 ? ' · expired' : ''}.`,
         );
     }
     event(
