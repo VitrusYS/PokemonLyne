@@ -628,7 +628,9 @@ export function resolveTurn(
       }
       const streak = protectStreak(mon(side));
       const ownPrevious = mon(side).previousMove;
+      const chosenMove = a.move;
       mon(side).previousMove = a.move;
+      delete mon(side).calledBy;
       const slot = mon(side).moves.indexOf(a.move);
       if (mon(side).pp && slot >= 0)
         mon(side).pp![slot] = Math.max(
@@ -671,6 +673,7 @@ export function resolveTurn(
         meFirst = true;
       }
       b.lastMoveUsed = a.move;
+      if (a.move !== chosenMove) mon(side).calledBy = { via: chosenMove, move: a.move };
       if (a.critical && (target === 'player' ? b.playerSide : b.foeSide).isLuckyChant) {
         event('note', `${name(side)}'s ${a.move} can't be a critical hit: Lucky Chant.`);
         a = { ...a, critical: false };

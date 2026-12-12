@@ -97,6 +97,8 @@ export type Mon = {
   choiceMove?: string;
   firstTurn?: boolean;
   previousMove?: string;
+  /** The move a calling move (Sleep Talk, Metronome…) turned into, valid while previousMove is `via`. */
+  calledBy?: { via: string; move: string };
   protectPreviousTwo?: boolean;
   /** Protecting moves in a row that worked (planned turns); see protect.ts. */
   protectStreak?: number;

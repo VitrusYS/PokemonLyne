@@ -1,6 +1,6 @@
 // Turns live battle observations into run history: trainer wins and losses, deaths with the
 // Pokémon that caused them, and failed wild encounters. Pure functions over RunData.
-import type { Battle, Mon } from './engine';
+import { pokemon, type Battle, type Mon } from './engine';
 import type { CritInput, PreState } from './critEstimate';
 import type { RunData } from './workspace';
 
@@ -118,7 +118,16 @@ const emptyMonStat = (mon: Mon): MonStat => ({
   clutchKos: 0, closeCalls: 0, switchIns: 0, statusDealt: 0, statusTaken: 0, boosts: 0, itemsUsed: 0, superEffective: 0, sweeps: 0,
 });
 /** Exact HP points from the live percentage and the max HP the reader reports. */
-export const hpPoints = (mon: Mon) => Math.round(((mon.battleStats?.hp ?? 100) * mon.hp) / 100);
+export const hpPoints = (mon: Mon) => Math.round((maxHpOf(mon) * mon.hp) / 100);
+/** Older readers send no battle stats; the calculated max HP stands in, never the percentage. */
+function maxHpOf(mon: Mon): number {
+  if (mon.battleStats?.hp) return mon.battleStats.hp;
+  try {
+    return pokemon(mon, 'rnb').maxHP();
+  } catch {
+    return 100;
+  }
+}
 const boostSum = (mon: Mon) => Object.entries(mon.boosts ?? {}).reduce((n, [k, v]) => n + (k === 'hp' ? 0 : Math.max(0, v as number)), 0);
 const preState = (mon: Mon): PreState => ({
   pct: mon.hp, boosts: { ...mon.boosts }, item: mon.item || '', status: mon.status || '', confused: (mon.confusionTurnsRemaining ?? 0) > 0,

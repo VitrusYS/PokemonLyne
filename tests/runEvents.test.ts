@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeMon, type Battle, type Mon } from '../src/engine';
-import { recordBattle, recordLevelUps, revive } from '../src/runEvents';
+import { hpPoints, recordBattle, recordLevelUps, revive } from '../src/runEvents';
 import { emptyRun, initialWorkspace, observe, currentAttempt } from '../src/workspace';
 
 const mon = (species: string, id: string, hp = 100, extra: Partial<Mon> = {}) =>
@@ -109,11 +109,12 @@ test('KOs are credited to the active Pokémon and its move; moves count once per
   run = recordBattle(run, active(own('Pound'), [mon('Poochyena', 'e1', 0)], 'trainer', 0, 3), calvin, T);
   const ko = run.events?.find((e) => e.kind === 'ko') as any;
   assert.deepEqual([ko.species, ko.nickname, ko.move, ko.foe], ['Treecko', 'Leafy', 'Pound', 'Poochyena']);
-  assert.deepEqual(run.moveStats, { Absorb: { uses: 1, damage: 60, biggest: 60 }, Pound: { uses: 1, damage: 40, biggest: 40 } });
+  // Poochyena at level 12 has 34 HP: 60% is 20 HP, the last 40% is 14 HP.
+  assert.deepEqual(run.moveStats, { Absorb: { uses: 1, damage: 20, biggest: 20 }, Pound: { uses: 1, damage: 14, biggest: 14 } });
   const leafy = run.monStats?.p1;
   assert.equal(leafy?.kos, 1);
-  assert.equal(leafy?.dealt, 100);
-  assert.equal(leafy?.biggestDealt, 60);
+  assert.equal(leafy?.dealt, 34);
+  assert.equal(leafy?.biggestDealt, 20);
   assert.equal(leafy?.turns, 2);
   assert.equal(leafy?.fights, 1);
 });
@@ -157,4 +158,14 @@ test('a level rise on the same Pokémon is recorded once, with the place it happ
   assert.deepEqual(next.events?.map((e: any) => [e.kind, e.monId, e.from, e.to, e.areaKey]), [['level', 'p1', 12, 14, 'route102']]);
   // Same team again: nothing new.
   assert.equal(recordLevelUps(next, next.party, {}, T + 1).events?.length, 1);
+});
+
+test('HP points come from the calculated max HP when the reader sends no battle stats', () => {
+  // Treecko at level 12 with default IVs; without battleStats the percentage must not be used as HP.
+  const treecko = mon('Treecko', 'p1', 50);
+  assert.equal(treecko.battleStats, undefined);
+  const max = hpPoints({ ...treecko, hp: 100 });
+  assert.ok(max > 20 && max < 60, `max HP ${max}`);
+  assert.equal(hpPoints(treecko), Math.round(max / 2));
+  assert.equal(hpPoints({ ...treecko, battleStats: { hp: 80 } as any }), 40);
 });
