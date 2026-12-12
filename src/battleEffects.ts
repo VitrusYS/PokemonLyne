@@ -1,6 +1,7 @@
 import { Battle, Mon, clone, generation, lifted, pokemon, statTable } from './engine';
 import { ESCAPE_BIT, healingWishEntry } from './faintMoves';
 import { restoreAbility } from './changeMoves';
+import { restoreTransform } from './transform';
 
 export type EffectReport = { events: string[]; warnings: string[] };
 const keyFor = (side: 'player' | 'foe') => (side === 'player' ? 'playerSide' : 'foeSide');
@@ -59,6 +60,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   m.boosts = statTable(0);
   m.abilityOn = false;
   restoreAbility(m);
+  restoreTransform(m);
   for (const key of [
     'accuracy',
     'evasion',

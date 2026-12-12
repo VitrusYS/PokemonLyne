@@ -1,4 +1,5 @@
 import { ACUPRESSURE_STATS, acupressure, statusAction } from './statusActions';
+import { CALLING_MOVES, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
 import { INFATUATION_BITS, snapOutChance } from './actionChance';
@@ -197,7 +198,7 @@ export function validateTurnInput(input: any): input is TurnInput {
         (forcesSwitch(a.move) && Number.isInteger(a.forcedIndex) && a.forcedIndex >= 0 && a.forcedIndex < 6)) &&
       (a.rollIndex === undefined ||
         (Number.isInteger(a.rollIndex) && a.rollIndex >= 0 && a.rollIndex < 256)) &&
-      (a.calledMove === undefined || (typeof a.calledMove === 'string' && a.move === 'Sleep Talk')) &&
+      (a.calledMove === undefined || (typeof a.calledMove === 'string' && ['Sleep Talk', ...CALLING_MOVES].includes(a.move))) &&
       (a.raisedStat === undefined || (a.move === 'Acupressure' && (ACUPRESSURE_STATS as readonly string[]).includes(a.raisedStat))) &&
       (a.protect === undefined || ['works', 'fails'].includes(a.protect)) &&
       Number.isInteger(a.manualDamage) &&
@@ -606,6 +607,7 @@ export function resolveTurn(
         }
       }
       const streak = protectStreak(mon(side));
+      const ownPrevious = mon(side).previousMove;
       mon(side).previousMove = a.move;
       const slot = mon(side).moves.indexOf(a.move);
       if (mon(side).pp && slot >= 0)
@@ -630,6 +632,13 @@ export function resolveTurn(
         event('action', `${name(side)} uses Sleep Talk · calls ${a.calledMove} (1 in ${callable.length}).`);
         a = { ...a, move: a.calledMove, calledMove: undefined };
       }
+      const call = resolveCall(b, side, a.move, a.calledMove, ownPrevious);
+      if (call) {
+        event(call.kind, `${name(side)} uses ${a.move} · ${call.text}.`);
+        if (!call.called) continue;
+        a = { ...a, move: call.called, calledMove: undefined };
+      }
+      b.lastMoveUsed = a.move;
       if (a.critical && (target === 'player' ? b.playerSide : b.foeSide).isLuckyChant) {
         event('note', `${name(side)}'s ${a.move} can't be a critical hit: Lucky Chant.`);
         a = { ...a, critical: false };
