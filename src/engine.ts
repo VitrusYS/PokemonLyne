@@ -62,6 +62,8 @@ export type Mon = {
   firstTurn?: boolean;
   previousMove?: string;
   protectPreviousTwo?: boolean;
+  /** Protecting moves in a row that worked (planned turns); see protect.ts. */
+  protectStreak?: number;
   previousItem?: string;
   ivs: Record<Stat, number>;
   evs: Record<Stat, number>;

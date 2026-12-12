@@ -1,5 +1,6 @@
 import {nextPlannedMove} from './readiness';
 import {sleepText,sleepTalkMoves} from './sleep';
+import {guardOf,protectStreak} from './protect';
 import {actionCue,confusionTurns,isConfused} from './actionChance';
 import {confusionDamageRolls} from './activation';
 import {WildPanel} from './wild-panel';
@@ -98,6 +99,9 @@ const actionOptions = (battle,side,action,crit) => {
   // Sleep Talk calls one of the other moves at random: each is its own branch.
   if(move==='Sleep Talk'&&activeMon(battle,side).status==='slp'&&sleepTalkMoves(activeMon(battle,side)).length)
     return sleepTalkMoves(activeMon(battle,side)).map(calledMove=>({...base,move,critical:crit,outcome:'max',calledMove}));
+  // Protect right after a Protect that worked may fail: plan both outcomes.
+  if(guardOf(move)&&protectStreak(activeMon(battle,side))>0)
+    return ['works','fails'].map(protect=>({...base,move,critical:crit,outcome:'max',protect}));
   if(!action.range || !result.rolls.length)return [{...base,move,critical:crit,outcome:'max'}];
   return [...new Set(action.range)].map(roll=>({...base,move,critical:crit,outcome:'max',rollIndex:result.rolls.indexOf(roll)})).filter(a=>a.rollIndex>=0);
 };

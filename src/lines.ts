@@ -25,6 +25,7 @@ export function describeAction(battle: Battle, side: 'player' | 'foe', action: T
   }
   const details = [
     action.critical && 'crit',
+    action.protect === 'fails' && 'fails',
     action.rollIndex !== undefined ? `roll ${action.rollIndex + 1}${rolls ? '/' + rolls : ''}` : outcomeText[action.outcome],
   ].filter(Boolean);
   const move = action.calledMove ? `${action.move} → ${action.calledMove}` : action.move;
