@@ -61,6 +61,8 @@ export type Mon = {
   /** Yawn: drowsy; falls asleep when this reaches 0 at the end of a turn (2 → 1 → asleep). Planned turns only. */
   yawnTurnsRemaining?: number;
   /** Aqua Ring and Ingrain: 1/16 HP back at the end of each turn; Ingrain also keeps it in. Planned turns only. */
+  /** Ability before Worry Seed, Skill Swap and similar changed it; it returns on the next switch-in. */
+  originalAbility?: string;
   aquaRing?: boolean;
   /** Perish Song: the game's perish count (3, 2, 1, 0); it faints at the end of the turn it is 0. Planned turns only. */
   perishCount?: number;

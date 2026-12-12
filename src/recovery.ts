@@ -77,6 +77,13 @@ export function recoveryAction(b: Battle, side: Side, move: string): string[] | 
   }
 
   switch (move) {
+    case 'Heal Pulse': {
+      const foe = hpOf(b, target);
+      if (target.healBlockTurnsRemaining) return ['Heal Pulse failed: Heal Block'];
+      if (foe.now >= foe.max) return [`Heal Pulse failed: ${name(target)}'s HP is already full`];
+      const share = own.ability === 'Mega Launcher' ? 0.75 : 0.5;
+      return [restore(b, target, Math.floor(foe.max * share), `Heal Pulse on ${name(target)}`)];
+    }
     case 'Rest': {
       if (now >= max) return ['Rest failed: HP is already full'];
       if (own.status === 'slp') return ['Rest failed: already asleep'];
