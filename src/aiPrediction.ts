@@ -5,7 +5,8 @@ import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
 import { oppositeGenders } from './gender';
 import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
 import { type Battle, engine, generation, pokemon } from './engine';
-import { assistChoices, copycatChoices, mirrorMoveChoices } from './callMoves';
+import { assistChoices, copycatChoices, instructFails, mirrorMoveChoices } from './callMoves';
+import { MUST_RECHARGE } from './activation';
 
 export const AI_OPTIONS = {
   firstTurnOutAiOpt: 'Enemy is on its first turn out',
@@ -120,7 +121,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   const fails = (move: string, why: boolean) => {
     if (why && knows(move)) failed.push(move);
   };
-  for (const move of ['After You', 'Quash', 'Ally Switch']) fails(move, true);
+  for (const move of ['After You', 'Quash', 'Ally Switch', 'Helping Hand', 'Follow Me', 'Rage Powder', 'Spotlight', 'Aromatic Mist', 'Coaching']) fails(move, true);
   fails('Fairy Lock', known('fairyLock') && !!b.fairyLock);
   fails('Purify', !!target && !target.status);
   fails('Corrosive Gas', !!target && !target.item);
@@ -129,6 +130,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   const grass = !!target && !!user && [user, target].some((m) => (pokemon(m, b.mode).types as string[]).includes('Grass'));
   for (const move of ['Flower Shield', 'Rototiller']) fails(move, !!target && !!user && !grass);
   fails('Conversion 2', !!target && !target.previousMove);
+  fails('Instruct', !!target && !!instructFails(target, !!((target.volatileStatus ?? 0) & MUST_RECHARGE)));
   if (target && (target.volatileStatus ?? 0) & ESCAPE_BIT) failed.push('Mean Look', 'Block', 'Spider Web');
   if (target?.perishCount !== undefined && user?.perishCount !== undefined) failed.push('Perish Song');
   if (target && user) {

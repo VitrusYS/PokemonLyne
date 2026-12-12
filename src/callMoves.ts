@@ -1,5 +1,6 @@
-// Moves that call another move: Mirror Move, Copycat, Assist, Metronome, Nature Power and Me First.
+// Moves that call another move: Mirror Move, Copycat, Assist, Metronome, Nature Power, Me First and Instruct.
 // The called move then runs as if the user had chosen it; only the calling move spends PP.
+// Instruct is the exception: the target repeats its own last move and spends that move's PP.
 import type { Battle, Mon } from './engine';
 import { moveEffects } from './moveEffects';
 
@@ -109,4 +110,20 @@ export function meFirstCopy(movesFirst: boolean, targetMove: string | undefined)
   if (!targetMove || !effect || effect.category === 'Status' || effect.flags?.failmefirst)
     return { fails: "the target isn't using a damaging move it can copy" };
   return { copied: targetMove };
+}
+
+/**
+ * Instruct makes the target use its last move again right away. Returns why it fails, or
+ * undefined when the target repeats `target.previousMove`. Charging, recharging, rampage and
+ * calling moves can't be repeated (the `failinstruct`, `charge` and `recharge` flags).
+ */
+export function instructFails(target: Mon, mustRecharge: boolean): string | undefined {
+  const last = target.previousMove;
+  if (!last) return 'the target hasn\'t used a move yet';
+  if (flag(last, 'failinstruct') || flag(last, 'charge') || flag(last, 'recharge')) return `${last} can't be repeated`;
+  if (mustRecharge) return 'the target must recharge';
+  const slot = target.moves.indexOf(last);
+  if (slot < 0) return `the target no longer knows ${last}`;
+  if (target.pp && target.pp[slot] <= 0) return `${last} has no PP left`;
+  return undefined;
 }

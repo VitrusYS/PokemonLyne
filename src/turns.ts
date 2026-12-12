@@ -1,5 +1,5 @@
 import { ACUPRESSURE_STATS, acupressure, statusAction } from './statusActions';
-import { CALLING_MOVES, meFirstCopy, resolveCall } from './callMoves';
+import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
 import { INFATUATION_BITS, snapOutChance } from './actionChance';
@@ -482,33 +482,34 @@ export function resolveTurn(
     warnings.push(
       'Projected actions: random secondary effects and unsupported mechanics still require review. Without recorded action checks, immobilization is a manual assumption; this is not a complete safety guarantee.',
     );
-    for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) {
-      let a = input[side];
+    /** One side's action this turn. Returns a result only when the turn stops (an error or a decision to make). */
+    const act = (side: TurnSide, chosen: TurnAction, instructed = false): TurnResult | undefined => {
+      let a = chosen;
       const target: TurnSide = side === 'player' ? 'foe' : 'player';
       if (dragged.has(side)) {
         event('action', `${dragged.get(side)} was dragged out before it could move.`);
-        continue;
+        return;
       }
       if (!hp(side)) {
         event('action', `${name(side)} cannot act: it fainted earlier this turn.`);
-        continue;
+        return;
       }
       if (a.outcome === 'switch') {
         b = switchOut(b, tools, warnings, side, a, (next) => (b = next));
         pinchBerry(side);
-        continue;
+        return;
       }
       if (a.outcome === 'skip') {
         mon(side).firstTurn = false;
         event('action', `${name(side)} takes no action${a.note ? ` · ${a.note}` : ''}.`);
-        continue;
+        return;
       }
       if (!hp(target)) {
         mon(side).firstTurn = false;
         event('action', `${name(side)}'s ${a.move} is not resolved: its target has fainted.`);
-        continue;
+        return;
       }
-      if (side !== first && !['manual', 'skip', 'switch'].includes(a.outcome)) {
+      if (!instructed && side !== first && !['manual', 'skip', 'switch'].includes(a.outcome)) {
         // Encore, Taunt, Disable, Torment or Heal Block from the first mover changes this action before it happens.
         const own = mon(side);
         if (own.encoreTurnsRemaining && own.encoreMove && own.encoreMove !== a.move) {
@@ -525,10 +526,10 @@ export function resolveTurn(
             : reason === 'Imprisoned' ? `${name(target)}'s Imprison`
             : 'Heal Block';
           event('action', `${name(side)} cannot use ${a.move}: ${why}; no PP spent.`);
-          continue;
+          return;
         }
       }
-      if (chooseAction) {
+      if (chooseAction && !instructed) {
         const chosen = chooseAction(b, side, a, side !== first);
         if (!chosen)
           return {
@@ -542,19 +543,26 @@ export function resolveTurn(
       const wasFirstTurn = mon(side).firstTurn !== false;
       mon(side).firstTurn = false;
       endBond(mon(side));
-      if (flinched.has(side)) {
+      if (!instructed && flinched.has(side)) {
         // The game checks the recharge before the flinch, so a flinched turn still uses it up.
         const bits = mon(side).volatileStatus ?? 0;
         if (bits & MUST_RECHARGE) mon(side).volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
         event('action', `${name(side)} flinched and couldn't use ${a.move}.`);
-        continue;
+        return;
       }
       if (['Fake Out', 'First Impression'].includes(a.move) && !wasFirstTurn) {
         mon(side).previousMove = a.move;
         event('action', `${name(side)} uses ${a.move} · it fails: it only works on the first turn out.`);
-        continue;
+        return;
       }
-      if (a.activation === undefined) {
+      if (instructed) {
+        // The repeated move still needs the target awake; other checks were made for its own move.
+        const m = mon(side);
+        if ((m.status === 'slp' && m.ability !== 'Comatose') || (m.status === 'frz' && !THAW_MOVES.includes(a.move))) {
+          event('action', `${name(side)} is ${m.status === 'slp' ? 'asleep' : 'frozen'} and can't use ${a.move}.`);
+          return;
+        }
+      } else if (a.activation === undefined) {
         const m = mon(side);
         if (m.status === 'slp') {
           // Snore and Sleep Talk count the sleep down like any other move.
@@ -575,13 +583,13 @@ export function resolveTurn(
               event('action', wake !== undefined
                 ? `${name(side)} is asleep and can't move · ${left}.`
                 : `${name(side)} is asleep and can't move · assumed; it may wake up (wake turn unknown).`);
-              continue;
+              return;
             }
           }
         }
         if (m.status === 'frz' && !THAW_MOVES.includes(a.move)) {
           event('action', `${name(side)} is frozen and can't move · assumed; 20% chance to thaw.`);
-          continue;
+          return;
         }
         const bits = m.volatileStatus ?? 0;
         if (loafsThisTurn(m, wasFirstTurn)) {
@@ -589,12 +597,12 @@ export function resolveTurn(
           delete m.previousMove;
           if (bits & MUST_RECHARGE) m.volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
           event('action', `${name(side)} is loafing around and can't move (Truant).`);
-          continue;
+          return;
         }
         if (bits & MUST_RECHARGE) {
           m.volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
           event('action', `${name(side)} must recharge and can't move.`);
-          continue;
+          return;
         }
         const confusion = confusionCount(m);
         if (confusion > 0) {
@@ -612,7 +620,7 @@ export function resolveTurn(
         if (m.status === 'par') event('note', `${name(side)} is paralyzed · 25% chance it can't move, not assumed.`);
         if (bits & INFATUATION_BITS) event('note', `${name(side)} is infatuated · 50% chance it can't move, not assumed.`);
       }
-      if (a.activation !== undefined) {
+      if (!instructed && a.activation !== undefined) {
         if (b.mode !== 'rnb') return fail('Action checks currently support Run & Bun only.');
         const activation = applyActivation(b, side, a.move, a.activation, wasFirstTurn);
         activation.events.forEach((text) => event('action', `${name(side)} · ${text}.`));
@@ -623,7 +631,7 @@ export function resolveTurn(
             'action',
             `${name(side)} cannot use ${a.move}: ${activation.blocked}; no PP spent.`,
           );
-          continue;
+          return;
         }
       }
       const streak = protectStreak(mon(side));
@@ -639,17 +647,17 @@ export function resolveTurn(
         );
       if (['Sleep Talk', 'Snore'].includes(a.move) && mon(side).status !== 'slp' && mon(side).ability !== 'Comatose') {
         event('action', `${name(side)} uses ${a.move} · it fails: it only works while asleep.`);
-        continue;
+        return;
       }
       if (a.move === 'Sleep Talk') {
         const callable = sleepTalkMoves(mon(side));
         if (!callable.length) {
           event('action', `${name(side)} uses Sleep Talk · it fails: no move it can call.`);
-          continue;
+          return;
         }
         if (!a.calledMove || !callable.includes(a.calledMove)) {
           event('note', `${name(side)} uses Sleep Talk · it calls ${callable.join(', ').replace(/, ([^,]*)$/, ' or $1')} at random · not assumed.`);
-          continue;
+          return;
         }
         event('action', `${name(side)} uses Sleep Talk · calls ${a.calledMove} (1 in ${callable.length}).`);
         a = { ...a, move: a.calledMove, calledMove: undefined };
@@ -657,7 +665,7 @@ export function resolveTurn(
       const call = resolveCall(b, side, a.move, a.calledMove, ownPrevious);
       if (call) {
         event(call.kind, `${name(side)} uses ${a.move} · ${call.text}.`);
-        if (!call.called) continue;
+        if (!call.called) return;
         a = { ...a, move: call.called, calledMove: undefined };
       }
       let meFirst = false;
@@ -666,7 +674,7 @@ export function resolveTurn(
         const copy = meFirstCopy(side === first, ['switch', 'skip'].includes(other.outcome) ? undefined : other.move);
         if (!copy.copied) {
           event('action', `${name(side)} uses Me First · it fails: ${copy.fails}.`);
-          continue;
+          return;
         }
         event('action', `${name(side)} uses Me First · copies ${copy.copied} with 1.5× power.`);
         a = { ...a, move: copy.copied, calledMove: undefined };
@@ -682,16 +690,16 @@ export function resolveTurn(
         const used = useGuard(tools, side, a, streak, side !== first, wasFirstTurn);
         if (used.guard) guards[side] = used.guard;
         event('action', used.text + '.');
-        continue;
+        return;
       }
       if (moveEffects(a.move)?.selfdestruct === 'always' && [mon(side), mon(target)].some((m) => m.ability === 'Damp')) {
         event('action', `${name(side)} uses ${a.move} · it fails: Damp stops it.`);
-        continue;
+        return;
       }
       if (a.outcome !== 'manual' && guardBlocks(b, guards[target], mon(side), a.move, priorities[side])) {
         blockedMove(b, tools, side, a.move, guards[target]!).forEach((text) => event('action', text + '.'));
         selfKO(side, a.move, false);
-        continue;
+        return;
       }
       if (a.outcome === 'miss') {
         event(
@@ -699,7 +707,29 @@ export function resolveTurn(
           `${name(side)} uses ${a.move} · assumed miss, 0 damage${a.note ? ` · ${a.note}` : ''}.`,
         );
         selfKO(side, a.move, false);
-        continue;
+        return;
+      }
+      if (a.move === 'Instruct' && a.outcome !== 'manual') {
+        const repeat = mon(target).previousMove;
+        const restricted = repeat && moveRestriction(mon(target), b.mode, repeat, undefined, mon(side));
+        const why = instructFails(mon(target), !!((mon(target).volatileStatus ?? 0) & MUST_RECHARGE)) ?? (restricted ? `the target can't use ${repeat}: ${restricted.toLowerCase()}` : undefined);
+        if (why) {
+          event('action', `${name(side)} uses Instruct · it fails: ${why}.`);
+          return;
+        }
+        const repeated = mon(target).previousMove!;
+        event('action', `${name(side)} uses Instruct · ${name(target)} uses ${repeated} again.`);
+        // The repeated move keeps the roll planned for the target's own move when it is the same move.
+        const own = input[target];
+        const same = own.move === repeated && !['switch', 'skip', 'manual', 'miss'].includes(own.outcome);
+        return act(target, {
+          move: repeated,
+          outcome: same ? own.outcome : 'max',
+          critical: same ? own.critical : false,
+          ...(same && own.rollIndex !== undefined ? { rollIndex: own.rollIndex } : {}),
+          manualDamage: 0,
+          note: '',
+        }, true);
       }
       let amount: number;
       let hits = 1;
@@ -714,7 +744,7 @@ export function resolveTurn(
             'action',
             `${name(side)} uses ${a.move} · it fails: ${immune ? `${counter.immune} types are immune` : `it wasn't hit by ${counter.category ? `a ${counter.category.toLowerCase()} move` : 'a move'} this turn`}.`,
           );
-          continue;
+          return;
         }
         amount = Math.max(1, Math.floor(hit.amount * counter.factor));
       } else {
@@ -729,13 +759,13 @@ export function resolveTurn(
               if (selfSwitches(a.move)) pivot(side, a);
               if (forcesSwitch(a.move)) drag(side, a);
             }
-            continue;
+            return;
           }
         }
         if (r.category === 'Status') {
           event('action', `${name(side)} uses ${a.move} · its effect isn't simulated yet; set it in the Full calculator if it matters.`);
           selfKO(side, a.move, true);
-          continue;
+          return;
         }
         if (r.category === 'Manual')
           return fail(
@@ -785,7 +815,7 @@ export function resolveTurn(
         } else afterHit(b, tools, warnings, { side, a, actual: dealt, first, flinched, intoSubstitute: true });
         selfKO(side, a.move, true);
         if (selfSwitches(a.move)) pivot(side, a);
-        continue;
+        return;
       }
       if (moveData?.multihit && hits > 1 && a.outcome !== 'manual') {
         const landed = multiHit(side, target, a, amount, hits, minimumHP, moveData.name);
@@ -794,7 +824,7 @@ export function resolveTurn(
         afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed });
         selfKO(side, a.move, landed.dealt > 0);
         destinyBond(side, before, a.move);
-        continue;
+        return;
       }
       if (
         b.mode === 'rnb' &&
@@ -838,6 +868,10 @@ export function resolveTurn(
       destinyBond(side, before, a.move);
       if (amount > 0 && selfSwitches(a.move)) pivot(side, a);
       if (actual > 0 && forcesSwitch(a.move)) drag(side, a);
+    };
+    for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) {
+      const stop = act(side, input[side]);
+      if (stop) return stop;
     }
     const residual = resolveEndTurn(b);
     events.push(...residual.events);
