@@ -75,6 +75,43 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
 }
 export type TurnTools = ReturnType<typeof turnTools>;
 
+const WEATHER_ABILITIES: Record<string, [string, string]> = {
+  Drizzle: ['Rain', 'Damp Rock'],
+  Drought: ['Sun', 'Heat Rock'],
+  'Sand Stream': ['Sand', 'Smooth Rock'],
+  'Snow Warning': ['Hail', 'Icy Rock'],
+};
+
+/**
+ * A weather or terrain ability coming into play (on a switch-in or at the start of the battle):
+ * sets the weather/terrain on `b` and returns the event text, or undefined for other abilities.
+ */
+export function entryFieldAbility(b: Battle, ability: string, item: string): string | undefined {
+  if (WEATHER_ABILITIES[ability] && !['Harsh Sunshine', 'Heavy Rain', 'Strong Winds'].includes(b.weather)) {
+    const [kind, rock] = WEATHER_ABILITIES[ability];
+    b.weather = kind;
+    if (RNB_RULES.permanentAbilityWeather) {
+      const { weather: _, ...rest } = b.effectTurns ?? {};
+      b.effectTurns = rest;
+      return `${ability}: ${kind} for good (weather abilities set permanent weather in Run & Bun).`;
+    }
+    b.effectTurns = { ...b.effectTurns, weather: item === rock ? 8 : 5 };
+    return `${ability}: ${kind}, ${b.effectTurns.weather} turns.`;
+  }
+  if (SURGE_TERRAIN[ability]) {
+    const terrain = SURGE_TERRAIN[ability];
+    b.terrain = terrain;
+    if (RNB_RULES.permanentAbilityTerrain) {
+      const { terrain: _, ...rest } = b.effectTurns ?? {};
+      b.effectTurns = rest;
+      return `${ability}: ${terrain} Terrain for good (terrain abilities set permanent terrain in Run & Bun).`;
+    }
+    b.effectTurns = { ...b.effectTurns, terrain: item === 'Terrain Extender' ? 8 : 5 };
+    return `${ability}: ${terrain} Terrain, ${b.effectTurns.terrain} turns.`;
+  }
+  return undefined;
+}
+
 const STAT_LABELS: Record<string, string> = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' };
 
 /**
@@ -129,44 +166,13 @@ export function switchOut(
         .forEach((text) => event('action', `Rattled: ${text}.`));
     // Entry effects are already stored; keep the calculator from applying them a second time.
     mon(side).abilityOn = false;
-    const weather: Record<string, [string, string]> = {
-      Drizzle: ['Rain', 'Damp Rock'],
-      Drought: ['Sun', 'Heat Rock'],
-      'Sand Stream': ['Sand', 'Smooth Rock'],
-      'Snow Warning': ['Hail', 'Icy Rock'],
-    };
-    if (
-      weather[source.ability] &&
-      !['Harsh Sunshine', 'Heavy Rain', 'Strong Winds'].includes(b.weather)
-    ) {
-      const [kind, rock] = weather[source.ability];
-      b.weather = kind;
-      if (RNB_RULES.permanentAbilityWeather) {
-        const { weather: _, ...rest } = b.effectTurns ?? {};
-        b.effectTurns = rest;
-        event('action', `${source.ability}: ${kind} for good (weather abilities set permanent weather in Run & Bun).`);
-      } else {
-        b.effectTurns = { ...b.effectTurns, weather: source.item === rock ? 8 : 5 };
-        event('action', `${source.ability}: ${kind}, ${b.effectTurns.weather} turns.`);
-      }
-    }
-    if (SURGE_TERRAIN[source.ability]) {
-      const terrain = SURGE_TERRAIN[source.ability];
-      b.terrain = terrain;
-      if (RNB_RULES.permanentAbilityTerrain) {
-        const { terrain: _, ...rest } = b.effectTurns ?? {};
-        b.effectTurns = rest;
-        event('action', `${source.ability}: ${terrain} Terrain for good (terrain abilities set permanent terrain in Run & Bun).`);
-      } else {
-        b.effectTurns = { ...b.effectTurns, terrain: source.item === 'Terrain Extender' ? 8 : 5 };
-        event('action', `${source.ability}: ${terrain} Terrain, ${b.effectTurns.terrain} turns.`);
-      }
-    }
+    const fieldText = entryFieldAbility(b, source.ability, source.item);
+    if (fieldText) event('action', fieldText);
     if (
       ![
         'Intimidate',
         'Download',
-        ...Object.keys(weather),
+        ...Object.keys(WEATHER_ABILITIES),
         ...Object.keys(SURGE_TERRAIN),
         'Regenerator',
         'Natural Cure',

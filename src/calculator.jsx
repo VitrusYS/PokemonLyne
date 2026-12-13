@@ -198,6 +198,7 @@ export function Calculator({battle,onChange,crit,setCrit,actions,setActions,chil
     <div className="field-checks"><label>Terrain <select value={battle.terrain} onChange={e=>onChange({...battle,terrain:e.target.value})}>{terrains.map(t=><option value={t} key={t}>{t||'None'}</option>)}</select></label>
       {[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room'],['mudSport','Mud Sport'],['waterSport','Water Sport']].map(([key,label])=><label key={key}>
         <input type="checkbox" checked={!!battle[key]} onChange={e=>onChange({...battle,[key]:e.target.checked})}/>{label}</label>)}</div>
+    {battle.fieldNotes?.map(note=><p key={note} className="muted field-note">{note}</p>)}
     <SpeedOrderLine battle={battle}/>
     <div className="calc-columns">{sides.map(side=><SideEditor key={side} battle={battle} side={side} onChange={onChange} crit={crit} action={actions[side]}
       choose={action=>setActions(previous=>({...previous,[side]:action}))} odds={side==='foe'?odds:[]}/>)}</div>{children}</>;

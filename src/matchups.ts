@@ -1,6 +1,7 @@
 // How each of the player's Pokémon fares against each Pokémon of a trainer, one on one.
 // Cautious by design: our damage uses the lowest roll, theirs the highest, no crits.
 import { battleSpeeds, damage, type Battle, type Mon } from './engine';
+import type { BattleField } from './rnbFields';
 
 export type Hit = { move: string; minPercent: number; maxPercent: number; hits: number };
 export type Pairing = {
@@ -13,10 +14,11 @@ export type Pairing = {
 };
 export type MonMatchups = { mon: Mon; pairings: Pairing[]; wins: number; losses: number; score: number; margin: number };
 
-const duel = (own: Mon, foe: Mon): Battle =>
+/** One on one, under the trainer's permanent field (Run & Bun area weather, Tailwind …) if any. */
+const duel = (own: Mon, foe: Mon, field: BattleField = {}): Battle =>
   ({
-    mode: 'rnb', turn: 1, team: [own], foes: [foe], active: 0, opponent: 0, weather: '', terrain: '',
-    doubles: false, trickRoom: false, gravity: false, playerSide: {}, foeSide: {},
+    mode: 'rnb', turn: 1, team: [own], foes: [foe], active: 0, opponent: 0, weather: field.weather ?? '', terrain: field.terrain ?? '',
+    doubles: false, trickRoom: false, gravity: false, playerSide: {}, foeSide: { ...field.foeSide },
   }) as Battle;
 
 function bestHit(b: Battle, side: 'player' | 'foe', moves: string[], pick: 'min' | 'max'): Hit | undefined {
@@ -38,8 +40,8 @@ function bestHit(b: Battle, side: 'player' | 'foe', moves: string[], pick: 'min'
   return best;
 }
 
-export function pairing(own: Mon, foe: Mon): Pairing {
-  const b = duel({ ...own, hp: 100 }, { ...foe, hp: 100 });
+export function pairing(own: Mon, foe: Mon, field?: BattleField): Pairing {
+  const b = duel({ ...own, hp: 100 }, { ...foe, hp: 100 }, field);
   const offense = bestHit(b, 'player', own.moves, 'min');
   const defense = bestHit(b, 'foe', foe.moves, 'max');
   let speed: Pairing['speed'] = 'tie';
@@ -58,11 +60,11 @@ export function pairing(own: Mon, foe: Mon): Pairing {
 }
 
 /** Ranks the player's Pokémon by how many of the trainer's team they beat one on one. */
-export function rankMatchups(mons: Mon[], foes: Mon[]): MonMatchups[] {
+export function rankMatchups(mons: Mon[], foes: Mon[], field?: BattleField): MonMatchups[] {
   return mons
     .filter((m) => !m.dead && !m.isEgg)
     .map((mon) => {
-      const pairings = foes.map((foe) => pairing(mon, foe));
+      const pairings = foes.map((foe) => pairing(mon, foe, field));
       const wins = pairings.filter((p) => p.result === 'win').length;
       const losses = pairings.filter((p) => p.result === 'lose').length;
       // Tie-break: how comfortably it wins, as hits they need minus hits we need (capped per foe).

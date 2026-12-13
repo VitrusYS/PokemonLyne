@@ -1,5 +1,6 @@
 import {useMemo, useState} from 'react';
 import {rosterFor, rosterMon} from './catalog';
+import {RNB_TRAINER_FIELDS} from './rnbFields';
 import {answersFor, rankMatchups} from './matchups';
 import {Sprite} from './shared';
 
@@ -16,7 +17,7 @@ export function useMatchups(trainer, run, includeBox) {
   return useMemo(() => {
     const foes = rosterFor(trainer).map(rosterMon);
     const mons = [...run.party, ...(includeBox ? run.box : [])];
-    return foes.length && mons.length ? {foes, ranked: rankMatchups(mons, foes)} : null;
+    return foes.length && mons.length ? {foes, ranked: rankMatchups(mons, foes, RNB_TRAINER_FIELDS[trainer?.id])} : null;
   }, [trainer, run.party, run.box, includeBox]);
 }
 

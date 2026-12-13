@@ -156,6 +156,8 @@ export type Battle = {
     reason?: string;
   };
   trainerName?: string;
+  /** Field effects of this battle that planned turns don't simulate (Run & Bun's permanent Magma Storm …). */
+  fieldNotes?: string[];
   active: number;
   opponent: number;
   weather: string;
