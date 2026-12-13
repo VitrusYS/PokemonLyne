@@ -48,6 +48,8 @@ export type Mon = {
   confusionTurnsElapsed?: number;
   trappingTurnsRemaining?: number;
   trappingMove?: string;
+  /** Binding set in a planned turn: who holds it (it ends when that Pokémon leaves) and whether it has a Binding Band. */
+  trappedBy?: { id: string; band: boolean };
   encoreTurnsRemaining?: number;
   encoreMove?: string;
   toxicCounter?: number;
@@ -476,7 +478,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
     if (sport) extra.reasons.push(`${sport}: ${resolved.type} moves have about 1/3 power`);
     const scale = (n: number) => Math.floor(n * extra.factor);
     const [baseMin, baseMax] = result.range().map((n: number) => scale(n));
-    const min = baseMin * multiplier,
+    let min = baseMin * multiplier,
       max = baseMax * multiplier;
     let rolls: number[] = [];
     if (typeof result.damage === 'number') rolls = [scale(result.damage) * multiplier];
@@ -494,14 +496,21 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       }
       rolls = [...dist.keys()].sort((a, b) => a - b);
     }
+    // Psywave: the calculator deals exactly the user's level, but the game rolls level × (50–150)% —
+    // pokeemerald-expansion Cmd_psywavedamageeffect, Gen 6+ formula: level × (random 0–100 + 50) / 100.
+    const psywave = resolved.name === 'Psywave' && max > 0;
+    if (psywave) {
+      rolls = Array.from({ length: 101 }, (_, r) => Math.floor((a.level * (r + 50)) / 100));
+      [min, max] = [rolls[0], rolls[100]];
+    }
     let ko = '';
     try {
       // The calculator's KO chance doesn't include the extra multiplier.
-      if (extra.factor === 1) ko = result.kochance().text || '';
+      if (extra.factor === 1 && !psywave) ko = result.kochance().text || '';
     } catch {}
     let description = '';
     try {
-      description = result.desc();
+      description = psywave ? `Psywave: ${min}–${max} damage (random 50–150% of the user's level).` : result.desc();
     } catch {
       description = `${resolved.name}: ${min}–${max} damage.`;
     }
