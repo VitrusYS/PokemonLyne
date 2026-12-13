@@ -5,6 +5,7 @@ import { chargingOf } from './chargeMoves';
 import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
 import { oppositeGenders } from './gender';
 import { RNB_RULES } from './rnbRules';
+import { belchUnusable } from './berryMoves';
 import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
 import { type Battle, engine, generation, pokemon } from './engine';
 import { assistChoices, copycatChoices, instructFails, mirrorMoveChoices } from './callMoves';
@@ -208,7 +209,8 @@ export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Pred
         (!!charging && name !== charging) ||
         (enemy.pp?.[slot] === 0 && name !== charging) ||
         settings.excluded.includes(slot) ||
-        !!moveRestriction(enemy, b.mode, name, slot, own),
+        !!moveRestriction(enemy, b.mode, name, slot, own) ||
+        (name === 'Belch' && belchUnusable(b, enemy)),
     }))
     .filter((m) => m.name);
   const available = slots.filter((m) => !m.unavailable);

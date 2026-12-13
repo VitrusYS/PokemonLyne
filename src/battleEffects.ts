@@ -31,6 +31,7 @@ export function statusBerry(m: Mon, opponent?: Mon): string {
   delete m.sleepTurnsRemaining;
   m.previousItem = berry;
   m.item = '';
+  m.ateBerry = true;
   return `${berry} cures it`;
 }
 

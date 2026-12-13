@@ -6,6 +6,7 @@ import { battleSpeeds, generation, moveRestriction, pokemon, type Battle, type M
 import type { TurnInput, TurnSide } from './turns';
 import type { TurnTools } from './turnSteps';
 import { RNB_RULES } from './rnbRules';
+import { belchUnusable } from './berryMoves';
 
 export function priorityFor(b: Battle, mon: Mon, move: string): number {
   const gen = generation(b.mode),
@@ -73,7 +74,8 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
     if (a.forcedIndex !== undefined && !benchOf(b, other).includes(a.forcedIndex))
       return error(`Choose a living benched Pokémon for ${a.move} to drag in.`);
     if (!['skip', 'switch', 'manual'].includes(a.outcome)) {
-      const reason = moveRestriction(mon(side), b.mode, a.move, undefined, mon(other));
+      const reason = moveRestriction(mon(side), b.mode, a.move, undefined, mon(other))
+        || (a.move === 'Belch' && belchUnusable(b, mon(side)) ? 'it has not eaten a berry yet' : undefined);
       if (reason) return error(`${name(side)} cannot use ${a.move}: ${reason}.`);
     }
     if (a.outcome === 'manual' && !a.note.trim())

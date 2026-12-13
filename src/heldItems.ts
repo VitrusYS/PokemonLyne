@@ -54,6 +54,8 @@ export function itemsAfterHit(
   if (berryType === moveType && (factor > 1 || moveType === 'Normal') && !UNNERVE.includes(source.ability)) {
     const berry = defender.item;
     useUp(defender);
+    // Whether a resist berry counts for Belch is unconfirmed for Run & Bun.
+    if (defender.ateBerry !== true) defender.ateBerry = null;
     event('action', `${name(target)} ate its ${berry}: the ${moveType} hit was weakened.`);
   }
   if (defender.item === 'Air Balloon') {

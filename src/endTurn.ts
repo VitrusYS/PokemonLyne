@@ -201,7 +201,15 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
       events.push({ phase: 'timer', text: `${label(s)} · Speed Boost: Speed +1 (now +${m.boosts.spe}).` });
     }
     if (hp(s) > 0 && m.ability === 'Moody')
-      events.push({ phase: 'note', text: `${label(s)} · Moody raises one stat by 2 and lowers another · not simulated.` });
+      events.push({ phase: 'note', text: `${label(s)} · Moody raises one stat by 2 and lowers another (Accuracy and Evasion included in Run & Bun) · not simulated.` });
+    // Harvest: a used-up berry grows back at the end of the turn, always in sun, else half the time
+    // (pokeemerald-expansion ABILITY_HARVEST). It is eaten as usual once its condition is met.
+    if (hp(s) > 0 && m.ability === 'Harvest' && !m.item && / Berry$/.test(m.previousItem ?? '')) {
+      if (['Sun', 'Harsh Sunshine'].includes(battle.weather) && !suppressed) {
+        m.item = m.previousItem!;
+        events.push({ phase: 'timer', text: `${label(s)} · Harvest: its ${m.item} grows back (sun).` });
+      } else events.push({ phase: 'note', text: `${label(s)} · Harvest: 50% chance its ${m.previousItem} grows back · not assumed.` });
+    }
     if (m.yawnTurnsRemaining && hp(s) > 0) {
       m.yawnTurnsRemaining--;
       if (!m.yawnTurnsRemaining) {

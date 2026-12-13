@@ -114,6 +114,12 @@ export type Mon = {
   /** Protecting moves in a row that worked (planned turns); see protect.ts. */
   protectStreak?: number;
   previousItem?: string;
+  /**
+   * Whether it has eaten a berry this battle (Belch needs one): true once it has; null when it may
+   * have (a resist berry, which pokeemerald-expansion 1.6 doesn't count but Gen 8 does); unknown
+   * (undefined) in positions read from Live, where the game's flag isn't read.
+   */
+  ateBerry?: boolean | null;
   ivs: Record<Stat, number>;
   evs: Record<Stat, number>;
   boosts: Record<Stat, number>;

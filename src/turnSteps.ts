@@ -1,6 +1,6 @@
 import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
 import { switchEntry } from './battleEffects';
-import { eatBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
+import { eatBerry, isBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
 import { absorbMove, rattled } from './abilityTriggers';
 import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
 import { itemsAfterHit } from './heldItems';
@@ -69,6 +69,7 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
     if (!gain || hp(side) > maxHP(side) / 2) return;
     mon(side).previousItem = item;
     mon(side).item = '';
+    if (isBerry(item)) mon(side).ateBerry = true;
     heal(side, gain, `${item} consumed`);
   };
   return { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem, berryHeal, pinchBerry };

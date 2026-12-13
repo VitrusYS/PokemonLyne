@@ -44,6 +44,13 @@ const NOTE_ONLY: Record<string, string> = {
 };
 
 export const isBerry = (item: string) => / Berry$/.test(item);
+
+/**
+ * Belch can't be chosen until its user has eaten a berry this battle (pokeemerald-expansion
+ * IsBelchPreventingMove; the berry may have been eaten before a switch). Positions read from Live
+ * don't show it, so Belch stays possible there.
+ */
+export const belchUnusable = (b: Battle, m: Mon) => !b.liveInfo && m.ateBerry !== true && m.ateBerry !== null;
 /** Berries eaten at a quarter of max HP or less (half with Gluttony). */
 export const PINCH_BERRIES = [
   ...Object.keys(FLAVOR_BERRIES),
@@ -70,6 +77,7 @@ export function eatBerry(b: Battle, m: Mon, opponent: Mon | undefined): string {
   let hp = p.originalCurHP as number;
   m.previousItem = berry;
   m.item = '';
+  m.ateBerry = true;
   const parts: string[] = [];
   const heal = (amount: number, source: string) => {
     if (m.healBlockTurnsRemaining) return parts.push(`${source}: no healing under Heal Block`);
