@@ -32,7 +32,11 @@ const turn = (b: Battle, player: TurnAction, foe: TurnAction, first: 'player' | 
 };
 const texts = (r: ReturnType<typeof resolveTurn>) => r.events.map((e) => e.text).join('\n');
 
-// ── Youngster Calvin: Poochyena (Rattled), Lillipup (Vital Spirit), Rookidee (Unnerve) ──
+// ── Youngster Calvin: Poochyena (Rattled), Lillipup (Vital Spirit), Rookidee (Keen Eye) ──
+
+test('Calvin: Rookidee has Keen Eye (Trainer Battles sheet), not Unnerve', () => {
+  assert.equal(foeOf('Youngster Calvin', 'Rookidee').ability, 'Keen Eye');
+});
 
 test('Calvin: Rookidee’s Swagger raises Attack by 2; Own Tempo stops only the confusion', () => {
   const rookidee = foeOf('Youngster Calvin', 'Rookidee');
@@ -45,23 +49,25 @@ test('Calvin: Rookidee’s Swagger raises Attack by 2; Own Tempo stops only the 
   assert.match(texts(plain), /confused/);
 });
 
-test('Calvin: Rookidee’s Unnerve keeps a held Lum Berry from curing Swagger’s confusion', () => {
-  const r = turn(battle(own('Treecko', { item: 'Lum Berry', moves: ['Pound'] }), foeOf('Youngster Calvin', 'Rookidee')), act('Pound'), act('Swagger'), 'foe');
-  assert.equal(r.battle.team[0].item, 'Lum Berry');
-  assert.equal(r.battle.team[0].confusionTurnsElapsed, 1, texts(r));
-  // Without Unnerve the berry cures it at once.
-  const cured = turn(battle(own('Treecko', { item: 'Lum Berry', moves: ['Pound'] }), foeOf('Youngster Calvin', 'Rookidee', { ability: 'Keen Eye' })), act('Pound'), act('Swagger'), 'foe');
+test('Calvin: a held Lum Berry cures Rookidee’s Swagger confusion at once; Unnerve (Allen’s Litleo) would keep it', () => {
+  const cured = turn(battle(own('Treecko', { item: 'Lum Berry', moves: ['Pound'] }), foeOf('Youngster Calvin', 'Rookidee')), act('Pound'), act('Swagger'), 'foe');
   assert.equal(cured.battle.team[0].item, '');
   assert.ok(!cured.battle.team[0].confusionTurnsElapsed, texts(cured));
+  const unnerved = turn(battle(own('Treecko', { item: 'Lum Berry', moves: ['Pound'] }), foeOf('Youngster Calvin', 'Rookidee', { ability: 'Unnerve' })), act('Pound'), act('Swagger'), 'foe');
+  assert.equal(unnerved.battle.team[0].item, 'Lum Berry');
+  assert.equal(unnerved.battle.team[0].confusionTurnsElapsed, 1, texts(unnerved));
 });
 
-test('Calvin: Rookidee’s Unnerve stops your Oran Berry, not Berry Juice', () => {
-  const rookidee = foeOf('Youngster Calvin', 'Rookidee');
-  const oran = turn(battle(own('Treecko', { item: 'Oran Berry', moves: ['Pound'] }), rookidee), act('Pound'), act('Wing Attack', 'max'), 'foe');
+test('Allen: Litleo’s Unnerve stops your Oran Berry, not Berry Juice', () => {
+  const litleo = foeOf('Youngster Allen', 'Litleo');
+  assert.equal(litleo.ability, 'Unnerve');
+  const weak = (item: string) => own('Treecko', { level: 5, item, moves: ['Pound'] });
+  const oran = turn(battle(weak('Oran Berry'), litleo), act('Pound'), act('Headbutt', 'max'), 'foe');
+  assert.ok(oran.battle.team[0].hp <= 50, texts(oran));
   assert.equal(oran.battle.team[0].item, 'Oran Berry');
-  const juice = turn(battle(own('Treecko', { item: 'Berry Juice', moves: ['Pound'] }), rookidee), act('Pound'), act('Wing Attack', 'max'), 'foe');
+  const juice = turn(battle(weak('Berry Juice'), litleo), act('Pound'), act('Headbutt', 'max'), 'foe');
   assert.equal(juice.battle.team[0].item, '', texts(juice));
-  assert.match(texts(juice), /Berry Juice consumed: \+18 HP/, 'up to 20 HP, capped at full');
+  assert.match(texts(juice), /Berry Juice consumed: \+\d+ HP/);
 });
 
 test('Calvin: Lillipup’s Vital Spirit keeps it awake', () => {
