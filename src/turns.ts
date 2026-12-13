@@ -20,6 +20,7 @@ import {
   generation,
   pokemon,
   moveRestriction,
+  choiceLocks,
   type Battle,
   type Mon,
 } from './engine';
@@ -458,6 +459,8 @@ export function resolveTurn(
       const chosenMove = a.move;
       mon(side).previousMove = a.move;
       delete mon(side).calledBy;
+      // The game locks a Choice holder into the move it chose once that move runs, hit or miss.
+      if (chosenMove !== 'Struggle' && !mon(side).choiceMove && choiceLocks(mon(side))) mon(side).choiceMove = chosenMove;
       const slot = mon(side).moves.indexOf(a.move);
       if (mon(side).pp && slot >= 0)
         mon(side).pp![slot] = Math.max(

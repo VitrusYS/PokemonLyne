@@ -313,6 +313,13 @@ const COMPUTED_POWER = ['Electro Ball', 'Eruption', 'Heat Crash', 'Heavy Slam', 
 const healingMove = (name: string) =>
   !!(moveCatalog.moves as Record<string, { flags?: Record<string, number> }>)[name.toLowerCase().replace(/[^a-z0-9]/g, '')]?.flags?.heal;
 
+const CHOICE_ITEMS = ['Choice Band', 'Choice Specs', 'Choice Scarf'];
+/** A Choice item (working: no Klutz or Embargo) or Gorilla Tactics keeps the Pokémon on its first move. */
+export function choiceLocks(mon: Mon): boolean {
+  if (mon.ability === 'Gorilla Tactics') return true;
+  return CHOICE_ITEMS.includes(mon.item) && mon.ability !== 'Klutz' && !mon.embargoTurnsRemaining && !mon.itemSuppressed;
+}
+
 /** Availability annotation; damage calculations stay editable for hypothetical planning. */
 export function moveRestriction(
   mon: Mon,
@@ -327,13 +334,7 @@ export function moveRestriction(
   if (mon.encoreTurnsRemaining && mon.encoreMove && mon.encoreMove !== name) return 'Encore';
   if (mon.tormented && name !== 'Struggle' && mon.previousMove === name) return 'Tormented';
   if (mon.healBlockTurnsRemaining && healingMove(name)) return 'Heal Blocked';
-  if (
-    mon.choiceMove &&
-    ['Choice Band', 'Choice Specs', 'Choice Scarf'].includes(mon.item) &&
-    mon.ability !== 'Klutz' &&
-    mon.choiceMove !== name
-  )
-    return 'Choice lock';
+  if (mon.choiceMove && choiceLocks(mon) && mon.choiceMove !== name) return 'Choice lock';
   if (mon.tauntTurnsRemaining) {
     const lib = engine(mode);
     const move = new lib.Move(generation(mode), name);
