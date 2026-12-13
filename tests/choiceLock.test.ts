@@ -48,3 +48,10 @@ test('the lock ends when the holder switches out', () => {
   const back = switchEntry(out, 'player', 0).battle;
   assert.equal(back.team[0].choiceMove, undefined);
 });
+
+test('an Assault Vest holder cannot use status moves, so the AI odds leave them out', () => {
+  const vest = mon('Snorlax', { item: 'Assault Vest', moves: ['Body Slam', 'Yawn'] });
+  assert.equal(moveRestriction(vest, 'rnb', 'Yawn'), 'Assault Vest');
+  assert.equal(moveRestriction(vest, 'rnb', 'Body Slam'), undefined);
+  assert.equal(moveRestriction({ ...vest, ability: 'Klutz' }, 'rnb', 'Yawn'), undefined);
+});

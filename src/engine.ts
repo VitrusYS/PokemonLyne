@@ -335,10 +335,11 @@ export function moveRestriction(
   if (mon.tormented && name !== 'Struggle' && mon.previousMove === name) return 'Tormented';
   if (mon.healBlockTurnsRemaining && healingMove(name)) return 'Heal Blocked';
   if (mon.choiceMove && choiceLocks(mon) && mon.choiceMove !== name) return 'Choice lock';
-  if (mon.tauntTurnsRemaining) {
+  const vest = mon.item === 'Assault Vest' && mon.ability !== 'Klutz' && !mon.embargoTurnsRemaining && !mon.itemSuppressed;
+  if (mon.tauntTurnsRemaining || (vest && name !== 'Me First')) {
     const lib = engine(mode);
     const move = new lib.Move(generation(mode), name);
-    if (move.category === 'Status') return 'Taunted';
+    if (move.category === 'Status') return mon.tauntTurnsRemaining ? 'Taunted' : 'Assault Vest';
   }
 }
 

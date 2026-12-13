@@ -181,3 +181,19 @@ test('enemy AI odds count calling and copying moves that would fail as failing',
   assert.equal(failed['knownFailure:Copycat'], undefined);
   assert.ok(failed['knownFailure:Transform'] && failed['knownFailure:Imprison']);
 });
+
+test('an enemy holding an Assault Vest gets no odds for its status moves', () => {
+  const b = battle();
+  b.foes[0].item = 'Assault Vest';
+  const bySlot = Object.fromEntries(predictEnemyMoves(b, settings).moves.map((m) => [m.slot, m]));
+  assert.equal(bySlot[1].unavailable, true);
+  assert.equal(bySlot[3].unavailable, true);
+  assert.equal(bySlot[1].probability + bySlot[3].probability, 0);
+});
+
+test('a choice-locked enemy only uses its locked move', () => {
+  const b = battle();
+  Object.assign(b.foes[0], { item: 'Choice Band', choiceMove: 'Brick Break' });
+  const result = predictEnemyMoves(b, settings);
+  assert.equal(result.moves.find((m) => m.slot === 0)!.probability, 1);
+});
