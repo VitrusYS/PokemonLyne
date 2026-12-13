@@ -114,6 +114,24 @@ export function eatBerry(b: Battle, m: Mon, opponent: Mon | undefined): string {
   return `${name(m)} eats its ${berry} · ${parts.join(' · ')}`;
 }
 
+/**
+ * Bug Bite and Pluck: the user takes the target's berry and eats it at once, whatever its HP
+ * (pokeemerald-expansion MOVE_EFFECT_BUG_BITE). Sticky Hold keeps it. The berry is gone for the
+ * target, and the user can't Recycle it later. Returns the event text, or '' when nothing is taken.
+ */
+export function stealBerry(b: Battle, thief: Mon, victim: Mon): string {
+  if (!isBerry(victim.item) || victim.ability === 'Sticky Hold') return '';
+  const berry = victim.item;
+  victim.item = '';
+  const own = { item: thief.item, previousItem: thief.previousItem };
+  thief.item = berry;
+  const ate = eatBerry(b, thief, undefined).replace(`eats its ${berry}`, `takes ${name(victim)}'s ${berry} and eats it`);
+  thief.item = own.item;
+  thief.previousItem = own.previousItem;
+  if (own.previousItem === undefined) delete thief.previousItem;
+  return ate;
+}
+
 export function berryMoveAction(b: Battle, side: Side, move: string): string[] | undefined {
   const own = side === 'player' ? b.team[b.active] : b.foes[b.opponent];
   const target = side === 'player' ? b.foes[b.opponent] : b.team[b.active];

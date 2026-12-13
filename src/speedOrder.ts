@@ -39,6 +39,9 @@ export function speedOrder(b: Battle): SpeedOrder | null {
     if (m.ability === 'Quick Draw') notes.push(`${name(m)}'s Quick Draw: 30% to move first`);
     const custapAt = m.ability === 'Gluttony' ? 50 : 25;
     if (itemWorks(m, 'Custap Berry') && m.hp <= custapAt) notes.push(`${name(m)}'s Custap Berry: moves first once`);
+    // The game doesn't show whether Unburden is on; planned turns set it when the item is lost.
+    if (b.liveInfo && m.ability === 'Unburden' && !m.item && !m.abilityOn)
+      notes.push(`${name(m)}'s Unburden: Speed doubles if it lost its item this battle`);
   }
   return { first, player, foe, trickRoom, notes };
 }

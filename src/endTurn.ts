@@ -68,6 +68,16 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
   const suppressed = order.some(
     (s) => hp(s) > 0 && ['Cloud Nine', 'Air Lock'].includes(mon(s).ability),
   );
+  // A binding ends as soon as the Pokémon that holds it leaves the field (switched out or fainted).
+  for (const s of order) {
+    const m = mon(s), holder = mon(s === 'player' ? 'foe' : 'player');
+    if (m.trappedBy && (holder?.id !== m.trappedBy.id || !hp(s === 'player' ? 'foe' : 'player'))) {
+      events.push({ phase: 'timer', text: `${label(s)} is freed from ${m.trappingMove || 'the binding'}.` });
+      delete m.trappingTurnsRemaining;
+      delete m.trappingMove;
+      delete m.trappedBy;
+    }
+  }
   // Hydration and Shed Skin act before poison and burn damage.
   for (const s of order) {
     const m = mon(s);
@@ -169,7 +179,10 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
       if (m[key] && hp(s) > 0) {
         m[key]!--;
         if (!m[key]) {
-          if (key === 'trappingTurnsRemaining') delete m.trappingMove;
+          if (key === 'trappingTurnsRemaining') {
+            delete m.trappingMove;
+            delete m.trappedBy;
+          }
           if (key === 'encoreTurnsRemaining') delete m.encoreMove;
           if (key === 'disableTurnsRemaining') delete m.disabledMove;
           if (key === 'embargoTurnsRemaining') delete m.itemSuppressed;

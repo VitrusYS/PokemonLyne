@@ -1,6 +1,7 @@
 import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
 import { switchEntry } from './battleEffects';
-import { eatBerry, PINCH_BERRIES } from './berryMoves';
+import { eatBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
+import { absorbMove, rattled } from './abilityTriggers';
 import { itemsAfterHit } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
@@ -38,16 +39,19 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
   };
   const holdsItem = (side: TurnSide) =>
     !mon(side).itemSuppressed && mon(side).ability !== 'Klutz';
-  /** The HP a held Sitrus/Oran Berry would give back, or 0 when it can't be eaten now. */
+  /**
+   * The HP a held Sitrus Berry, Oran Berry or Berry Juice would give back, or 0 when it can't be used
+   * now. Unnerve only stops berries; Berry Juice isn't one.
+   */
   const berryHeal = (side: TurnSide) => {
     const other: TurnSide = side === 'player' ? 'foe' : 'player';
     const item = mon(side).item;
-    if (!['Sitrus Berry', 'Oran Berry'].includes(item) || !holdsItem(side) || mon(side).healBlockTurnsRemaining) return 0;
-    if (mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return 0;
-    return item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : 10;
+    if (!['Sitrus Berry', 'Oran Berry', 'Berry Juice'].includes(item) || !holdsItem(side) || mon(side).healBlockTurnsRemaining) return 0;
+    if (item !== 'Berry Juice' && mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return 0;
+    return item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : item === 'Berry Juice' ? 20 : 10;
   };
   /**
-   * Sitrus/Oran Berry: eaten as soon as the holder is at half HP or less. Flavor and stat berries
+   * Sitrus/Oran Berry and Berry Juice: used as soon as the holder is at half HP or less. Flavor and stat berries
    * (Iapapa, Salac, …) at a quarter or less, half with Gluttony.
    */
   const pinchBerry = (side: TurnSide) => {
@@ -117,6 +121,11 @@ export function switchOut(
         if (now !== was)
           event('action', `${source.ability}: ${name(who)}'s ${label} ${now > was ? '+' : ''}${now - was} (now ${now > 0 ? '+' : ''}${now}).`);
       }
+    // Gen 8 Intimidate (B_UPDATED_INTIMIDATE, the same setting that lets Own Tempo and Inner Focus
+    // ignore it) also sets off Rattled when it lowers Attack.
+    if (source.ability === 'Intimidate' && mon(target).ability === 'Rattled' && mon(target).boosts.atk < before[target].atk)
+      applyBoosts(b, mon(target), mon(target), { spe: 1 }, false, target === 'player' ? 'playerSide' : 'foeSide')
+        .forEach((text) => event('action', `Rattled: ${text}.`));
     // Entry effects are already stored; keep the calculator from applying them a second time.
     mon(side).abilityOn = false;
     const weather: Record<string, [string, string]> = {
@@ -254,6 +263,24 @@ export function afterHit(
         else event('note', `${what} · not simulated yet.`);
       }
     }
+  }
+  if (actual === 0 && !hit.intoSubstitute && absorbMove(t, side, a.move, hit.moveType)) return;
+  if (actual > 0 && a.outcome !== 'manual') rattled(t, side, hit.moveType, hit.intoSubstitute ? 0 : landed);
+  if (actual > 0 && !hit.intoSubstitute && hp(target) > 0 && moveEffects(a.move)?.volatileStatus === 'partiallytrapped' && !mon(target).trappingTurnsRemaining) {
+    // Binding moves last 4–5 turns at random (7 with Grip Claw), damaging at the end of all but the
+    // last; planned as the longer binding on your Pokémon and the shorter one on the opponent.
+    const gripClaw = source.item === 'Grip Claw' && holdsItem(side);
+    const turns = gripClaw ? 7 : target === 'player' ? 5 : 4;
+    Object.assign(mon(target), {
+      trappingTurnsRemaining: turns,
+      trappingMove: a.move,
+      trappedBy: { id: source.id, band: source.item === 'Binding Band' && holdsItem(side) },
+    });
+    event('action', `${name(target)} is trapped by ${a.move}: it can't switch out and loses ${source.item === 'Binding Band' && holdsItem(side) ? '1/6' : '1/8'} of its HP at the end of each turn while ${name(side)} stays in · ${gripClaw ? '7 turns (Grip Claw)' : `4 or 5 turns at random, planned as ${turns}`}.`);
+  }
+  if (actual > 0 && !hit.intoSubstitute && ['Bug Bite', 'Pluck'].includes(a.move)) {
+    const stolen = stealBerry(b, source, mon(target));
+    if (stolen) event('action', stolen + '.');
   }
   if (actual > 0 && hit.moveType && a.outcome !== 'manual')
     itemsAfterHit(b, t, { side, moveType: hit.moveType, category: data?.category ?? '', reachedTarget: !hit.intoSubstitute });

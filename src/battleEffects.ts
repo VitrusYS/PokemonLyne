@@ -69,6 +69,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'confusionTurnsElapsed',
     'trappingTurnsRemaining',
     'trappingMove',
+    'trappedBy',
     'encoreTurnsRemaining',
     'encoreMove',
     'disableTurnsRemaining',
@@ -264,8 +265,10 @@ export function residualDamage(b: Battle, side: 'player' | 'foe', m?: Mon) {
     )
       add('Hail', maxHP / 16);
   }
-  if (m.trappingTurnsRemaining && m.trappingTurnsRemaining > 1)
-    add(`${m.trappingMove || 'Trapping'} (Binding Band unknown)`, maxHP / 8, maxHP / 6);
+  if (m.trappingTurnsRemaining && m.trappingTurnsRemaining > 1) {
+    if (m.trappedBy) add(m.trappingMove || 'Trapping', maxHP / (m.trappedBy.band ? 6 : 8));
+    else add(`${m.trappingMove || 'Trapping'} (Binding Band unknown)`, maxHP / 8, maxHP / 6);
+  }
   const key = keyFor(side);
   if (!fieldUnknown(b, key + '.isSeeded') && b[key].isSeeded) add('Leech Seed', maxHP / 8);
   const bits = m.volatileStatus ?? 0;

@@ -6,6 +6,7 @@ import { INFATUATION_BITS, snapOutChance } from './actionChance';
 import { moveEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit } from './turnSteps';
+import { absorbMove, aimsAtFoe, unburden } from './abilityTriggers';
 import { turnOrder } from './turnOrder';
 import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
@@ -292,7 +293,9 @@ export function resolveTurn(
       return fail(
         'The starting position contains a fainted Pokémon. Choose its replacement first.',
       );
+    const heldAtStart = new Map([...b.team, ...b.foes].map((m) => [m.id, m.item]));
     for (const side of ['player', 'foe'] as TurnSide[]) pinchBerry(side);
+    unburden(tools, heldAtStart);
     // A Pokémon that charged a two-turn move last turn must release it now.
     const chargingAtStart: Partial<Record<TurnSide, string>> = {};
     for (const side of ['player', 'foe'] as TurnSide[]) {
@@ -623,6 +626,7 @@ export function resolveTurn(
         if ((reach.factor ?? 1) > 1) event('note', `${a.move} hits ${name(target)} out of reach with ${reach.factor}× power.`);
         if (r.error) return fail(r.error);
         moveType = r.type;
+        if (r.category === 'Status' && aimsAtFoe(a.move) && absorbMove(tools, side, a.move, r.type)) return;
         if (r.category === 'Status') {
           const effect = a.move === 'Acupressure' ? acupressure(b, side, a.raisedStat) : statusAction(b, side, a.move, false, side !== first);
           if (effect) {
@@ -746,6 +750,7 @@ export function resolveTurn(
       const stop = act(side, input[side]);
       if (stop) return stop;
       for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
+      unburden(tools, heldAtStart);
     }
     for (const side of ['player', 'foe'] as TurnSide[]) {
       // It couldn't release the move (asleep, flinched, paralyzed…): the charge is lost.
@@ -760,6 +765,7 @@ export function resolveTurn(
     warnings.push(...residual.warnings);
     b = residual.battle;
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
+    unburden(tools, heldAtStart);
     // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.
     const wiped = (side: TurnSide) =>
       !hp(side) && !(side === 'player' ? b.team : b.foes).some((m, i) => i !== (side === 'player' ? b.active : b.opponent) && m.hp > 0);
