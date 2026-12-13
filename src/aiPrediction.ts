@@ -4,6 +4,7 @@ import { moveRestriction } from './engine';
 import { chargingOf } from './chargeMoves';
 import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
 import { oppositeGenders } from './gender';
+import { RNB_RULES } from './rnbRules';
 import { generateMoveDist } from '../vendor/run-and-bun/src/ai';
 import { type Battle, engine, generation, pokemon } from './engine';
 import { assistChoices, copycatChoices, instructFails, mirrorMoveChoices } from './callMoves';
@@ -135,9 +136,11 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (target && (target.volatileStatus ?? 0) & ESCAPE_BIT) failed.push('Mean Look', 'Block', 'Spider Web');
   if (target?.perishCount !== undefined && user?.perishCount !== undefined) failed.push('Perish Song');
   if (target && user) {
-    // Attract and Captivate need known opposite genders; unknown genders aren't counted as failure.
+    // Captivate needs known opposite genders (unknown isn't counted as failure); Attract doesn't in
+    // Run & Bun, where infatuation ignores gender.
     const notOpposite = oppositeGenders(user, target) === false || target.ability === 'Oblivious';
-    if (notOpposite || (target.volatileStatus ?? 0) & INFATUATION_BITS) failed.push('Attract');
+    const attractFails = RNB_RULES.infatuationIgnoresGender ? target.ability === 'Oblivious' : notOpposite;
+    if (attractFails || (target.volatileStatus ?? 0) & INFATUATION_BITS) failed.push('Attract');
     if (notOpposite) failed.push('Captivate');
   }
   if (known('playerSide.isSeeded') && side.isSeeded) failed.push('Leech Seed');

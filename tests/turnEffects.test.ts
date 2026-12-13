@@ -108,7 +108,9 @@ test('a switch heals Regenerator on the way out and sets Drizzle rain on the way
   assert.equal(r.battle.active,1);
   assert.ok(r.battle.team[0].hp>40,text);
   assert.equal(r.battle.weather,'Rain');
-  assert.equal(r.battle.effectTurns?.weather,7,text);
+  // Run & Bun: weather abilities set permanent weather (no turn count, Damp Rock doesn't matter).
+  assert.equal(r.battle.effectTurns?.weather,undefined,text);
+  assert.match(text,/Drizzle: Rain for good/);
   assert.match(text,/Machop uses Karate Chop · max roll: \d+ HP \([\d.]+%\) to Pelipper/);
 });
 

@@ -40,18 +40,17 @@ test('Effect Spore lists three chances; Grass types and Overcoat are immune', ()
   assert.deepEqual(contactChances(battle(coat, spore), coat, spore, true), []);
 });
 
-test('Cute Charm needs opposite genders; unknown genders are said', () => {
+test('Cute Charm infatuates whatever the genders (Run & Bun: infatuation is not limited by gender)', () => {
   const male = mon('Zigzagoon', { gender: 'M' });
-  const female = mon('Skitty', { ability: 'Cute Charm', gender: 'F' });
-  assert.deepEqual(contactChances(battle(male, female), male, female, true), ['30% chance Zigzagoon gets infatuated (Cute Charm) · not assumed.']);
+  const note = ['30% chance Zigzagoon gets infatuated (Cute Charm) · not assumed.'];
+  assert.deepEqual(contactChances(battle(male, mon('Skitty', { ability: 'Cute Charm', gender: 'F' })), male, mon('Skitty', { ability: 'Cute Charm', gender: 'F' }), true), note);
   const same = mon('Skitty', { ability: 'Cute Charm', gender: 'M' });
-  assert.deepEqual(contactChances(battle(male, same), male, same, true), []);
-  const unknown = mon('Zigzagoon');
-  assert.deepEqual(contactChances(battle(unknown, female), unknown, female, true), [
-    '30% chance Zigzagoon gets infatuated (Cute Charm) if their genders differ · not assumed.',
-  ]);
+  assert.deepEqual(contactChances(battle(male, same), male, same, true), note);
   const genderless = mon('Magnemite');
-  assert.deepEqual(contactChances(battle(genderless, female), genderless, female, true), []);
+  const female = mon('Skitty', { ability: 'Cute Charm', gender: 'F' });
+  assert.deepEqual(contactChances(battle(genderless, female), genderless, female, true), ['30% chance Magnemite gets infatuated (Cute Charm) · not assumed.']);
+  const oblivious = mon('Slowpoke', { ability: 'Oblivious' });
+  assert.deepEqual(contactChances(battle(oblivious, female), oblivious, female, true), []);
 });
 
 test('Poison Touch poisons the defender only while it stands', () => {

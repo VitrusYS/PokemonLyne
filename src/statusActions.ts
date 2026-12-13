@@ -4,6 +4,7 @@ import { grounded, statusBerry } from './battleEffects';
 import { moveEffects } from './moveEffects';
 import { INFATUATION_BITS, UPROAR_BITS, isConfused } from './actionChance';
 import { oppositeGenders } from './gender';
+import { RNB_RULES } from './rnbRules';
 import { recoveryAction } from './recovery';
 import { faintMoveAction } from './faintMoves';
 import { changeMoveAction } from './changeMoves';
@@ -135,7 +136,12 @@ export function confuse(b: Battle, own: Mon, target: Mon, move: string): string 
   return `${name(target)}: confused`;
 }
 const holdsItem = (m: Mon, item: string) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz';
-/** Why Attract or Captivate can't work on the target, or '' when it can. */
+/** Why Attract can't infatuate the target, or ''. In Run & Bun infatuation ignores gender. */
+function infatuationBlocked(own: Mon, target: Mon): string {
+  if (!RNB_RULES.infatuationIgnoresGender) return genderBlocked(own, target);
+  return target.ability === 'Oblivious' ? 'Oblivious' : '';
+}
+/** Why Captivate can't work on the target (it needs the opposite gender), or '' when it can. */
 function genderBlocked(own: Mon, target: Mon): string {
   const opposite = oppositeGenders(own, target);
   if (opposite === undefined) return 'needs the opposite gender, and a gender is unknown';
@@ -149,7 +155,7 @@ function genderBlocked(own: Mon, target: Mon): string {
  */
 export function attract(b: Battle, own: Mon, target: Mon): string {
   const why = (target.volatileStatus ?? 0) & INFATUATION_BITS ? 'already infatuated'
-    : genderBlocked(own, target) || (target.ability === 'Aroma Veil' ? 'Aroma Veil' : '');
+    : infatuationBlocked(own, target) || (target.ability === 'Aroma Veil' ? 'Aroma Veil' : '');
   if (why) return `Attract failed: ${why}`;
   const bit = (m: Mon) => (1 << (16 + (b.team.includes(m) ? 0 : 1))) >>> 0;
   target.volatileStatus = ((target.volatileStatus ?? 0) | bit(own)) >>> 0;
@@ -196,7 +202,7 @@ export function contactChances(b: Battle, attacker: Mon, defender: Mon, defender
     }
   }
   if (ability === 'Cute Charm' && !((attacker.volatileStatus ?? 0) & INFATUATION_BITS) && !['Oblivious', 'Aroma Veil'].includes(attacker.ability)) {
-    const opposite = oppositeGenders(attacker, defender);
+    const opposite = RNB_RULES.infatuationIgnoresGender || oppositeGenders(attacker, defender);
     if (opposite) notes.push(`30% chance ${name(attacker)} gets infatuated (Cute Charm) · not assumed.`);
     else if (opposite === undefined) notes.push(`30% chance ${name(attacker)} gets infatuated (Cute Charm) if their genders differ · not assumed.`);
   }

@@ -5,6 +5,7 @@ import { type Battle, type Mon, pokemon } from './engine';
 import { applyBoosts, confuse } from './statusActions';
 import { isConfused } from './actionChance';
 import { FOCUS_ENERGY_BIT } from './changeMoves';
+import { RNB_RULES } from './rnbRules';
 
 type Side = 'player' | 'foe';
 const name = (m: Mon) => m.nickname || m.species;
@@ -27,7 +28,7 @@ const STAT_BERRIES: Record<string, string> = {
   'Kee Berry': 'def',
   'Maranga Berry': 'spd',
 };
-/** Flavor berries heal 1/3 and confuse a Pokémon whose nature lowers the stat the flavor matches. */
+/** Flavor berries heal (1/2 in Run & Bun) and confuse a Pokémon whose nature lowers the stat the flavor matches. */
 const FLAVOR_BERRIES: Record<string, string[]> = {
   'Figy Berry': ['Bold', 'Modest', 'Calm', 'Timid'],
   'Wiki Berry': ['Adamant', 'Impish', 'Careful', 'Jolly'],
@@ -81,7 +82,7 @@ export function eatBerry(b: Battle, m: Mon, opponent: Mon | undefined): string {
   if (berry === 'Sitrus Berry') heal((max / 4) * ripen, berry);
   else if (berry === 'Oran Berry') heal(10 * ripen, berry);
   else if (FLAVOR_BERRIES[berry]) {
-    heal((max / 3) * ripen, berry);
+    heal(max * RNB_RULES.confusionBerryHeal * ripen, berry);
     if (FLAVOR_BERRIES[berry].includes(m.nature)) parts.push(`it dislikes the flavor · ${confuse(b, m, m, '')}`);
   } else if (CURES[berry]) {
     const cured = CURES[berry].includes(m.status);

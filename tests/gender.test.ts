@@ -68,7 +68,7 @@ test('live Pokémon get their gender from the personality value', () => {
   assert.throws(() => importLiveSnapshot(snapshot([{ ...party[0], personality: -1 }, party[1]])), /personality/);
 });
 
-test('Attract needs known opposite genders and sets the bit of the Pokémon it targets', () => {
+test('Attract works whatever the genders (R&B) and sets the bit of the Pokémon it targets', () => {
   const b = battle(mon('Nidoking'), mon('Nidoqueen'));
   assert.deepEqual(statusAction(b, 'player', 'Attract'), ['Nidoqueen: infatuated']);
   assert.equal(b.foes[0].volatileStatus, 0x10000); // infatuated with battler 0 (the player)
@@ -78,15 +78,10 @@ test('Attract needs known opposite genders and sets the bit of the Pokémon it t
   statusAction(back, 'foe', 'Attract');
   assert.equal(back.team[0].volatileStatus, 0x20000);
 
-  assert.deepEqual(statusAction(battle(mon('Nidoking'), mon('Nidorino')), 'player', 'Attract'), [
-    'Attract failed: needs the opposite gender',
-  ]);
-  assert.deepEqual(statusAction(battle(mon('Nidoking'), mon('Magnemite')), 'player', 'Attract'), [
-    'Attract failed: needs the opposite gender',
-  ]);
-  assert.deepEqual(statusAction(battle(mon('Nidoking'), mon('Zigzagoon')), 'player', 'Attract'), [
-    'Attract failed: needs the opposite gender, and a gender is unknown',
-  ]);
+  // Run & Bun: infatuation is not limited by gender (Mechanic Changes).
+  assert.deepEqual(statusAction(battle(mon('Nidoking'), mon('Nidorino')), 'player', 'Attract'), ['Nidorino: infatuated']);
+  assert.deepEqual(statusAction(battle(mon('Nidoking'), mon('Magnemite')), 'player', 'Attract'), ['Magnemite: infatuated']);
+  assert.deepEqual(statusAction(battle(mon('Nidoking'), mon('Zigzagoon')), 'player', 'Attract'), ['Zigzagoon: infatuated']);
   assert.deepEqual(
     statusAction(battle(mon('Nidoking'), mon('Zigzagoon', { gender: 'F', ability: 'Oblivious' })), 'player', 'Attract'),
     ['Attract failed: Oblivious'],
@@ -123,11 +118,11 @@ test('Rivalry uses known genders and stays neutral when a gender is unknown', ()
   assert.ok(opposite < neutral, `${opposite} < ${neutral}`);
 });
 
-test('the AI counts Attract and Captivate as failing only when the genders are known', async () => {
+test('the AI counts Captivate as failing only for known same genders; Attract only when already infatuated (R&B)', async () => {
   const { repeatEffectOptions } = await import('../src/aiPrediction');
   assert.deepEqual(repeatEffectOptions(battle(mon('Zigzagoon'), mon('Poochyena'))), {});
   const same = repeatEffectOptions(battle(mon('Nidorino'), mon('Nidoking')));
-  assert.ok(same['knownFailure:Attract'] && same['knownFailure:Captivate']);
+  assert.ok(!same['knownFailure:Attract'] && same['knownFailure:Captivate']);
   assert.deepEqual(repeatEffectOptions(battle(mon('Nidoqueen'), mon('Nidoking'))), {});
   const infatuated = repeatEffectOptions(battle(mon('Nidoqueen', { volatileStatus: 0x20000 }), mon('Nidoking')));
   assert.ok(infatuated['knownFailure:Attract'] && !infatuated['knownFailure:Captivate']);

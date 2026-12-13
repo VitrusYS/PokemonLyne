@@ -1,0 +1,21 @@
+// Run & Bun's own rule changes on top of Gen 8 mechanics, from R&B's "Mechanic Changes" document
+// ("For any mechanic that's not described in here, assume Generation 8 mechanics"). General code
+// reads these values instead of hard-coding R&B behaviour, so another game can bring its own set.
+export const RNB_RULES = {
+  /** "Weather abilities: Will set Weather permanently." (Drizzle, Drought, Sand Stream, Snow Warning) */
+  permanentAbilityWeather: true,
+  /** "Terrain abilities: Will set Terrain permanently." (Electric/Grassy/Misty/Psychic Surge) */
+  permanentAbilityTerrain: true,
+  /** "Confuse inducing berries: Restore half HP, triggering at 1/4 HP." (Figy, Wiki, Mago, Aguav, Iapapa) */
+  confusionBerryHeal: 1 / 2,
+  /** "Infatuation: Status condition not limited by gender." (Attract, Cute Charm, Destiny Knot) */
+  infatuationIgnoresGender: true,
+} as const;
+
+/** Terrain set by each terrain ability. */
+export const SURGE_TERRAIN: Record<string, string> = {
+  'Electric Surge': 'Electric',
+  'Grassy Surge': 'Grassy',
+  'Misty Surge': 'Misty',
+  'Psychic Surge': 'Psychic',
+};

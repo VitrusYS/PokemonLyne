@@ -2,6 +2,7 @@ import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NA
 import { switchEntry } from './battleEffects';
 import { eatBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
 import { absorbMove, rattled } from './abilityTriggers';
+import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
 import { itemsAfterHit } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
@@ -140,14 +141,33 @@ export function switchOut(
     ) {
       const [kind, rock] = weather[source.ability];
       b.weather = kind;
-      b.effectTurns = { ...b.effectTurns, weather: source.item === rock ? 8 : 5 };
-      event('action', `${source.ability}: ${kind}, ${b.effectTurns.weather} turns.`);
+      if (RNB_RULES.permanentAbilityWeather) {
+        const { weather: _, ...rest } = b.effectTurns ?? {};
+        b.effectTurns = rest;
+        event('action', `${source.ability}: ${kind} for good (weather abilities set permanent weather in Run & Bun).`);
+      } else {
+        b.effectTurns = { ...b.effectTurns, weather: source.item === rock ? 8 : 5 };
+        event('action', `${source.ability}: ${kind}, ${b.effectTurns.weather} turns.`);
+      }
+    }
+    if (SURGE_TERRAIN[source.ability]) {
+      const terrain = SURGE_TERRAIN[source.ability];
+      b.terrain = terrain;
+      if (RNB_RULES.permanentAbilityTerrain) {
+        const { terrain: _, ...rest } = b.effectTurns ?? {};
+        b.effectTurns = rest;
+        event('action', `${source.ability}: ${terrain} Terrain for good (terrain abilities set permanent terrain in Run & Bun).`);
+      } else {
+        b.effectTurns = { ...b.effectTurns, terrain: source.item === 'Terrain Extender' ? 8 : 5 };
+        event('action', `${source.ability}: ${terrain} Terrain, ${b.effectTurns.terrain} turns.`);
+      }
     }
     if (
       ![
         'Intimidate',
         'Download',
         ...Object.keys(weather),
+        ...Object.keys(SURGE_TERRAIN),
         'Regenerator',
         'Natural Cure',
         'Levitate',

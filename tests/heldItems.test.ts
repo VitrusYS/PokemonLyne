@@ -59,12 +59,12 @@ test('an Air Balloon pops when its holder is hit', () => {
   assert.match(texts(r), /Air Balloon/);
 });
 
-test('pinch berries: Iapapa heals a third at a quarter HP; Salac raises Speed', () => {
+test('pinch berries: Iapapa heals half (Run & Bun) at a quarter HP; Salac raises Speed', () => {
   const b = battle(mon('Machop', { moves: ['Karate Chop'] }), mon('Zigzagoon', { item: 'Iapapa Berry', hp: 90, moves: ['Splash'] }));
   const r = turn(b, act('Karate Chop', 'min'), act('Splash'));
   const foe = r.battle.foes[0];
   assert.equal(foe.item, '', texts(r));
-  assert.match(texts(r), /Iapapa Berry: \+37 HP/);
+  assert.match(texts(r), /Iapapa Berry: \+56 HP \(6 → 62 \/ 113\)/);
   assert.ok(foe.hp > 25, texts(r));
   const salac = battle(mon('Pidgey', { moves: ['Tackle'] }), mon('Snorlax', { item: 'Salac Berry', hp: 26, moves: ['Splash'] }));
   const s = turn(salac, act('Tackle', 'min'), act('Splash'));
