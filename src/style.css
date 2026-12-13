@@ -128,6 +128,7 @@ kbd{font-size:11px;color:var(--muted)}
 .encounter-group[data-kind=walk]{background:#2f5a34}
 .encounter-group[data-kind=fish]{background:#3f7f9c}
 .encounter-group[data-kind=surf]{background:#23406e}
+.encounter-group[data-kind=dive]{background:#1c2f52}
 .encounter-group[data-kind=special]{background:#555b57}
 .encounter-group[data-locked] .sprite{opacity:.65}
 .event-row .death-marks{position:absolute;left:12px;right:12px;bottom:6px;margin:0;background:inherit}

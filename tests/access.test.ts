@@ -43,3 +43,12 @@ test('areas with only Surf encounters have nothing open before Norman', () => {
   assert.equal(hasOpenEncounters(surfOnly, run, order), false);
   assert.equal(hasOpenEncounters({ ...surfOnly, specials: [{}] }, run, order), true);
 });
+
+test('R&B Pokémon Locations: Dive’s underwater encounters on Routes 124 and 126 open after Tate & Liza', async () => {
+  const { default: routes } = await import('../src/data/routes.json', { with: { type: 'json' } });
+  const under = (name: string) => (routes as any).areas.find((a: any) => a.name === name).methods.find((m: any) => m.id === 'underwater');
+  assert.deepEqual(under('Route 124').slots.map((s: any) => [s.species, s.minLevel, s.weight]), [['Armaldo', 75, 30], ['Armaldo', 75, 30], ['Cradily', 75, 20], ['Kabutops', 75, 10], ['Dhelmise', 75, 10]]);
+  assert.deepEqual(under('Route 126').slots.map((s: any) => s.species), ['Cradily', 'Cradily', 'Armaldo', 'Omastar', 'Dhelmise']);
+  assert.equal(methodAccess('underwater', emptyRun(), order).open, false);
+  assert.deepEqual(methodAccess('underwater', { ...emptyRun(), wins: { [METHOD_RULES.underwater.trainerId]: 1 } }, order), { open: true, how: 'badge' });
+});

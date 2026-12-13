@@ -1,10 +1,12 @@
 // Which encounter methods the player can use yet. Field moves open with the gym badge that allows them
-// outside battle. In Run & Bun only Surf is gated (after Norman); land, fishing (one rod, from the
-// start), Rock Smash and gifts are always open. The player can open a method early by hand.
+// outside battle. In Run & Bun Surf is gated (after Norman) and Dive's underwater encounters after
+// Tate & Liza (an HM works with the HM plus its badge; Dive needs the Mind Badge); land, fishing (one
+// rod, from the start), Rock Smash and gifts are always open. The player can open a method early by hand.
 
 export type MethodRule = { trainerId: string; leader: string };
 export const METHOD_RULES: Record<string, MethodRule> = {
   surf: { trainerId: 'norman:petalburggym:leadernorman', leader: 'Norman' },
+  underwater: { trainerId: 'tate-liza:mossdeepgym:leaderliza', leader: 'Tate & Liza' },
 };
 
 type RunLike = { cursor: number; wins: Record<string, number>; enabledMethods?: Record<string, boolean> };
