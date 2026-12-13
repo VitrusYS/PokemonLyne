@@ -95,6 +95,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'stockpile',
     'roost',
     'choiceMove',
+    'chargingMove',
     'imprisoning',
     'previousMove',
     'calledBy',

@@ -17,6 +17,7 @@ import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalo
 import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark,Result,safePokemon,SpeedOrderLine} from './calculator';
 import {GenderSign,Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
 import {volatileEffects} from './volatileEffects';
+import {outOfReach} from './chargeMoves';
 
 /** Lowest and highest confusion self-hit damage, when the Pokémon is confused and it can be calculated. */
 function selfHitRange(battle,side) {
@@ -187,6 +188,7 @@ export function liveBadges(battle,side) {
   if(mon.imprisoning)badges.push({text:'Imprison',tone:'good'});
   if(mon.transformed)badges.push({text:`Transformed · ${mon.transformed.species}`});
   if(mon.choiceMove)badges.push({text:`Locked · ${mon.choiceMove}`});
+  if(mon.chargingMove)badges.push({text:outOfReach(mon)?`${mon.chargingMove} · out of reach`:`Charging · ${mon.chargingMove}`});
   badges.push(...volatileEffects(mon.volatileStatus).map(x=>x.text==='Substitute'&&mon.substituteHp?{...x,text:`Substitute · ${mon.substituteHp} HP`}:x));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
   for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind'],['isSafeguard','Safeguard'],['isMist','Mist'],['isLuckyChant','Lucky Chant']])

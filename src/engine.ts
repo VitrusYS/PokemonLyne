@@ -101,6 +101,8 @@ export type Mon = {
   /** Roost used this turn by a Flying type: the types to give back when the turn ends. */
   roost?: { types?: string[] };
   choiceMove?: string;
+  /** Two-turn move charged last action (Solar Beam, Fly…); it is released on the next one. Planned turns only. */
+  chargingMove?: string;
   firstTurn?: boolean;
   previousMove?: string;
   /** The move a calling move (Sleep Talk, Metronome…) turned into, valid while previousMove is `via`. */

@@ -1,4 +1,4 @@
-import { ACUPRESSURE_STATS, acupressure, statusAction } from './statusActions';
+import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './statusActions';
 import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
@@ -11,6 +11,7 @@ import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
 import { damageSubstitute, hitsSubstitute } from './substitute';
 import { whiteHerb } from './heldItems';
+import { chargeBoost, chargeText, chargingOf, endCharge, isChargeMove, reachCheck, skipsCharge } from './chargeMoves';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
 import { forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
@@ -146,11 +147,11 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
 }
 
 /** Damage with the move's base power raised by half (Me First). */
-function boostedDamage(b: Battle, user: Mon, side: TurnSide, move: string, critical: boolean) {
-  const base = generation(b.mode).moves.get(move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.basePower ?? 0;
+function boostedDamage(b: Battle, user: Mon, side: TurnSide, move: string, critical: boolean, factor = 1.5) {
+  const base = user.moveEdits?.[move]?.basePower ?? generation(b.mode).moves.get(move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.basePower ?? 0;
   if (!base) return damage(b, side, move, critical);
   const edits = user.moveEdits;
-  user.moveEdits = { ...edits, [move]: { ...edits?.[move], basePower: Math.floor(base * 1.5) } };
+  user.moveEdits = { ...edits, [move]: { ...edits?.[move], basePower: Math.floor(base * factor) } };
   try {
     return damage(b, side, move, critical);
   } finally {
@@ -292,6 +293,17 @@ export function resolveTurn(
         'The starting position contains a fainted Pokémon. Choose its replacement first.',
       );
     for (const side of ['player', 'foe'] as TurnSide[]) pinchBerry(side);
+    // A Pokémon that charged a two-turn move last turn must release it now.
+    const chargingAtStart: Partial<Record<TurnSide, string>> = {};
+    for (const side of ['player', 'foe'] as TurnSide[]) {
+      const charging = chargingOf(mon(side));
+      if (!charging) continue;
+      mon(side).chargingMove = chargingAtStart[side] = charging;
+      const chosen = input[side];
+      if (chosen.outcome === 'skip' || (chosen.move === charging && chosen.outcome !== 'switch')) continue;
+      event('note', `${name(side)} must finish ${charging}: it can't choose another action.`);
+      input = { ...input, [side]: { ...chosen, move: charging, outcome: chosen.outcome === 'switch' ? 'max' : chosen.outcome } };
+    }
     const order = turnOrder(b, input, tools);
     if ('error' in order) return fail(order.error);
     const { first, priorities } = order;
@@ -458,12 +470,14 @@ export function resolveTurn(
       const streak = protectStreak(mon(side));
       const ownPrevious = mon(side).previousMove;
       const chosenMove = a.move;
+      const releasing = !instructed && mon(side).chargingMove === a.move;
       mon(side).previousMove = a.move;
       delete mon(side).calledBy;
       // The game locks a Choice holder into the move it chose once that move runs, hit or miss.
       if (chosenMove !== 'Struggle' && !mon(side).choiceMove && choiceLocks(mon(side))) mon(side).choiceMove = chosenMove;
       const slot = mon(side).moves.indexOf(a.move);
-      if (mon(side).pp && slot >= 0)
+      // The second turn of a two-turn move spends no PP.
+      if (mon(side).pp && slot >= 0 && !releasing)
         mon(side).pp![slot] = Math.max(
           0,
           mon(side).pp![slot] - (mon(target).ability === 'Pressure' ? 2 : 1),
@@ -517,6 +531,23 @@ export function resolveTurn(
         event('note', `${name(side)}'s ${a.move} can't be a critical hit: Lucky Chant.`);
         a = { ...a, critical: false };
       }
+      if (releasing) endCharge(mon(side));
+      else if (isChargeMove(a.move) && a.outcome !== 'manual') {
+        const skip = skipsCharge(b, mon(side), a.move);
+        const boost = chargeBoost(a.move);
+        const raised = boost ? applyBoosts(b, mon(side), mon(side), boost, false, side === 'player' ? 'playerSide' : 'foeSide') : [];
+        const extra = raised.length ? ` · ${raised.join(' · ')}` : '';
+        if (!skip) {
+          mon(side).chargingMove = a.move;
+          event('action', `${name(side)} uses ${a.move} · ${name(side)} ${chargeText(a.move)}${extra}; it strikes next turn.`);
+          return;
+        }
+        if (skip === 'Power Herb') {
+          mon(side).previousItem = mon(side).item;
+          mon(side).item = '';
+        }
+        event('action', `${name(side)} ${chargeText(a.move)}${extra} · ${skip === 'Power Herb' ? 'its Power Herb is used up' : 'in the sunlight'}: ${a.move} strikes at once.`);
+      }
       if (guardOf(a.move)) {
         const used = useGuard(tools, side, a, streak, side !== first, wasFirstTurn);
         if (used.guard) guards[side] = used.guard;
@@ -529,6 +560,12 @@ export function resolveTurn(
       }
       if (a.outcome !== 'manual' && guardBlocks(b, guards[target], mon(side), a.move, priorities[side])) {
         blockedMove(b, tools, side, a.move, guards[target]!).forEach((text) => event('action', text + '.'));
+        selfKO(side, a.move, false);
+        return;
+      }
+      const reach = a.outcome === 'manual' ? {} : reachCheck(mon(side), mon(target), a.move);
+      if (reach.misses) {
+        event('action', `${name(side)} uses ${a.move} · it misses: ${reach.misses}.`);
         selfKO(side, a.move, false);
         return;
       }
@@ -580,7 +617,10 @@ export function resolveTurn(
         }
         amount = Math.max(1, Math.floor(hit.amount * counter.factor));
       } else {
-        const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical) : damage(b, side, a.move, a.critical);
+        const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical)
+          : (reach.factor ?? 1) > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, reach.factor)
+          : damage(b, side, a.move, a.critical);
+        if ((reach.factor ?? 1) > 1) event('note', `${a.move} hits ${name(target)} out of reach with ${reach.factor}× power.`);
         if (r.error) return fail(r.error);
         moveType = r.type;
         if (r.category === 'Status') {
@@ -706,6 +746,14 @@ export function resolveTurn(
       const stop = act(side, input[side]);
       if (stop) return stop;
       for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
+    }
+    for (const side of ['player', 'foe'] as TurnSide[]) {
+      // It couldn't release the move (asleep, flinched, paralyzed…): the charge is lost.
+      const charged = chargingAtStart[side];
+      if (charged && mon(side).chargingMove === charged) {
+        endCharge(mon(side));
+        if (hp(side) > 0) event('note', `${name(side)} lost its ${charged} charge.`);
+      }
     }
     const residual = resolveEndTurn(b);
     events.push(...residual.events);
