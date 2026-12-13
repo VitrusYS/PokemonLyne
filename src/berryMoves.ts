@@ -43,6 +43,14 @@ const NOTE_ONLY: Record<string, string> = {
 };
 
 export const isBerry = (item: string) => / Berry$/.test(item);
+/** Berries eaten at a quarter of max HP or less (half with Gluttony). */
+export const PINCH_BERRIES = [
+  ...Object.keys(FLAVOR_BERRIES),
+  ...Object.keys(STAT_BERRIES).filter((berry) => !['Kee Berry', 'Maranga Berry'].includes(berry)),
+  'Lansat Berry',
+  'Starf Berry',
+  'Micle Berry',
+];
 
 /** Why `m` can't eat its berry now, or ''. */
 function cantEat(m: Mon, opponent: Mon | undefined): string {

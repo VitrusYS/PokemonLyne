@@ -1,5 +1,7 @@
 import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
 import { switchEntry } from './battleEffects';
+import { eatBerry, PINCH_BERRIES } from './berryMoves';
+import { itemsAfterHit } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
 import { generation, pokemon, type Battle, type Mon } from './engine';
@@ -44,11 +46,22 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
     if (mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return 0;
     return item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : 10;
   };
-  /** Sitrus/Oran Berry: eaten as soon as the holder is at half HP or less. */
+  /**
+   * Sitrus/Oran Berry: eaten as soon as the holder is at half HP or less. Flavor and stat berries
+   * (Iapapa, Salac, …) at a quarter or less, half with Gluttony.
+   */
   const pinchBerry = (side: TurnSide) => {
     const item = mon(side).item;
+    if (hp(side) <= 0) return;
+    if (PINCH_BERRIES.includes(item)) {
+      const other: TurnSide = side === 'player' ? 'foe' : 'player';
+      const unnerved = mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve';
+      const limit = maxHP(side) / (mon(side).ability === 'Gluttony' ? 2 : 4);
+      if (holdsItem(side) && !unnerved && hp(side) <= limit) event('recovery', eatBerry(getB(), mon(side), mon(other)) + '.');
+      return;
+    }
     const gain = berryHeal(side);
-    if (!gain || hp(side) <= 0 || hp(side) > maxHP(side) / 2) return;
+    if (!gain || hp(side) > maxHP(side) / 2) return;
     mon(side).previousItem = item;
     mon(side).item = '';
     heal(side, gain, `${item} consumed`);
@@ -191,9 +204,11 @@ export function afterHit(
     landed?: number;
     /** The hit went into a substitute: nothing reaches the target, only the user's own effects happen. */
     intoSubstitute?: boolean;
+    /** The move's type as the damage calculator resolved it; Gems, resist berries and the like use it. */
+    moveType?: string;
   },
 ) {
-  const { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem } = t;
+  const { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem, pinchBerry } = t;
   const { side, a, actual, first, flinched } = hit;
   const landed = hit.landed ?? 1;
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
@@ -240,28 +255,9 @@ export function afterHit(
       }
     }
   }
-  if (
-    hit.landed === undefined &&
-    !hit.intoSubstitute &&
-    hp(target) > 0 &&
-    hp(target) <= maxHP(target) / 2 &&
-    actual > 0 &&
-    !mon(target).itemSuppressed &&
-    !mon(target).healBlockTurnsRemaining &&
-    mon(target).ability !== 'Klutz' &&
-    mon(side).ability !== 'Unnerve'
-  ) {
-    const item = mon(target).item;
-    if (['Sitrus Berry', 'Oran Berry'].includes(item)) {
-      mon(target).previousItem = item;
-      mon(target).item = '';
-      heal(
-        target,
-        item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(target) / 4)) : 10,
-        `${item} consumed`,
-      );
-    }
-  }
+  if (actual > 0 && hit.moveType && a.outcome !== 'manual')
+    itemsAfterHit(b, t, { side, moveType: hit.moveType, category: data?.category ?? '', reachedTarget: !hit.intoSubstitute });
+  if (hit.landed === undefined && !hit.intoSubstitute && actual > 0) pinchBerry(target);
   const lose = (s: TurnSide, n: number, reason: string) => {
     const before = hp(s),
       loss = Math.min(before, Math.max(1, Math.floor(n)));

@@ -10,6 +10,7 @@ import { turnOrder } from './turnOrder';
 import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
 import { damageSubstitute, hitsSubstitute } from './substitute';
+import { whiteHerb } from './heldItems';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
 import { forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
@@ -563,6 +564,7 @@ export function resolveTurn(
       }
       let amount: number;
       let hits = 1;
+      let moveType = '';
       const counter = COUNTER_MOVES[a.move];
       if (a.outcome === 'manual') amount = a.manualDamage;
       else if (counter) {
@@ -580,6 +582,7 @@ export function resolveTurn(
       } else {
         const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical) : damage(b, side, a.move, a.critical);
         if (r.error) return fail(r.error);
+        moveType = r.type;
         if (r.category === 'Status') {
           const effect = a.move === 'Acupressure' ? acupressure(b, side, a.raisedStat) : statusAction(b, side, a.move, false, side !== first);
           if (effect) {
@@ -640,9 +643,9 @@ export function resolveTurn(
         const rest = perHit.slice(used);
         if (rest.length) {
           const landed = multiHit(side, target, a, rest.reduce((x, y) => x + y, 0), rest.length, minimumHP, moveData!.name);
-          afterHit(b, tools, warnings, { side, a, actual: dealt + landed.dealt, first, flinched, landed: used + landed.landed });
+          afterHit(b, tools, warnings, { side, a, actual: dealt + landed.dealt, first, flinched, landed: used + landed.landed , moveType });
           destinyBond(side, before, a.move);
-        } else afterHit(b, tools, warnings, { side, a, actual: dealt, first, flinched, intoSubstitute: true });
+        } else afterHit(b, tools, warnings, { side, a, actual: dealt, first, flinched, intoSubstitute: true , moveType });
         selfKO(side, a.move, true);
         if (selfSwitches(a.move)) pivot(side, a);
         return;
@@ -651,7 +654,7 @@ export function resolveTurn(
         const landed = multiHit(side, target, a, amount, hits, minimumHP, moveData.name);
         if (landed.dealt > 0) taken[target] = { amount: landed.dealt, category: moveData.category };
         if (guards[target] === 'Endure' && hp(target) === 1 && landed.dealt) event('action', `${name(target)} endures the hit.`);
-        afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed });
+        afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed , moveType });
         selfKO(side, a.move, landed.dealt > 0);
         destinyBond(side, before, a.move);
         return;
@@ -693,7 +696,7 @@ export function resolveTurn(
         mon(side).volatileStatus = ((mon(side).volatileStatus ?? 0) | MUST_RECHARGE) >>> 0;
         event('action', `${name(side)} must recharge next turn.`);
       }
-      afterHit(b, tools, warnings, { side, a, actual, first, flinched });
+      afterHit(b, tools, warnings, { side, a, actual, first, flinched , moveType });
       selfKO(side, a.move, amount > 0);
       destinyBond(side, before, a.move);
       if (amount > 0 && selfSwitches(a.move)) pivot(side, a);
@@ -702,6 +705,7 @@ export function resolveTurn(
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) {
       const stop = act(side, input[side]);
       if (stop) return stop;
+      for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
     }
     const residual = resolveEndTurn(b);
     events.push(...residual.events);
