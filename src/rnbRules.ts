@@ -10,7 +10,23 @@ export const RNB_RULES = {
   confusionBerryHeal: 1 / 2,
   /** "Infatuation: Status condition not limited by gender." (Attract, Cute Charm, Destiny Knot) */
   infatuationIgnoresGender: true,
+  /** "Gale Wings: Will always boost the priority of Flying-type moves, regardless of HP." */
+  galeWingsAnyHP: true,
+  /** Move Changes sheet: "Destiny Bond: Can be used multiple times without fail." */
+  destinyBondRepeats: true,
 } as const;
+
+/** Move Changes sheet: secondary-effect chances (%) that differ from Gen 8, by move id. */
+export const RNB_SECONDARY_CHANCE: Record<string, number> = {
+  chargebeam: 100,
+  leaftornado: 30,
+  mirrorshot: 20,
+  mudbomb: 20,
+  nightdaze: 30,
+  octazooka: 30,
+  rocksmash: 100,
+  smog: 100,
+};
 
 /** Terrain set by each terrain ability. */
 export const SURGE_TERRAIN: Record<string, string> = {

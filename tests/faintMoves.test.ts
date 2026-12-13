@@ -34,13 +34,13 @@ test('Destiny Bond takes the attacker down when it knocks the user out before th
   assert.ok(hp(late.battle, late.battle.team[0]) > 0);
 });
 
-test('Destiny Bond: using it sets the bond, and it fails twice in a row', () => {
+test('Destiny Bond: using it sets the bond, and in Run & Bun it works twice in a row', () => {
   const b = battle(mon('Zigzagoon'), mon('Duskull', { moves: ['Destiny Bond'] }));
   assert.match(statusAction(b, 'foe', 'Destiny Bond')![0], /Destiny Bond · if a move knocks it out/);
   assert.ok(b.foes[0].volatileStatus! & DESTINY_BOND_BIT);
   b.foes[0].previousMove = 'Destiny Bond';
-  assert.deepEqual(statusAction(b, 'foe', 'Destiny Bond'), ['Destiny Bond failed: it fails twice in a row']);
-  assert.ok(repeatEffectOptions(b)['knownFailure:Destiny Bond']);
+  assert.match(statusAction(b, 'foe', 'Destiny Bond')![0], /Destiny Bond · if a move knocks it out/);
+  assert.ok(!repeatEffectOptions(b)['knownFailure:Destiny Bond']);
 });
 
 test('Perish Song: count 3, 2, 1, 0 at the end of each turn, then both faint; Soundproof and switching escape it', () => {

@@ -110,7 +110,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (known('terrain') && b.terrain) failed.push(`${b.terrain} Terrain`);
   if (user?.ingrained) failed.push('Ingrain');
   if (enemySide?.wishTurns) failed.push('Wish');
-  if (user?.previousMove === 'Destiny Bond') failed.push('Destiny Bond');
+  if (user?.previousMove === 'Destiny Bond' && !(b.mode === 'rnb' && RNB_RULES.destinyBondRepeats)) failed.push('Destiny Bond');
   if (user?.imprisoning) failed.push('Imprison');
   if (user?.transformed || target?.transformed) failed.push('Transform');
   if (user?.moves.includes('Mirror Move') && !mirrorMoveChoices(b, 'foe').length) failed.push('Mirror Move');

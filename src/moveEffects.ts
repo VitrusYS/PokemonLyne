@@ -1,5 +1,6 @@
 import catalog from './data/move-effects.json';
 import { generation } from './engine';
+import { RNB_SECONDARY_CHANCE } from './rnbRules';
 
 export type MoveEffect = {
   category?: string;
@@ -30,7 +31,10 @@ export type MoveEffect = {
   ohko?: boolean | string;
   scripted?: boolean;
 };
-const records: Record<string, MoveEffect> = catalog.moves;
+const records: Record<string, MoveEffect> = { ...(catalog.moves as Record<string, MoveEffect>) };
+// Run & Bun's changed secondary-effect chances (Move Changes sheet).
+for (const [id, chance] of Object.entries(RNB_SECONDARY_CHANCE))
+  if (records[id]?.secondary) records[id] = { ...records[id], secondary: { ...records[id].secondary, chance } };
 export const moveEffects = (name: string) => records[name.toLowerCase().replace(/[^a-z0-9]/g, '')];
 export const secondaryEffects = (effect?: MoveEffect) =>
   effect?.secondaries ?? (effect?.secondary ? [effect.secondary] : []);

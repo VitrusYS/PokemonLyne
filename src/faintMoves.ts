@@ -3,6 +3,7 @@
 // status2 bits, so a bond or trap read from Live works in planned turns too.
 import { type Battle, type Mon, pokemon } from './engine';
 import ppData from './data/move-pp.json';
+import { RNB_RULES } from './rnbRules';
 
 /** Base PP; PP Ups can't be seen, so restored PP never drops below what the Pokémon has. */
 const basePp = (move: string) => (ppData as Record<string, number>)[move.toLowerCase().replace(/[^a-z0-9]/g, '')] ?? 0;
@@ -23,8 +24,8 @@ export function faintMoveAction(b: Battle, side: Side, move: string): string[] |
   const ownSide = side === 'player' ? 'playerSide' : 'foeSide';
   switch (move) {
     case 'Destiny Bond':
-      // From Gen 7 on it fails when used twice in a row.
-      if (own.previousMove === 'Destiny Bond') return ['Destiny Bond failed: it fails twice in a row'];
+      // From Gen 7 on it fails when used twice in a row; Run & Bun lets it repeat (Move Changes).
+      if (own.previousMove === 'Destiny Bond' && !(b.mode === 'rnb' && RNB_RULES.destinyBondRepeats)) return ['Destiny Bond failed: it fails twice in a row'];
       set(own, DESTINY_BOND_BIT, true);
       return [`${name(own)}: Destiny Bond · if a move knocks it out before it moves again, the attacker faints too`];
     case 'Perish Song': {

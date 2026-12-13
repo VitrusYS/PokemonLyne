@@ -5,6 +5,7 @@ import { escapeBlocked } from './faintMoves';
 import { battleSpeeds, generation, moveRestriction, pokemon, type Battle, type Mon } from './engine';
 import type { TurnInput, TurnSide } from './turns';
 import type { TurnTools } from './turnSteps';
+import { RNB_RULES } from './rnbRules';
 
 export function priorityFor(b: Battle, mon: Mon, move: string): number {
   const gen = generation(b.mode),
@@ -27,7 +28,8 @@ export function priorityFor(b: Battle, mon: Mon, move: string): number {
   };
   let priority = (gen.num >= 5 ? negative[move] : undefined) ?? data.priority ?? 0;
   if (mon.ability === 'Prankster' && data.category === 'Status') priority++;
-  if (mon.ability === 'Gale Wings' && data.type === 'Flying' && (gen.num === 6 || mon.hp === 100))
+  // Run & Bun: Gale Wings works at any HP (Mechanic Changes); Gen 7+ needs full HP.
+  if (mon.ability === 'Gale Wings' && data.type === 'Flying' && (gen.num === 6 || mon.hp === 100 || (b.mode === 'rnb' && RNB_RULES.galeWingsAnyHP)))
     priority++;
   if (
     mon.ability === 'Triage' &&

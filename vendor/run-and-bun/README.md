@@ -9,3 +9,5 @@ Local adaptation (2026-10-01): toxic residual estimates round max HP /16 before 
 Local AI adaptation (2026-10-01): optional `knownFailure:<move>` inputs apply the existing bad-move score to verified duplicate effects before move-specific incentives. The adapter supplies known live/calculator conditions; legal move selection remains intact. Toxic Spikes application field is mapped to the upstream `tspikes` field. Other upstream model gaps remain documented.
 
 Two AI-only upstream changes were imported from commit [`0b800cf85c141ba4c132f7766258caccea29d307`](https://github.com/SylmarDev/syl-rnb-calc/commit/0b800cf85c141ba4c132f7766258caccea29d307): Zap Cannon joins the paralysis scoring group, and its group's invalid-paralysis penalty changes from −40 to −20. The rest of the runtime remains at the original pin with the local adaptations listed above. This is model compatibility, not proof of exact ROM AI parity.
+
+Local R&B adaptation (2026-12-14): Gale Wings raises the priority of Flying moves at any HP (gen789.ts), as Run & Bun's Mechanic Changes document says.

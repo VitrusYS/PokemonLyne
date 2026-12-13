@@ -6,6 +6,7 @@ import * as rnb from '../vendor/run-and-bun/src/adaptable';
 import { Generations as RnbGenerations } from '../vendor/run-and-bun/src/data';
 import { getFinalSpeed as rnbSpeed } from '../vendor/run-and-bun/src/mechanics/util';
 import { getFinalSpeed as standardSpeed } from '@smogon/calc/dist/mechanics/util';
+import { RNB_RULES } from './rnbRules';
 
 export const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const;
 export type Stat = (typeof STATS)[number];
@@ -660,7 +661,7 @@ export function moveOrder(b: Battle, playerMove: string, foeMove: string): strin
       if (!data) throw Error();
       let n = data.priority || 0;
       if (m.ability === 'Prankster' && data.category === 'Status') n++;
-      if (m.ability === 'Gale Wings' && data.type === 'Flying' && (gen.num === 6 || m.hp === 100))
+      if (m.ability === 'Gale Wings' && data.type === 'Flying' && (gen.num === 6 || m.hp === 100 || (b.mode === 'rnb' && RNB_RULES.galeWingsAnyHP)))
         n++;
       if (
         m.ability === 'Triage' &&
