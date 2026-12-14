@@ -71,3 +71,20 @@ export function fieldMoveAction(b: Battle, side: Side, move: string): string[] |
   }
   return undefined;
 }
+
+/** Moves that break the target side's screens before they hit (not when the target is immune to them). */
+export const SCREEN_BREAKERS = ['Brick Break', 'Psychic Fangs'];
+/** Removes Reflect, Light Screen and Aurora Veil from one side; returns the names of the screens broken. */
+export function breakScreens(b: Battle, targetSide: Side): string[] {
+  const key = targetSide === 'player' ? 'playerSide' : 'foeSide';
+  const s = { ...(b as any)[key] };
+  const broken: string[] = [];
+  for (const [field, label] of [['isReflect', 'Reflect'], ['isLightScreen', 'Light Screen'], ['isAuroraVeil', 'Aurora Veil']]) {
+    if (!s[field]) continue;
+    s[field] = false;
+    if (b.effectTurns) delete b.effectTurns[`${key}.${field}`];
+    broken.push(label);
+  }
+  (b as any)[key] = s;
+  return broken;
+}

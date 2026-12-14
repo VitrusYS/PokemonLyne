@@ -7,7 +7,7 @@ import { CONFUSION_BITS } from './actionChance';
 import { FOCUS_ENERGY_BIT } from './changeMoves';
 import { ESCAPE_BIT } from './faintMoves';
 import { applyBoosts } from './statusActions';
-import type { Battle, Mon } from './engine';
+import { generation, type Battle, type Mon } from './engine';
 
 type Side = 'player' | 'foe';
 const name = (m: Mon) => m.nickname || m.species;
@@ -133,4 +133,18 @@ export function applyBaton(b: Battle, side: Side, passed: ReturnType<typeof bato
   ].filter(Boolean);
   const all = [...changes, ...extras];
   return `${name(m)} receives ${all.length ? all.join(', ') : 'no stat changes'} · Baton Pass`;
+}
+
+/**
+ * The battle as Pursuit sees it when `target`'s side switches out: the Pursuit user's move has double
+ * power and hits the Pokémon that is leaving, before the switch (turnOrder/resolveTurn do the same).
+ */
+export function pursuitOnSwitch(b: Battle, user: 'player' | 'foe' = 'foe'): Battle {
+  const roster = user === 'player' ? b.team : b.foes;
+  const index = user === 'player' ? b.active : b.opponent;
+  const m = roster[index];
+  const base = m?.moveEdits?.Pursuit?.basePower ?? generation(b.mode).moves.get('pursuit' as any)?.basePower ?? 40;
+  const doubled = { ...m, moveEdits: { ...m?.moveEdits, Pursuit: { ...m?.moveEdits?.Pursuit, basePower: base * 2 } } };
+  const next = roster.map((x, i) => (i === index ? doubled : x));
+  return user === 'player' ? { ...b, team: next } : { ...b, foes: next };
 }

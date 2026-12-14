@@ -91,6 +91,15 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
       ['Quick Claw', 'Custap Berry', 'Lagging Tail', 'Full Incense'].includes(mon(s).item) ||
       ['Stall', 'Quick Draw', 'Mycelium Might'].includes(mon(s).ability),
   );
+  // Pursuit strikes a Pokémon that is switching out before it leaves, whatever the order.
+  const pursuer = sides.find((s) => {
+    const other: TurnSide = s === 'player' ? 'foe' : 'player';
+    return input[s].move === 'Pursuit' && !['skip', 'switch'].includes(input[s].outcome) && input[other].outcome === 'switch';
+  });
+  if (pursuer) {
+    event('order', `${name(pursuer)}'s Pursuit strikes ${name(pursuer === 'player' ? 'foe' : 'player')} before it switches out.`);
+    return { first: pursuer, priorities };
+  }
   let first: TurnSide;
   if (input.first !== 'auto') {
     first = input.first;

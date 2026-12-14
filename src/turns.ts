@@ -11,7 +11,8 @@ import { turnOrder } from './turnOrder';
 import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
 import { damageSubstitute, hitsSubstitute } from './substitute';
-import { whiteHerb } from './heldItems';
+import { typeFactor, whiteHerb } from './heldItems';
+import { breakScreens, SCREEN_BREAKERS } from './fieldMoves';
 import { chargeBoost, chargeText, chargingOf, endCharge, isChargeMove, reachCheck, skipsCharge } from './chargeMoves';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
@@ -627,7 +628,18 @@ export function resolveTurn(
         }
         amount = Math.max(1, Math.floor(hit.amount * counter.factor));
       } else {
+        if (SCREEN_BREAKERS.includes(a.move)) {
+          const type = mon(side).moveEdits?.[a.move]?.type ?? generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.type ?? '';
+          if (typeFactor(b, mon(side), mon(target), type) > 0) {
+            const broken = breakScreens(b, target);
+            if (broken.length) event('action', `${name(side)}'s ${a.move} breaks ${name(target)}'s side's ${broken.join(' and ')}.`);
+          }
+        }
+        // Pursuit on a Pokémon that is switching out this turn (it hits before the switch): double power.
+        const pursuing = a.move === 'Pursuit' && input[target].outcome === 'switch' && side === first && !instructed;
+        if (pursuing) event('note', `Pursuit hits ${name(target)} as it switches out: double power.`);
         const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical)
+          : pursuing ? boostedDamage(b, mon(side), side, a.move, a.critical, 2)
           : (reach.factor ?? 1) > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, reach.factor)
           : damage(b, side, a.move, a.critical);
         if ((reach.factor ?? 1) > 1) event('note', `${a.move} hits ${name(target)} out of reach with ${reach.factor}× power.`);

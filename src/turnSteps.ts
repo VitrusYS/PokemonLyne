@@ -3,7 +3,7 @@ import { switchEntry } from './battleEffects';
 import { eatBerry, isBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
 import { absorbMove, onHitAbility } from './abilityTriggers';
 import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
-import { itemsAfterHit, knockOff } from './heldItems';
+import { incinerate, itemsAfterHit, knockOff } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
 import { generation, pokemon, type Battle, type Mon } from './engine';
@@ -314,6 +314,7 @@ export function afterHit(
   // Knock Off comes after the target's item reactions but before HP berries (expansion moveend order),
   // so a berry it knocks off isn't eaten.
   if (actual > 0 && !hit.intoSubstitute && a.move === 'Knock Off') knockOff(b, t, side);
+  if (actual > 0 && !hit.intoSubstitute && a.move === 'Incinerate' && hp(target) > 0) incinerate(t, side);
   if (hit.landed === undefined && !hit.intoSubstitute && actual > 0) pinchBerry(target);
   const lose = (s: TurnSide, n: number, reason: string) => {
     const before = hp(s),

@@ -10,7 +10,7 @@ import {WildPanel} from './wild-panel';
 import {residualDamage,switchEntry} from './battleEffects';
 import {planLanes,planOutcome} from './battleLine';
 import {describeAction} from './lines';
-import {benchOf,forcesSwitch,selfSwitches} from './switchMoves';
+import {benchOf,forcesSwitch,pursuitOnSwitch,selfSwitches} from './switchMoves';
 import {useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
@@ -251,9 +251,12 @@ function SwitchPreview({battle,index,crit,onClose}) {
   if(!entry)return null;
   const odds=aiOdds(battle);
   const rows=matchMoves(entry.battle,'foe',crit).filter(Boolean);
-  const likely=rows.filter(r=>r.name!=='Sucker Punch'&&(odds.find(o=>o.slot===r.slot)?.probability??0)>0);
+  const likely=rows.filter(r=>r.name!=='Sucker Punch'&&r.name!=='Pursuit'&&(odds.find(o=>o.slot===r.slot)?.probability??0)>0);
   const worst=likely.reduce((w,r)=>!w||r.maxPercent>w.maxPercent?r:w,null);
   const p=safePokemon(entry.battle.team[index]), hp=p?.originalCurHP??0, max=p?.maxHP()??1;
+  // Pursuit hits the Pokémon that is leaving, before the switch, with double power.
+  const outgoing=battle.team[battle.active], outName=outgoing?.nickname||outgoing?.species;
+  const pursuit=rows.some(r=>r.name==='Pursuit')?matchMoves(pursuitOnSwitch(battle),'foe',crit).find(r=>r?.name==='Pursuit'):null;
   return <section className="panel switch-preview">
     <header><h2>Switch to {name}</h2><button className="minimal" onClick={onClose}>Close</button></header>
     {entry.report.events.length>0&&<div className="badges">{entry.report.events.map(e=><span key={e} data-tone="bad">{e}</span>)}</div>}
@@ -262,7 +265,7 @@ function SwitchPreview({battle,index,crit,onClose}) {
     <div className="calc-columns">
       <div><h3>Enemy moves on {name}</h3>
         {rows.map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
-          <span>{row.name}<PriorityMark battle={entry.battle} side="foe" move={row.name}/></span>{row.name==='Sucker Punch'?<span className="muted">Fails on a switch</span>:<Result row={row}/>}
+          <span>{row.name}<PriorityMark battle={entry.battle} side="foe" move={row.name}/></span>{row.name==='Sucker Punch'?<span className="muted">Fails on a switch</span>:row.name==='Pursuit'&&pursuit?<span className="pursuit-hit"><span className="muted">Hits {outName} before the switch, double power</span><Result row={pursuit}/></span>:<Result row={row}/>}
           <span className="ai" title="Estimated AI move choice (decided before your switch)">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>
         </div>)}</div>
       <div><h3>{name} next turn</h3>
