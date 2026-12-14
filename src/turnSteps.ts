@@ -269,6 +269,13 @@ export function afterHit(
         event('action', `${name(target)} flinches.`);
       } else event('note', `${chance}% chance ${name(target)} flinches · not assumed.`);
     }
+    // Stench: 10% flinch on damaging moves (Serene Grace doesn't double it). Whether it adds to a move's own
+    // flinch chance differs between expansion versions (1.3.0: no, 1.6.0: yes), so that case is only noted.
+    if (source.ability === 'Stench' && data?.category !== 'Status') {
+      const blocker = ['Inner Focus', 'Shield Dust'].includes(mon(target).ability) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
+      if (!blocker && !flinch) event('note', `10% chance ${name(target)} flinches (Stench) · not assumed.`);
+      else if (!blocker) event('note', `Stench may add its own 10% flinch chance on top · unconfirmed for Run & Bun.`);
+    }
   }
   // Fell Stinger: +3 Attack when it knocks the target out (expansion, Gen 7+), not through a substitute.
   if (a.move === 'Fell Stinger' && actual > 0 && hp(target) === 0 && hp(side) > 0 && !hit.intoSubstitute)
@@ -286,7 +293,7 @@ export function afterHit(
         if (!onSelf && (shielded || hit.intoSubstitute)) continue;
         const what = sec.status ? `${name(target)} ${sec.status === 'slp' ? 'falls asleep' : 'gets ' + STATUS_NAMES[sec.status]}`
           : sec.boosts ? `${name(target)}'s ${Object.entries(sec.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
-          : sec.self?.boosts ? `${name(side)}'s ${Object.entries(sec.self.boosts).map(([k, v]) => `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`).join(', ')}`
+          : sec.self?.boosts ? `${name(side)}'s ${Object.entries(sec.self.boosts).map(([k, raw]) => { const v = raw * (source.ability === 'Simple' ? 2 : 1) * (source.ability === 'Contrary' ? -1 : 1); return `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`; }).join(', ')}`
           : sec.volatileStatus ? `${name(target)} gets ${sec.volatileStatus}` : '';
         if (!what) continue;
         if (chance < 100) { event('note', `${chance}% chance ${what} · not assumed.`); continue; }
@@ -304,15 +311,16 @@ export function afterHit(
   if (actual > 0 && a.outcome !== 'manual') onHitAbility(t, side, hit.moveType, data?.category ?? '', hit.intoSubstitute ? 0 : landed);
   if (actual > 0 && !hit.intoSubstitute && hp(target) > 0 && moveEffects(a.move)?.volatileStatus === 'partiallytrapped' && !mon(target).trappingTurnsRemaining) {
     // Binding moves last 4–5 turns at random (7 with Grip Claw), damaging at the end of all but the
-    // last; planned as the longer binding on your Pokémon and the shorter one on the opponent.
+    // last (expansion wrapTurns). A planned turn never assumes the short one: it lasts 5 until the
+    // player picks the early end (Assume.freed, see resolveEndTurn).
     const gripClaw = source.item === 'Grip Claw' && holdsItem(side);
-    const turns = gripClaw ? 7 : target === 'player' ? 5 : 4;
     Object.assign(mon(target), {
-      trappingTurnsRemaining: turns,
+      trappingTurnsRemaining: gripClaw ? 7 : 5,
       trappingMove: a.move,
       trappedBy: { id: source.id, band: source.item === 'Binding Band' && holdsItem(side) },
+      ...(gripClaw ? {} : { trappingUnsure: true }),
     });
-    event('action', `${name(target)} is trapped by ${a.move}: it can't switch out and loses ${source.item === 'Binding Band' && holdsItem(side) ? '1/6' : '1/8'} of its HP at the end of each turn while ${name(side)} stays in · ${gripClaw ? '7 turns (Grip Claw)' : `4 or 5 turns at random, planned as ${turns}`}.`);
+    event('action', `${name(target)} is trapped by ${a.move}: it can't switch out and loses ${source.item === 'Binding Band' && holdsItem(side) ? '1/6' : '1/8'} of its HP at the end of each turn while ${name(side)} stays in · ${gripClaw ? '7 turns (Grip Claw)' : '4 or 5 turns at random; the shorter one is never assumed'}.`);
   }
   if (actual > 0 && !hit.intoSubstitute && ['Bug Bite', 'Pluck'].includes(a.move)) {
     const stolen = stealBerry(b, source, mon(target));

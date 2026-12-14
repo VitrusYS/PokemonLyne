@@ -5,7 +5,7 @@ import {gen,keyOf} from '../catalog';
 import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
-import {critOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
+import {BINDING_SHORT_CHANCE,critOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {INFATUATION_BITS} from '../actionChance';
 
@@ -30,6 +30,13 @@ function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   }
   if(mon.status==='par')add('fullPara','Fully paralysed',FULL_PARA_CHANCE,`Paralysed · ${pct(FULL_PARA_CHANCE)} chance it can't move each turn.`);
   if((mon.volatileStatus??0)&INFATUATION_BITS)add('infatuated','Immobilised by love',INFATUATION_CHANCE,`Infatuated · ${pct(INFATUATION_CHANCE)} chance it can't move each turn.`);
+  // A binding move (Wrap, Whirlpool…): 4 or 5 turns; the short one is never assumed.
+  const held=mon.trappingTurnsRemaining;
+  if(held>0){
+    const what=`Trapped by ${mon.trappingMove||'a binding move'}`;
+    if(mon.trappingUnsure&&held===2)add('freed','Freed now',BINDING_SHORT_CHANCE,`${what} · lasts 4–5 turns · ${pct(BINDING_SHORT_CHANCE)} chance it ends at the end of this turn, 1 more turn at most.`);
+    else rows.push({key:'trapped',info:`${what} · ${mon.trappingUnsure?`lasts 4–5 turns · can't switch out for ${held} more turn${held===1?'':'s'} at most`:`can't switch out for ${held} more turn${held===1?'':'s'}`}.`,can:false});
+  }
   // A critical hit for the move picked this turn (R&B: 1/16, raised by Scope Lens, high-crit moves, Focus Energy…).
   const crit=move&&critOdds(battle,side,move);
   if(crit)add('crit','Critical hit',crit.chance,crit.chance>=1?`${move} lands a critical hit for sure (${crit.why}).`

@@ -1003,7 +1003,7 @@ export function resolveTurn(
     for (const side of ['player', 'foe'] as TurnSide[])
       if (b[sideKey(side)]?.retaliateTimer > 0) b[sideKey(side)] = { ...b[sideKey(side)], retaliateTimer: b[sideKey(side)].retaliateTimer - 1 };
     const aliveBeforeResidual = { player: hp('player') > 0, foe: hp('foe') > 0 };
-    const residual = resolveEndTurn(b);
+    const residual = resolveEndTurn(b, 'max', { player: input.player.assume, foe: input.foe.assume });
     events.push(...residual.events);
     warnings.push(...residual.warnings);
     b = residual.battle;

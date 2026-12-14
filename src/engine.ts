@@ -49,6 +49,8 @@ export type Mon = {
   confusionTurnsElapsed?: number;
   trappingTurnsRemaining?: number;
   trappingMove?: string;
+  /** Planned binding of unknown length (4 or 5 turns): planned as 5 until the player picks an early end. */
+  trappingUnsure?: boolean;
   /** Binding set in a planned turn: who holds it (it ends when that Pokémon leaves) and whether it has a Binding Band. */
   trappedBy?: { id: string; band: boolean };
   encoreTurnsRemaining?: number;

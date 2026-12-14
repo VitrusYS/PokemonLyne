@@ -25,8 +25,12 @@ export type Assume = {
   infatuated?: boolean;
   /** The move lands a critical hit (see critOdds). */
   crit?: boolean;
+  /** A binding of unknown length was the 4-turn one: it ends this turn. */
+  freed?: boolean;
 };
-export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit'] as const;
+export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed'] as const;
+/** A binding move's 4–5 turns: on its 4th end of turn the 4-turn binding (1 in 2) ends. */
+export const BINDING_SHORT_CHANCE = 0.5;
 
 export type SleepOdds = {
   /** Chance (0–1) it wakes up on this attempt to move. */

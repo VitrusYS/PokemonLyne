@@ -71,6 +71,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'trappingTurnsRemaining',
     'trappingMove',
     'trappedBy',
+    'trappingUnsure',
     'encoreTurnsRemaining',
     'encoreMove',
     'disableTurnsRemaining',

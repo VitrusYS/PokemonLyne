@@ -1,4 +1,5 @@
 import { type Battle, type Mon, battleSpeeds, clone, pokemon } from './engine';
+import { BINDING_SHORT_CHANCE, pct, type Assume } from './chanceOdds';
 import { fieldUnknown, grounded, residualDamage } from './battleEffects';
 import { inflict, statusBlocked } from './statusActions';
 import { bigRoot } from './recovery';
@@ -21,7 +22,7 @@ const TIMER_NAMES = {
 } as const;
 
 /** Deterministic residual projection. Unobserved counters are ranges, never invented facts. */
-export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
+export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', picks: Partial<Record<Side, Assume>> = {}) {
   const battle = clone(start),
     events: EndTurnEvent[] = [],
     warnings: string[] = [];
@@ -76,7 +77,17 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
       delete m.trappingTurnsRemaining;
       delete m.trappingMove;
       delete m.trappedBy;
+      delete m.trappingUnsure;
     }
+  }
+  // A binding of unknown length (4 or 5 turns) may end a turn early: never assumed, the player picks it.
+  for (const s of order) {
+    const m = mon(s);
+    if (!m.trappingUnsure || m.trappingTurnsRemaining !== 2 || !hp(s)) continue;
+    if (picks[s]?.freed) {
+      m.trappingTurnsRemaining = 1;
+      events.push({ phase: 'timer', text: `${label(s)}'s ${m.trappingMove || 'binding'} was the 4-turn one (chosen; ${pct(BINDING_SHORT_CHANCE)} chance).` });
+    } else events.push({ phase: 'timer', text: `${label(s)}'s ${m.trappingMove || 'binding'} may end now (${pct(BINDING_SHORT_CHANCE)}, if it was the 4-turn one) · not assumed.` });
   }
   // Hydration and Shed Skin act before poison and burn damage.
   for (const s of order) {
@@ -182,6 +193,7 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
           if (key === 'trappingTurnsRemaining') {
             delete m.trappingMove;
             delete m.trappedBy;
+            delete m.trappingUnsure;
           }
           if (key === 'encoreTurnsRemaining') delete m.encoreMove;
           if (key === 'disableTurnsRemaining') delete m.disabledMove;
