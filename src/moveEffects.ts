@@ -12,6 +12,8 @@ export type MoveEffect = {
   secondary?: MoveEffect | null;
   secondaries?: MoveEffect[];
   chance?: number;
+  /** Showdown crit ratio: 2 = one stage higher (expansion highCritRatio). */
+  critRatio?: number;
   recoil?: number[];
   drain?: number[];
   heal?: number[];

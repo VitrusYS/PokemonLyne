@@ -11,7 +11,7 @@ export const VERIFIED_TRAINERS = [
   'Team Aqua Grunt Petalburg Woods', 'Fisherman Elliot', 'Ruin Maniac Georgie', 'Tuber Chandler', 'Tuber Lola', 'Sailor Edmond',
   'Fisherman Bill', 'Tuber Ricky', 'Tuber Hailey', 'Camper Gavi', 'Team Aqua Grunt Museum #1', 'Team Aqua Grunt Museum #2',
   'Battle Girl Laura', 'Sailor Brenden', 'Battle Girl Lilith', 'Black Belt Cristian', 'Black Belt Takao', 'Battle Girl Jocelyn',
-  'Leader Brawly',
+  'Leader Brawly', 'Bug Catcher Lyle', 'Bug Maniac James',
 ];
 const GAPS = /isn't simulated|not simulated yet|not modeled/;
 

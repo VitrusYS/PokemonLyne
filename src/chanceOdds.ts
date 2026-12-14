@@ -1,7 +1,11 @@
 // Chances that decide whether a Pokémon acts, for planned turns. Nothing here is assumed: a
 // planned turn keeps the status going until its end is guaranteed, unless the player picks
 // the outcome. Run & Bun follows Gen 8 for these (Mechanic Changes: "assume Generation 8").
-import type { Mon } from './engine';
+import { generation, type Battle, type Mon } from './engine';
+import { moveEffects } from './moveEffects';
+import { RNB_RULES } from './rnbRules';
+import { FOCUS_ENERGY_BIT } from './changeMoves';
+import { MOLD_BREAKERS } from './abilityTriggers';
 import { CONFUSION_SELF_HIT, snapOutChance } from './actionChance';
 
 /** Sleep counter set by a sleep move (expansion, Gen 5+): 2–4, one less per attempt to move; it wakes and acts at 0. */
@@ -19,8 +23,10 @@ export type Assume = {
   selfHit?: boolean;
   fullPara?: boolean;
   infatuated?: boolean;
+  /** The move lands a critical hit (see critOdds). */
+  crit?: boolean;
 };
-export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated'] as const;
+export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit'] as const;
 
 export type SleepOdds = {
   /** Chance (0–1) it wakes up on this attempt to move. */
@@ -58,3 +64,37 @@ export function confusionOdds(mon: Pick<Mon, 'volatileStatus' | 'confusionTurnsE
 }
 
 export const pct = (p: number) => `${Math.round(p * 100)}%`;
+
+export type CritOdds = { chance: number; /** Stage 0–4, when a stage decides it. */ stage?: number; why: string };
+const holds = (m: Mon, item: string, b: Battle) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz' && !b.magicRoom;
+
+/**
+ * Chance (0–1) that a damaging move lands a critical hit, as expansion's CalcCritChanceStageArgs with
+ * Run & Bun's table (RNB_RULES.critChanceByStage). Undefined for status moves. A planned turn never
+ * assumes the crit; the player picks it.
+ */
+export function critOdds(b: Battle, side: 'player' | 'foe', move: string): CritOdds | undefined {
+  const user = side === 'player' ? b.team[b.active] : b.foes[b.opponent];
+  const target = side === 'player' ? b.foes[b.opponent] : b.team[b.active];
+  const data: any = generation(b.mode).moves.get(move.toLowerCase().replace(/[^a-z0-9]/g, '') as any);
+  if (!user || !target || !data || data.category === 'Status') return undefined;
+  const targetSide = side === 'player' ? b.foeSide : b.playerSide;
+  if ((targetSide as any)?.isLuckyChant) return { chance: 0, why: 'Lucky Chant stops critical hits' };
+  if (data.willCrit || user.laserFocusTurns || (user.ability === 'Merciless' && ['psn', 'tox'].includes(target.status)))
+    return { chance: 1, why: data.willCrit ? `${move} always lands a critical hit` : user.laserFocusTurns ? 'Laser Focus' : 'Merciless vs a poisoned target' };
+  if ((RNB_RULES.critBlockers as readonly string[]).includes(target.ability) && !MOLD_BREAKERS.includes(user.ability))
+    return { chance: 0, why: `${target.ability} stops critical hits` };
+  const why: string[] = [];
+  let stage = 0;
+  const add = (n: number, label: string) => { stage += n; why.push(label); };
+  if ((user.volatileStatus ?? 0) & FOCUS_ENERGY_BIT) add(2, 'Focus Energy');
+  const ratio = moveEffects(move)?.critRatio ?? 1;
+  if (ratio > 1) add(ratio - 1, `${move} is a high-crit move`);
+  if (holds(user, 'Scope Lens', b) || holds(user, 'Razor Claw', b)) add(1, user.item);
+  if (holds(user, 'Leek', b) && /^(Farfetch’d|Farfetch'd|Sirfetch’d|Sirfetch'd)/.test(user.species)) add(2, 'Leek');
+  if (holds(user, 'Lucky Punch', b) && user.species === 'Chansey') add(2, 'Lucky Punch');
+  if (user.ability === 'Super Luck') add(1, 'Super Luck');
+  const table = RNB_RULES.critChanceByStage;
+  stage = Math.min(stage, table.length - 1);
+  return { chance: table[stage], stage, why: why.join(', ') };
+}

@@ -13,3 +13,5 @@ Two AI-only upstream changes were imported from commit [`0b800cf85c141ba4c132f77
 Local R&B adaptation (2026-12-14): Gale Wings raises the priority of Flying moves at any HP (gen789.ts), as Run & Bun's Mechanic Changes document says.
 
 Local adaptation (2026-12-14): gen789.ts takes the action order from `overrides.turnOrder` ('first' / 'last') when the caller knows it (planned turns), instead of guessing it from the Speed stats; Payback, Bolt Beak, Fishious Rend and Analytic use it.
+
+Local adaptation (2026-12-14): Struggle is typeless (gen789.ts gives it the '???' type and skips Wonder Guard for it), as in Gen 5+ and pokeemerald-expansion, so it hits Ghost types and Shedinja without STAB.

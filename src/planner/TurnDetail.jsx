@@ -5,7 +5,7 @@ import {gen,keyOf} from '../catalog';
 import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
-import {confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
+import {critOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {INFATUATION_BITS} from '../actionChance';
 
@@ -13,7 +13,7 @@ import {INFATUATION_BITS} from '../actionChance';
  * Chances that decide whether this Pokémon acts. Nothing is assumed: the status goes on until
  * its end is certain, and the player can pick what happens this turn.
  */
-function ChanceChoices({mon,value={},onChange}) {
+function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   const rows=[];
   const add=(key,label,chance,info,can=true)=>rows.push({key,label,chance,info,can});
   const sleep=sleepOdds(mon);
@@ -30,6 +30,11 @@ function ChanceChoices({mon,value={},onChange}) {
   }
   if(mon.status==='par')add('fullPara','Fully paralysed',FULL_PARA_CHANCE,`Paralysed · ${pct(FULL_PARA_CHANCE)} chance it can't move each turn.`);
   if((mon.volatileStatus??0)&INFATUATION_BITS)add('infatuated','Immobilised by love',INFATUATION_CHANCE,`Infatuated · ${pct(INFATUATION_CHANCE)} chance it can't move each turn.`);
+  // A critical hit for the move picked this turn (R&B: 1/16, raised by Scope Lens, high-crit moves, Focus Energy…).
+  const crit=move&&critOdds(battle,side,move);
+  if(crit)add('crit','Critical hit',crit.chance,crit.chance>=1?`${move} lands a critical hit for sure (${crit.why}).`
+    :crit.chance<=0?`${move} can't land a critical hit (${crit.why}).`
+    :`${move} · critical hit chance 1 in ${Math.round(1/crit.chance)}${crit.why?` (${crit.why})`:''}.`,crit.chance>0&&crit.chance<1);
   if(!rows.length)return null;
   return <div className="turn-chances nodrag" aria-label="Chances this turn">
     {rows.map(r=><div key={r.key} className="turn-chance">
@@ -86,7 +91,7 @@ export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn,on
         {side==='foe' && <span className="odds" title="Chance the AI picks this move">{chance?Math.round(chance.probability*100)+'%':''}</span>}
       </li>;
     })}</ul>
-    <ChanceChoices mon={mon} value={picks.assume?.[side]} onChange={onAssume&&(v=>onAssume(side,v))}/>
+    <ChanceChoices battle={battle} side={side} mon={mon} move={picks[side]?.kind==='move'?mon.moves[picks[side].slot]:''} value={picks.assume?.[side]} onChange={onAssume&&(v=>onAssume(side,v))}/>
     {onPick && (()=>{const list=side==='player'?battle.team:battle.foes, active=side==='player'?battle.active:battle.opponent;
       const bench=list.map((m,i)=>[m,i]).filter(([m,i])=>i!==active&&m.hp>0);
       return bench.length>0 && <div className="turn-detail-switch nodrag"><span className="muted">{side==='player'?'Switch to':'They switch to'}</span>

@@ -17,6 +17,13 @@ export const RNB_RULES = {
   galeWingsAnyHP: true,
   /** Move Changes sheet: "Destiny Bond: Can be used multiple times without fail." */
   destinyBondRepeats: true,
+  /**
+   * "Critical hit chance: 1/16." — the base rate of expansion's Gen 6 table, so each crit stage gives
+   * 1/16, 1/8, 1/2, then always (sCriticalHitChance {16, 8, 2, 1, 1}).
+   */
+  critChanceByStage: [1 / 16, 1 / 8, 1 / 2, 1, 1],
+  /** "Magma Armor: Prevents critical-hits on top of it's existing effects." */
+  critBlockers: ['Battle Armor', 'Shell Armor', 'Magma Armor'],
 } as const;
 
 /** Move Changes sheet: secondary-effect chances (%) that differ from Gen 8, by move id. */

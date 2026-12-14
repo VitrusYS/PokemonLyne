@@ -236,6 +236,10 @@ export function calculateSMSSSV(
     type = attacker.teraType;
   }
 
+  // Local R&B adaptation: Struggle is typeless in Gen 5+ (expansion skips type effectiveness, STAB and
+  // Wonder Guard for MOVE_STRUGGLE), so it hits Ghost types and Wonder Guard.
+  if (move.named('Struggle')) type = '???';
+
   move.type = type;
 
   // FIXME: this is incorrect, should be move.flags.heal, not move.drain
@@ -321,7 +325,7 @@ export function calculateSMSSSV(
     desc.weather = field.weather;
   }
 
-  if ((defender.hasAbility('Wonder Guard') && typeEffectiveness <= 1) ||
+  if ((defender.hasAbility('Wonder Guard') && typeEffectiveness <= 1 && !move.named('Struggle')) ||
       (move.hasType('Grass') && defender.hasAbility('Sap Sipper')) ||
       (move.hasType('Fire') && defender.hasAbility('Flash Fire', 'Well-Baked Body')) ||
       (move.hasType('Water') && defender.hasAbility('Dry Skin', 'Storm Drain', 'Water Absorb')) ||

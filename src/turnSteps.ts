@@ -270,6 +270,9 @@ export function afterHit(
       } else event('note', `${chance}% chance ${name(target)} flinches · not assumed.`);
     }
   }
+  // Fell Stinger: +3 Attack when it knocks the target out (expansion, Gen 7+), not through a substitute.
+  if (a.move === 'Fell Stinger' && actual > 0 && hp(target) === 0 && hp(side) > 0 && !hit.intoSubstitute)
+    applyBoosts(b, source, source, { atk: 3 }, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
   if (actual > 0) {
     const fx = moveEffects(a.move);
     const sheer = source.ability === 'Sheer Force';

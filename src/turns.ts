@@ -2,12 +2,12 @@ import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './sta
 import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, confusionDamageRolls, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
-import { ASSUME_KEYS, confusionOdds, CONFUSION_SELF_HIT, FULL_PARA_CHANCE, INFATUATION_CHANCE, pct, sleepOdds, THAW_CHANCE, type Assume } from './chanceOdds';
+import { ASSUME_KEYS, critOdds, confusionOdds, CONFUSION_SELF_HIT, FULL_PARA_CHANCE, INFATUATION_CHANCE, pct, sleepOdds, THAW_CHANCE, type Assume } from './chanceOdds';
 import { INFATUATION_BITS } from './actionChance';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit } from './turnSteps';
-import { absorbMove, aimsAtFoe, unburden } from './abilityTriggers';
+import { absorbMove, aimsAtFoe, MOLD_BREAKERS, unburden } from './abilityTriggers';
 import { turnOrder } from './turnOrder';
 import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
@@ -677,6 +677,17 @@ export function resolveTurn(
         event('note', `${name(side)}'s ${a.move} can't be a critical hit: Lucky Chant.`);
         a = { ...a, critical: false };
       }
+      // The player picked a critical hit for this planned turn.
+      if (a.assume?.crit && !a.critical && (critOdds(b, side, a.move)?.chance ?? 0) > 0) {
+        a = { ...a, critical: true };
+        event('note', `${name(side)}'s ${a.move} lands a critical hit (chosen; ${pct(critOdds(b, side, a.move)!.chance)} chance).`);
+      }
+      // Raised critical-hit odds (Scope Lens, high-crit moves, Focus Energy, Super Luck…) are shown, never assumed.
+      if (!a.critical && a.outcome !== 'skip' && a.outcome !== 'miss') {
+        const crit = critOdds(b, side, a.move);
+        if (crit && crit.chance < 1 && (crit.stage ?? 0) > 0)
+          event('note', `${name(side)}'s ${a.move}: critical hit chance 1 in ${Math.round(1 / crit.chance)} (${pct(crit.chance)}) · not assumed (${crit.why}).`);
+      }
       if (releasing) endCharge(mon(side));
       else if (isChargeMove(a.move) && a.outcome !== 'manual') {
         const skip = skipsCharge(b, mon(side), a.move);
@@ -928,11 +939,17 @@ export function resolveTurn(
       }
       const actual = Math.min(amount, Math.max(0, before - minimumHP));
       struck[side] = amount > 0;
-      if (amount === 0 && a.outcome !== 'manual' && !counter) failed[side] = true;
+      // Wonder Guard: only super-effective damaging moves hit (not Struggle; Mold Breaker ignores it).
+      // pokeemerald-expansion counts the block as a miss (MOVE_RESULT_MISSED), not a failure.
+      const factor = amount === 0 && moveType ? typeFactor(b, mon(side), mon(target), moveType) : 0;
+      const wonderGuard = amount === 0 && a.outcome !== 'manual' && !counter && mon(target).ability === 'Wonder Guard' &&
+        !MOLD_BREAKERS.includes(mon(side).ability) && a.move !== 'Struggle' && factor > 0 && factor <= 1;
+      if (amount === 0 && a.outcome !== 'manual' && !counter && !wonderGuard) failed[side] = true;
       setHP(target, before - actual);
       if (actual > 0 && !counter) taken[target] = { amount: actual, category: moveData?.category ?? '' };
       if (ROLLING_MOVES.includes(a.move)) rolled[side] = { move: a.move, hit: amount > 0 };
-      event(
+      if (wonderGuard) event('action', `${name(side)} uses ${a.move} · ${name(target)}'s Wonder Guard: only super-effective moves hit it.`);
+      else event(
         'action',
         `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : counter ? `${counter.factor}× the damage it took` : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
       );
