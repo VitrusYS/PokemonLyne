@@ -11,3 +11,5 @@ Local AI adaptation (2026-10-01): optional `knownFailure:<move>` inputs apply th
 Two AI-only upstream changes were imported from commit [`0b800cf85c141ba4c132f7766258caccea29d307`](https://github.com/SylmarDev/syl-rnb-calc/commit/0b800cf85c141ba4c132f7766258caccea29d307): Zap Cannon joins the paralysis scoring group, and its group's invalid-paralysis penalty changes from −40 to −20. The rest of the runtime remains at the original pin with the local adaptations listed above. This is model compatibility, not proof of exact ROM AI parity.
 
 Local R&B adaptation (2026-12-14): Gale Wings raises the priority of Flying moves at any HP (gen789.ts), as Run & Bun's Mechanic Changes document says.
+
+Local adaptation (2026-12-14): gen789.ts takes the action order from `overrides.turnOrder` ('first' / 'last') when the caller knows it (planned turns), instead of guessing it from the Speed stats; Payback, Bolt Beak, Fishious Rend and Analytic use it.

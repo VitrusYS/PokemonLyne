@@ -84,6 +84,8 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'ingrained',
     'noRetreat',
     'laserFocusTurns',
+    'rollout',
+    'defenseCurl',
     'grudge',
     'magnetRiseTurnsRemaining',
     'telekinesisTurnsRemaining',

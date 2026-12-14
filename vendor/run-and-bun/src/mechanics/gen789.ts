@@ -412,7 +412,8 @@ export function calculateSMSSSV(
     desc.hits = move.hits;
   }
 
-  const turnOrder = attacker.stats.spe > defender.stats.spe ? 'first' : 'last';
+  // Local adaptation: planned turns pass the real action order (Payback, Bolt Beak, Analytic).
+  const turnOrder = (move.overrides as any)?.turnOrder ?? (attacker.stats.spe > defender.stats.spe ? 'first' : 'last');
 
   // #endregion
   // #region Base Power
@@ -624,7 +625,8 @@ export function calculateBasePowerSMSSSV(
   hasAteAbilityTypeChange: boolean,
   desc: RawDesc
 ) {
-  const turnOrder = attacker.stats.spe > defender.stats.spe ? 'first' : 'last';
+  // Local adaptation: planned turns pass the real action order (Payback, Bolt Beak, Analytic).
+  const turnOrder = (move.overrides as any)?.turnOrder ?? (attacker.stats.spe > defender.stats.spe ? 'first' : 'last');
 
   let basePower: number;
 

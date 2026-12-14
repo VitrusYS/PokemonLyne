@@ -13,6 +13,7 @@ import { splitHits } from './multiHit';
 import { damageSubstitute, hitsSubstitute } from './substitute';
 import { typeFactor, whiteHerb } from './heldItems';
 import { breakScreens, SCREEN_BREAKERS } from './fieldMoves';
+import { lockedRollout, rolloutFactor, ROLLING_MOVES, updateRollout } from './rolloutMoves';
 import { chargeBoost, chargeText, chargingOf, endCharge, isChargeMove, reachCheck, skipsCharge } from './chargeMoves';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
@@ -150,13 +151,13 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
 }
 
 /** Damage with the move's base power raised by half (Me First). */
-function boostedDamage(b: Battle, user: Mon, side: TurnSide, move: string, critical: boolean, factor = 1.5) {
+function boostedDamage(b: Battle, user: Mon, side: TurnSide, move: string, critical: boolean, factor = 1.5, order?: 'first' | 'last') {
   const base = user.moveEdits?.[move]?.basePower ?? generation(b.mode).moves.get(move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.basePower ?? 0;
-  if (!base) return damage(b, side, move, critical);
+  if (!base) return damage(b, side, move, critical, order);
   const edits = user.moveEdits;
   user.moveEdits = { ...edits, [move]: { ...edits?.[move], basePower: Math.floor(base * factor) } };
   try {
-    return damage(b, side, move, critical);
+    return damage(b, side, move, critical, order);
   } finally {
     if (edits) user.moveEdits = edits;
     else delete user.moveEdits;
@@ -296,6 +297,7 @@ export function resolveTurn(
         'The starting position contains a fainted Pokémon. Choose its replacement first.',
       );
     const heldAtStart = new Map([...b.team, ...b.foes].map((m) => [m.id, m.item]));
+    const idsAtStart: Record<TurnSide, string> = { player: mon('player').id, foe: mon('foe').id };
     for (const side of ['player', 'foe'] as TurnSide[]) pinchBerry(side);
     unburden(tools, heldAtStart);
     // A Pokémon that charged a two-turn move last turn must release it now.
@@ -309,6 +311,16 @@ export function resolveTurn(
       event('note', `${name(side)} must finish ${charging}: it can't choose another action.`);
       input = { ...input, [side]: { ...chosen, move: charging, outcome: chosen.outcome === 'switch' ? 'max' : chosen.outcome } };
     }
+    // Rollout / Ice Ball keep going once they started hitting.
+    for (const side of ['player', 'foe'] as TurnSide[]) {
+      const rolling = lockedRollout(mon(side));
+      const chosen = input[side];
+      if (!rolling || chosen.outcome === 'skip' || (chosen.move === rolling && chosen.outcome !== 'switch')) continue;
+      event('note', `${name(side)} keeps rolling: it must use ${rolling} again.`);
+      input = { ...input, [side]: { ...chosen, move: rolling, outcome: chosen.outcome === 'switch' ? 'max' : chosen.outcome } };
+    }
+    /** Which rolling move each side used this turn and whether it hit. */
+    const rolled: Partial<Record<TurnSide, { move: string; hit: boolean }>> = {};
     const order = turnOrder(b, input, tools);
     if ('error' in order) return fail(order.error);
     const { first, priorities } = order;
@@ -638,16 +650,32 @@ export function resolveTurn(
         // Pursuit on a Pokémon that is switching out this turn (it hits before the switch): double power.
         const pursuing = a.move === 'Pursuit' && input[target].outcome === 'switch' && side === first && !instructed;
         if (pursuing) event('note', `Pursuit hits ${name(target)} as it switches out: double power.`);
-        const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical)
-          : pursuing ? boostedDamage(b, mon(side), side, a.move, a.critical, 2)
-          : (reach.factor ?? 1) > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, reach.factor)
-          : damage(b, side, a.move, a.critical);
+        // The real action order for moves and abilities that depend on it (expansion GetBattlerTurnOrderNum):
+        // Payback doubles after the target moved, unless it switched in this turn; Bolt Beak and Fishious Rend
+        // double before it moved or against a Pokémon that switched in this turn; Analytic when moving last.
+        const enteredNow = mon(target).id !== idsAtStart[target];
+        const order: 'first' | 'last' =
+          a.move === 'Payback' && enteredNow ? 'first'
+          : ['Bolt Beak', 'Fishious Rend'].includes(a.move) && enteredNow ? 'first'
+          : side === first ? 'first' : 'last';
+        // Revenge and Avalanche double when the target's move hurt the user earlier this turn.
+        const revenge = ['Revenge', 'Avalanche'].includes(a.move) && !!taken[side];
+        if (revenge) event('note', `${a.move} doubles: ${name(target)} hit ${name(side)} earlier this turn.`);
+        const rolling = rolloutFactor(mon(side), a.move);
+        if (rolling > 1) event('note', `${a.move} rolls on: ${rolling}× power.`);
+        const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical, 1.5, order)
+          : pursuing || revenge ? boostedDamage(b, mon(side), side, a.move, a.critical, 2, order)
+          : rolling > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, rolling, order)
+          : (reach.factor ?? 1) > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, reach.factor, order)
+          : damage(b, side, a.move, a.critical, order);
         if ((reach.factor ?? 1) > 1) event('note', `${a.move} hits ${name(target)} out of reach with ${reach.factor}× power.`);
         if (r.error) return fail(r.error);
         moveType = r.type;
         if (r.category === 'Status' && aimsAtFoe(a.move) && absorbMove(tools, side, a.move, r.type)) return;
         if (r.category === 'Status') {
           const effect = a.move === 'Acupressure' ? acupressure(b, side, a.raisedStat) : statusAction(b, side, a.move, false, side !== first);
+          // Defense Curl also doubles Rollout and Ice Ball while the user stays in (STATUS2_DEFENSE_CURL).
+          if (a.move === 'Defense Curl') mon(side).defenseCurl = true;
           if (effect) {
             effect.forEach((text) => event('action', `${name(side)} uses ${a.move} · ${text}.`));
             if (!effect.some((text) => /^(Blocked|Status failed)/.test(text) || faintMoveFailed(text))) selfKO(side, a.move, true);
@@ -750,6 +778,7 @@ export function resolveTurn(
       const actual = Math.min(amount, Math.max(0, before - minimumHP));
       setHP(target, before - actual);
       if (actual > 0 && !counter) taken[target] = { amount: actual, category: moveData?.category ?? '' };
+      if (ROLLING_MOVES.includes(a.move)) rolled[side] = { move: a.move, hit: amount > 0 };
       event(
         'action',
         `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : counter ? `${counter.factor}× the damage it took` : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
@@ -771,6 +800,7 @@ export function resolveTurn(
       for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
       unburden(tools, heldAtStart);
     }
+    for (const side of ['player', 'foe'] as TurnSide[]) if (mon(side)) updateRollout(mon(side), rolled[side]?.move, !!rolled[side]?.hit);
     for (const side of ['player', 'foe'] as TurnSide[]) {
       // It couldn't release the move (asleep, flinched, paralyzed…): the charge is lost.
       const charged = chargingAtStart[side];

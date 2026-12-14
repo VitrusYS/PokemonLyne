@@ -80,6 +80,10 @@ export type Mon = {
   noRetreat?: boolean;
   /** Laser Focus: turns left (2 when used) in which its moves are critical hits. Planned turns only. */
   laserFocusTurns?: number;
+  /** Rollout / Ice Ball streak: hits in a row so far (1–4 lock the move). Planned turns only. */
+  rollout?: { move: string; count: number };
+  /** Defense Curl was used since it came in: Rollout and Ice Ball have double power. */
+  defenseCurl?: boolean;
   /** Grudge: a move that knocks this Pokémon out before it moves again loses all its PP. */
   grudge?: boolean;
   /** Substitute's HP when it was made in a planned turn; unknown for one read from the game. */
@@ -373,7 +377,11 @@ export type Damage = {
   error?: string;
 };
 
-export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit = false): Damage {
+/**
+ * `order`: whether the attacker acts before ('first') or after ('last') the target this turn, when a
+ * planned turn knows it (Payback, Bolt Beak, Fishious Rend, Analytic); otherwise the calculator guesses from Speed.
+ */
+export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit = false, order?: 'first' | 'last'): Damage {
   const empty: Damage = {
     move: moveName,
     type: 'Normal',
@@ -442,7 +450,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       item: a.item,
       species: a.name,
       hits: mon.hits?.[moveName],
-      overrides: edits,
+      overrides: order ? ({ ...edits, turnOrder: order } as any) : edits,
     });
     const field = new lib.Field({
       gameType: b.doubles ? 'Doubles' : 'Singles',
@@ -466,7 +474,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
         item: a.item,
         species: a.name,
         hits: mon.hits?.[moveName],
-        overrides: { ...edits, basePower: Math.max(1, Math.round((result.move.bp * 1352) / 4096)) },
+        overrides: { ...edits, ...(order ? { turnOrder: order } : {}), basePower: Math.max(1, Math.round((result.move.bp * 1352) / 4096)) } as any,
       });
       result = lib.calculate(gen, a, d, weakened, field);
     } else if (sport) sportFactor = 1352 / 4096;
