@@ -132,6 +132,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     picks,ghostCount:ghosts.length,ghostError,
     ghostEffects:[...new Set(ghosts.flatMap(g=>g.node.events.filter(t=>/flinch|Berry|fails|Focus Sash|Sturdy|chance|paralyzed|burned|poisoned|asleep|frozen|lowered|\(now [+-]|simulated|wakes|Defiant|Competitive/.test(t)).map(t=>t.replace(/\s*\d+ → \d+ \/ \d+ HP \([\d.]+%\)\.?/,''))))],
     pick:(side,action)=>setPicks(p=>({...p,[side]:action||undefined})),
+    assume:(side,value)=>setPicks(p=>({...p,assume:{...p.assume,[side]:value}})),
     addGhosts:()=>{
       if(!ghosts.length)return;
       const {lyneId,parentId}=ghosts[0];

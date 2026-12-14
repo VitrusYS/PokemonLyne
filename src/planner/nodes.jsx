@@ -46,7 +46,7 @@ function Expandable({data,nodeId,battle}) {
   return <div className="lyne-expand" data-open={data.expanded||undefined}>
     <div className="lyne-expand-inner nodrag nowheel">{data.expanded && <TurnDetail battle={battle} readOnly={data.lyne.readOnly}
       picks={a.picks} onPick={data.lyne.readOnly||battle.emptyPlayer||battle.emptyFoe?undefined:a.pick} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}
-      onSendIn={(side,i)=>a.sendIn(data.lyne.id,nodeId,side,i)}/>}</div>
+      onAssume={data.lyne.readOnly?undefined:a.assume} onSendIn={(side,i)=>a.sendIn(data.lyne.id,nodeId,side,i)}/>}</div>
   </div>;
 }
 /** Buttons of a focused node. Turns are made by picking one action per side above; the ghost shows the result. */

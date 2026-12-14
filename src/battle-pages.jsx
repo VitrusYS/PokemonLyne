@@ -126,8 +126,11 @@ export function planTurn(battle,actions,crit) {
   // Only whether the battle is wild matters to the turn (Roar and Teleport end a wild battle).
   const wild=battle.liveInfo?.battleType==='wild';
   const clean={...battle,liveInfo:wild?{session:'',sequence:0,phase:'',battleType:'wild',unknown:[],warnings:[]}:undefined};
-  for (const player of actionOptions(clean,'player',actions.player,crit)) {
-    for (const foe of actionOptions(clean,'foe',actions.foe,crit)) {
+  // Chance outcomes the player picked (wake, thaw, self-hit …) go with each side's action.
+  const withAssume=(list,side)=>{const a=actions.assume?.[side];const clean=a&&Object.fromEntries(Object.entries(a).filter(([,v])=>v===true));
+    return clean&&Object.keys(clean).length?list.map(x=>x.outcome==='switch'?x:{...x,assume:clean}):list;};
+  for (const player of withAssume(actionOptions(clean,'player',actions.player,crit),'player')) {
+    for (const foe of withAssume(actionOptions(clean,'foe',actions.foe,crit),'foe')) {
       try {
         let turns=[resolveTurn(clean,{player,foe,first:'auto',remaining:clean.effectTurns||{}})];
         // A speed tie can go either way: plan both orders as separate branches.

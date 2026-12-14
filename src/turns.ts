@@ -1,8 +1,9 @@
 import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './statusActions';
 import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
-import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
-import { INFATUATION_BITS, snapOutChance } from './actionChance';
+import { applyActivation, confusionCount, confusionDamageRolls, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
+import { ASSUME_KEYS, confusionOdds, CONFUSION_SELF_HIT, FULL_PARA_CHANCE, INFATUATION_CHANCE, pct, sleepOdds, THAW_CHANCE, type Assume } from './chanceOdds';
+import { INFATUATION_BITS } from './actionChance';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit } from './turnSteps';
@@ -47,6 +48,8 @@ export type TurnActivation = {
 };
 export type TurnAction = {
   move: string;
+  /** Planned turns: chance outcomes the player picked (wake, thaw, snap out, self-hit, full paralysis, infatuation). */
+  assume?: Assume;
   outcome: 'min' | 'max' | 'miss' | 'manual' | 'skip' | 'switch';
   /** 'switch': who comes in. A pivot move (U-turn, Baton Pass …): who comes in after it. */
   switchIndex?: number;
@@ -234,6 +237,9 @@ export function validateTurnInput(input: any): input is TurnInput {
       (a.calledMove === undefined || (typeof a.calledMove === 'string' && ['Sleep Talk', ...CALLING_MOVES].includes(a.move))) &&
       (a.raisedStat === undefined || (a.move === 'Acupressure' && (ACUPRESSURE_STATS as readonly string[]).includes(a.raisedStat))) &&
       (a.protect === undefined || ['works', 'fails'].includes(a.protect)) &&
+      (a.assume === undefined ||
+        (typeof a.assume === 'object' && a.assume !== null && !Array.isArray(a.assume) &&
+          Object.entries(a.assume).every(([k, v]) => (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean'))) &&
       Number.isInteger(a.manualDamage) &&
       a.manualDamage >= 0 &&
       a.manualDamage <= 10000 &&
@@ -476,35 +482,45 @@ export function resolveTurn(
           return;
         }
       } else if (a.activation === undefined) {
+        // Planned turns: a chance never decides on its own. The status goes on until its end is
+        // certain, unless the player picked the outcome (a.assume); the odds are always noted.
         const m = mon(side);
+        const pick = a.assume ?? {};
         if (m.status === 'slp') {
           // Snore and Sleep Talk count the sleep down like any other move.
           const sleepMove = ['Sleep Talk', 'Snore'].includes(a.move);
-          const wake = wakeTurns(m);
-          if (wake === 1) {
+          const odds = sleepOdds(m)!;
+          if (odds.certain || (pick.wake && odds.wake > 0)) {
             m.status = '';
             delete m.sleepTurnsRemaining;
-            event('action', `${name(side)} wakes up.`);
+            delete m.sleepTurnsElapsed;
+            if (m.volatileStatus !== undefined) m.volatileStatus = (m.volatileStatus & ~0x8000000) >>> 0; // Nightmare
+            event('action', `${name(side)} wakes up${odds.certain ? '' : ` (chosen; ${pct(odds.wake)} chance)`}.`);
           } else {
             if (m.sleepTurnsRemaining !== undefined)
               m.sleepTurnsRemaining = Math.max(0, m.sleepTurnsRemaining - (m.ability === 'Early Bird' ? 2 : 1));
             m.sleepTurnsElapsed = (m.sleepTurnsElapsed ?? 0) + 1;
-            const left = wake !== undefined ? `wakes in ${wake - 1} turn${wake - 1 === 1 ? '' : 's'}` : '';
-            if (sleepMove) {
-              event('action', `${name(side)} is asleep${left ? ` · ${left}` : wake === undefined ? ' · assumed it stays asleep' : ''}.`);
-            } else {
-              event('action', wake !== undefined
-                ? `${name(side)} is asleep and can't move · ${left}.`
-                : `${name(side)} is asleep and can't move · assumed; it may wake up (wake turn unknown).`);
+            const info = odds.known
+              ? `wakes in ${odds.maxLeft} turn${odds.maxLeft === 1 ? '' : 's'}`
+              : `${odds.wake ? `${pct(odds.wake)} chance to wake this turn, ` : "can't wake this turn, "}asleep ${odds.maxLeft} more turn${odds.maxLeft === 1 ? '' : 's'} at most`;
+            if (pick.wake && !odds.wake) event('note', `${name(side)} can't wake up yet.`);
+            if (sleepMove) event('action', `${name(side)} is asleep · ${info}.`);
+            else {
+              event('action', `${name(side)} is asleep and can't move · ${info}.`);
               stopped[side] = 'asleep';
               return;
             }
           }
         }
         if (m.status === 'frz' && !THAW_MOVES.includes(a.move)) {
-          event('action', `${name(side)} is frozen and can't move · assumed; 20% chance to thaw.`);
-          stopped[side] = 'asleep';
-          return;
+          if (pick.thaw) {
+            m.status = '';
+            event('action', `${name(side)} thaws out (chosen; ${pct(THAW_CHANCE)} chance each turn).`);
+          } else {
+            event('action', `${name(side)} is frozen and can't move · ${pct(THAW_CHANCE)} chance to thaw each turn, no limit.`);
+            stopped[side] = 'asleep';
+            return;
+          }
         }
         const bits = m.volatileStatus ?? 0;
         if (loafsThisTurn(m, wasFirstTurn)) {
@@ -521,21 +537,49 @@ export function resolveTurn(
           stopped[side] = 'unable';
           return;
         }
-        const confusion = confusionCount(m);
-        if (confusion > 0) {
-          setConfusion(m, confusion - 1);
-          if (confusion === 1) event('action', `${name(side)} snaps out of confusion.`);
-          else event('note', `${name(side)} is confused · 33% chance it hits itself, not assumed.`);
-        } else if (m.confusionTurnsElapsed !== undefined) {
-          const snap = snapOutChance(m.confusionTurnsElapsed);
-          countUnknownConfusion(m);
-          event(
-            'note',
-            `${name(side)} is confused · ${snap ? `${Math.round(snap * 100)}% chance it snaps out, ` : ''}33% chance it hits itself, not assumed.`,
-          );
+        const counter = confusionCount(m);
+        const conf = confusionOdds(m, counter);
+        if (conf) {
+          if (conf.certain || (pick.snapOut && conf.snapOut > 0 && !conf.known)) {
+            if (counter > 0) setConfusion(m, 0);
+            delete m.confusionTurnsElapsed;
+            event('action', `${name(side)} snaps out of confusion${conf.certain ? '' : ` (chosen; ${pct(conf.snapOut)} chance)`}.`);
+          } else {
+            if (counter > 0) setConfusion(m, counter - 1);
+            else countUnknownConfusion(m);
+            if (pick.snapOut) event('note', `${name(side)} can't snap out of confusion this turn.`);
+            const info = conf.known
+              ? `snaps out in ${conf.maxLeft} turn${conf.maxLeft === 1 ? '' : 's'}`
+              : `${conf.snapOut ? `${pct(conf.snapOut)} chance to snap out, ` : ''}confused ${conf.maxLeft} more turn${conf.maxLeft === 1 ? '' : 's'} at most`;
+            if (pick.selfHit) {
+              const rolls = confusionDamageRolls(b, side);
+              if (!rolls) return fail(`${name(side)}'s confusion self-hit damage can't be worked out here; set it in the Full calculator.`);
+              const dealt = Math.min(hp(side), a.outcome === 'min' ? rolls[0] : rolls[rolls.length - 1]);
+              mon(side).hp = Math.max(0, Math.round(((hp(side) - dealt) / maxHP(side)) * 1000) / 10);
+              event('action', `${name(side)} is confused and hits itself (chosen; ${pct(CONFUSION_SELF_HIT)} chance) · ${dealt} damage · ${info}.`);
+              pinchBerry(side);
+              stopped[side] = 'unable';
+              return;
+            }
+            event('note', `${name(side)} is confused · ${pct(CONFUSION_SELF_HIT)} chance it hits itself · ${info}.`);
+          }
         }
-        if (m.status === 'par') event('note', `${name(side)} is paralyzed · 25% chance it can't move, not assumed.`);
-        if (bits & INFATUATION_BITS) event('note', `${name(side)} is infatuated · 50% chance it can't move, not assumed.`);
+        if (m.status === 'par') {
+          if (pick.fullPara) {
+            event('action', `${name(side)} is fully paralyzed and can't move (chosen; ${pct(FULL_PARA_CHANCE)} chance).`);
+            stopped[side] = 'unable';
+            return;
+          }
+          event('note', `${name(side)} is paralyzed · ${pct(FULL_PARA_CHANCE)} chance it can't move.`);
+        }
+        if (bits & INFATUATION_BITS) {
+          if (pick.infatuated) {
+            event('action', `${name(side)} is immobilized by love (chosen; ${pct(INFATUATION_CHANCE)} chance).`);
+            stopped[side] = 'unable';
+            return;
+          }
+          event('note', `${name(side)} is infatuated · ${pct(INFATUATION_CHANCE)} chance it can't move.`);
+        }
       }
       if (!instructed && a.activation !== undefined) {
         if (b.mode !== 'rnb') return fail('Action checks currently support Run & Bun only.');

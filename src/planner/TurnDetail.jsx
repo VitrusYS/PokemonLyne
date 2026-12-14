@@ -5,6 +5,40 @@ import {gen,keyOf} from '../catalog';
 import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
+import {confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
+import {confusionCount} from '../activation';
+import {INFATUATION_BITS} from '../actionChance';
+
+/**
+ * Chances that decide whether this Pokémon acts. Nothing is assumed: the status goes on until
+ * its end is certain, and the player can pick what happens this turn.
+ */
+function ChanceChoices({mon,value={},onChange}) {
+  const rows=[];
+  const add=(key,label,chance,info,can=true)=>rows.push({key,label,chance,info,can});
+  const sleep=sleepOdds(mon);
+  if(sleep)add('wake','Wakes up',sleep.wake,sleep.certain?'Wakes up this turn for sure.'
+    :sleep.known?`Asleep · wakes in ${sleep.maxLeft} turn${sleep.maxLeft===1?'':'s'}.`
+    :`Asleep · sleep lasts 1–3 turns · ${sleep.wake?pct(sleep.wake)+' chance to wake this turn':"can't wake this turn"}, asleep ${sleep.maxLeft} more turn${sleep.maxLeft===1?'':'s'} at most.`,!sleep.certain&&sleep.wake>0);
+  if(mon.status==='frz')add('thaw','Thaws',THAW_CHANCE,`Frozen · ${pct(THAW_CHANCE)} chance to thaw each turn, no limit.`);
+  const counter=confusionCount(mon), conf=confusionOdds(mon,counter);
+  if(conf){
+    add('snapOut','Snaps out',conf.snapOut,conf.certain?'Snaps out of confusion this turn for sure.'
+      :conf.known?`Confused · snaps out in ${conf.maxLeft} turn${conf.maxLeft===1?'':'s'}.`
+      :`Confused · lasts 2–5 turns · ${conf.snapOut?pct(conf.snapOut)+' chance to snap out this turn':"can't snap out this turn"}, ${conf.maxLeft} more turn${conf.maxLeft===1?'':'s'} at most.`,!conf.certain&&!conf.known&&conf.snapOut>0);
+    if(!conf.certain)add('selfHit','Hits itself',CONFUSION_SELF_HIT,`While confused: ${pct(CONFUSION_SELF_HIT)} chance it hits itself instead of moving.`);
+  }
+  if(mon.status==='par')add('fullPara','Fully paralysed',FULL_PARA_CHANCE,`Paralysed · ${pct(FULL_PARA_CHANCE)} chance it can't move each turn.`);
+  if((mon.volatileStatus??0)&INFATUATION_BITS)add('infatuated','Immobilised by love',INFATUATION_CHANCE,`Infatuated · ${pct(INFATUATION_CHANCE)} chance it can't move each turn.`);
+  if(!rows.length)return null;
+  return <div className="turn-chances nodrag" aria-label="Chances this turn">
+    {rows.map(r=><div key={r.key} className="turn-chance">
+      <span className="muted">{r.info}</span>
+      {onChange && r.can && <button type="button" aria-pressed={!!value[r.key]} title={value[r.key]?'Picked for this turn (click to undo)':'Pick this for the planned turn'}
+        onClick={()=>onChange({...value,[r.key]:!value[r.key]||undefined})}>{r.label} <b>{pct(r.chance)}</b></button>}
+    </div>)}
+  </div>;
+}
 
 const STATUSES=[['','Healthy'],['psn','Poisoned'],['tox','Badly poisoned'],['brn','Burned'],['par','Paralysed'],['slp','Asleep'],['frz','Frozen']];
 const typeOf=move=>gen.moves.get(keyOf(move))?.type||'Normal';
@@ -21,7 +55,7 @@ function DamageBar({hp,row}) {
 }
 
 /** Level 2: moves with damage and AI odds, abilities, items and status; simple edits. */
-export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn}) {
+export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn,onAssume}) {
   const own=battle.team[battle.active], foe=battle.foes[battle.opponent];
   const ours=useMemo(()=>{try{return matchMoves(battle,'player',false);}catch{return [];}},[battle]);
   const theirs=useMemo(()=>{try{return matchMoves(battle,'foe',false);}catch{return [];}},[battle]);
@@ -52,6 +86,7 @@ export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn}) 
         {side==='foe' && <span className="odds" title="Chance the AI picks this move">{chance?Math.round(chance.probability*100)+'%':''}</span>}
       </li>;
     })}</ul>
+    <ChanceChoices mon={mon} value={picks.assume?.[side]} onChange={onAssume&&(v=>onAssume(side,v))}/>
     {onPick && (()=>{const list=side==='player'?battle.team:battle.foes, active=side==='player'?battle.active:battle.opponent;
       const bench=list.map((m,i)=>[m,i]).filter(([m,i])=>i!==active&&m.hp>0);
       return bench.length>0 && <div className="turn-detail-switch nodrag"><span className="muted">{side==='player'?'Switch to':'They switch to'}</span>
