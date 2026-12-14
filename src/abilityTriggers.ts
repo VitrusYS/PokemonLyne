@@ -1,6 +1,6 @@
 // Abilities that react to the type of a move aimed at their holder, as pokeemerald-expansion (the
 // engine Run & Bun is built on) runs them. Absorbing abilities take the move instead of being hit
-// (the damage calculator already returns 0 for them); Rattled reacts after each hit that lands.
+// (the damage calculator already returns 0 for them); Rattled, Weak Armor and the like react after each hit that lands.
 import type { Mon } from './engine';
 import type { TurnTools } from './turnSteps';
 import type { TurnSide } from './turns';
@@ -55,14 +55,30 @@ export function absorbMove(t: TurnTools, side: TurnSide, move: string, moveType:
   return true;
 }
 
-/** Rattled: +1 Speed for each hit of a Bug, Dark or Ghost move that damaged its holder (Mold Breaker doesn't stop it). */
-export function rattled(t: TurnTools, side: TurnSide, moveType: string | undefined, hitsLanded: number) {
+type OnHit = { boosts: Record<string, number>; when: (moveType: string, category: string) => boolean };
+/**
+ * Abilities that change their holder's stats after each hit that damaged it and left it standing
+ * (expansion ABILITYEFFECT_MOVE_END; a substitute taking the hit doesn't count, Mold Breaker doesn't stop them).
+ */
+export const ON_HIT_ABILITIES: Record<string, OnHit> = {
+  Rattled: { boosts: { spe: 1 }, when: (type) => ['Bug', 'Dark', 'Ghost'].includes(type) },
+  Justified: { boosts: { atk: 1 }, when: (type) => type === 'Dark' },
+  'Water Compaction': { boosts: { def: 2 }, when: (type) => type === 'Water' },
+  Stamina: { boosts: { def: 1 }, when: () => true },
+  'Steam Engine': { boosts: { spe: 6 }, when: (type) => type === 'Fire' || type === 'Water' },
+  // Gen 7+ Weak Armor (B_WEAK_ARMOR_SPEED): −1 Defense, +2 Speed after a physical hit.
+  'Weak Armor': { boosts: { def: -1, spe: 2 }, when: (_type, category) => category === 'Physical' },
+};
+
+/** Rattled, Justified, Water Compaction, Stamina, Steam Engine, Weak Armor: once per hit that landed. */
+export function onHitAbility(t: TurnTools, side: TurnSide, moveType: string | undefined, category: string, hitsLanded: number) {
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
   const defender = t.mon(target);
-  if (defender.ability !== 'Rattled') return;
-  if (!moveType || !['Bug', 'Dark', 'Ghost'].includes(moveType) || hitsLanded <= 0 || t.hp(target) <= 0) return;
-  const texts = applyBoosts({} as any, defender, defender, { spe: hitsLanded }, false, target === 'player' ? 'playerSide' : 'foeSide');
-  t.event('action', `${t.name(target)}'s Rattled: ${texts.join(' · ')}.`);
+  const rule = ON_HIT_ABILITIES[defender.ability];
+  if (!rule || !moveType || !rule.when(moveType, category) || hitsLanded <= 0 || t.hp(target) <= 0) return;
+  const boosts = Object.fromEntries(Object.entries(rule.boosts).map(([k, v]) => [k, v * hitsLanded]));
+  const texts = applyBoosts({} as any, defender, defender, boosts, false, target === 'player' ? 'playerSide' : 'foeSide');
+  if (texts.length) t.event('action', `${t.name(target)}'s ${defender.ability}: ${texts.join(' · ')}.`);
 }
 
 /**

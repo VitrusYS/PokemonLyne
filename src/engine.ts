@@ -78,6 +78,8 @@ export type Mon = {
   ingrained?: boolean;
   /** No Retreat: it can't switch out until it faints. Planned turns only. */
   noRetreat?: boolean;
+  /** Laser Focus: turns left (2 when used) in which its moves are critical hits. Planned turns only. */
+  laserFocusTurns?: number;
   /** Grudge: a move that knocks this Pokémon out before it moves again loses all its PP. */
   grudge?: boolean;
   /** Substitute's HP when it was made in a planned turn; unknown for one read from the game. */

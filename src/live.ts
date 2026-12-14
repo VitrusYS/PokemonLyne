@@ -167,6 +167,8 @@ function convert(record: LiveRecord, side: string): Mon {
     throw new Error('Invalid capture species flag');
   if (record.itemSuppressed != null && typeof record.itemSuppressed !== 'boolean')
     throw new Error('Invalid item suppression');
+  if (record.laserFocus != null && typeof record.laserFocus !== 'boolean')
+    throw new Error('Invalid Laser Focus flag');
   if (record.personality != null && !integer(record.personality, 0, 0xffffffff))
     throw new Error('Invalid personality');
   const species = canonical(record.speciesName, 'species');
@@ -212,6 +214,8 @@ function convert(record: LiveRecord, side: string): Mon {
     currentTypes: record.types ? [...record.types] : undefined,
     battleStats: hasStats ? (stats as Mon['battleStats']) : undefined,
     itemSuppressed: record.itemSuppressed ?? undefined,
+    // Laser Focus read at the start of a turn: this turn's move is a critical hit.
+    laserFocusTurns: record.laserFocus ? 1 : undefined,
     catchRate: record.catchRate ?? undefined,
     isUltraBeast: record.isUltraBeast ?? undefined,
     trappingTurnsRemaining: record.trappingTurnsRemaining ?? undefined,

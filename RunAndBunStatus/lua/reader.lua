@@ -346,6 +346,7 @@ return function(emu,p,json)
       local taunt=emu:read8(disable+p.tauntTimerOffset) & 15
       m.tauntTurnsRemaining=taunt<=4 and taunt or json.null
       if m.statusName=='tox' then m.toxicCounter=(m.status>>8)&15 end
+      m.laserFocus=(emu:read32(p.status3+i*4)&p.laserFocusMask)~=0
       m.itemSuppressed=m.abilityName=='Klutz' or (emu:read32(p.status3+i*4)&p.embargoMask)~=0 or (emu:read32(p.fieldStatus)&p.magicRoomMask)~=0
       m.choiceMoveName=json.null
       if m.itemName~='Choice Band' and m.itemName~='Choice Specs' and m.itemName~='Choice Scarf' then m.choiceMoveName=''

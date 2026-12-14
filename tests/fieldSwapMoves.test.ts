@@ -112,7 +112,7 @@ test('No Retreat raises every stat once and stops switching; Minimize and Charge
   assert.match(min[1], /double damage/);
   assert.deepEqual(statusAction(small, 'player', 'Defense Curl'), ["Chansey's Defense +1 (now +1)"]);
   assert.match(statusAction(small, 'player', 'Charge')![1], /next Electric move has double power/);
-  assert.deepEqual(statusAction(small, 'player', 'Laser Focus'), ["Chansey's next move is a critical hit"]);
+  assert.deepEqual(statusAction(small, 'player', 'Laser Focus'), ["Chansey's moves this turn and next turn are critical hits"]);
 });
 
 test('the AI counts Gravity, a repeated terrain, Belly Drum at +6 and a second No Retreat as failing', async () => {

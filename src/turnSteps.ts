@@ -1,9 +1,9 @@
 import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
 import { switchEntry } from './battleEffects';
 import { eatBerry, isBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
-import { absorbMove, rattled } from './abilityTriggers';
+import { absorbMove, onHitAbility } from './abilityTriggers';
 import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
-import { itemsAfterHit } from './heldItems';
+import { itemsAfterHit, knockOff } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
 import { generation, pokemon, type Battle, type Mon } from './engine';
@@ -292,7 +292,7 @@ export function afterHit(
     }
   }
   if (actual === 0 && !hit.intoSubstitute && absorbMove(t, side, a.move, hit.moveType)) return;
-  if (actual > 0 && a.outcome !== 'manual') rattled(t, side, hit.moveType, hit.intoSubstitute ? 0 : landed);
+  if (actual > 0 && a.outcome !== 'manual') onHitAbility(t, side, hit.moveType, data?.category ?? '', hit.intoSubstitute ? 0 : landed);
   if (actual > 0 && !hit.intoSubstitute && hp(target) > 0 && moveEffects(a.move)?.volatileStatus === 'partiallytrapped' && !mon(target).trappingTurnsRemaining) {
     // Binding moves last 4–5 turns at random (7 with Grip Claw), damaging at the end of all but the
     // last; planned as the longer binding on your Pokémon and the shorter one on the opponent.
@@ -311,6 +311,9 @@ export function afterHit(
   }
   if (actual > 0 && hit.moveType && a.outcome !== 'manual')
     itemsAfterHit(b, t, { side, moveType: hit.moveType, category: data?.category ?? '', reachedTarget: !hit.intoSubstitute });
+  // Knock Off comes after the target's item reactions but before HP berries (expansion moveend order),
+  // so a berry it knocks off isn't eaten.
+  if (actual > 0 && !hit.intoSubstitute && a.move === 'Knock Off') knockOff(b, t, side);
   if (hit.landed === undefined && !hit.intoSubstitute && actual > 0) pinchBerry(target);
   const lose = (s: TurnSide, n: number, reason: string) => {
     const before = hp(s),

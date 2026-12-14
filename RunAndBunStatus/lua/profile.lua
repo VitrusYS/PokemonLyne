@@ -39,7 +39,7 @@ return {
   battleStructPointer=0x02023A0C, choiceMovesOffset=0xD8,
   terrainDuration=0x02023A61, trickRoomMask=2, trickRoomDuration=0x02023A60,
   terrainStates={{name='Electric',mask=0x40},{name='Psychic',mask=0x80},{name='Misty',mask=0x100},{name='Grassy',mask=0x200}},
-  status3=0x02023648, leechSeedMask=4, fieldStatus=0x02023A58, embargoMask=0x20000, magicRoomMask=1,
+  status3=0x02023648, leechSeedMask=4, fieldStatus=0x02023A58, embargoMask=0x20000, laserFocusMask=0x20000000, magicRoomMask=1,
   -- Ordinary weather masks from this ROM's setter table and end-turn handlers.
   -- Permanent flags bypass the shared duration counter.
   weatherStates={

@@ -85,3 +85,45 @@ export function whiteHerb(t: TurnTools, side: TurnSide) {
   useUp(m);
   t.event('action', `${t.name(side)}'s White Herb restored its lowered stats.`);
 }
+
+/**
+ * Items that stay on their holder (expansion CanBattlerGetOrLoseItem, mirrored by the calculator's
+ * Knock Off check): a Mega Stone on the species it evolves, form items (Griseous Orb, Plates,
+ * Drives, Memories, Primal orbs, Rusted Sword/Shield) and Z-Crystals.
+ */
+export function itemStaysOn(b: Battle, m: Mon): boolean {
+  const item = m.item ?? '', species = m.species ?? '';
+  if (!item) return false;
+  const mega = (generation(b.mode).items.get(item.toLowerCase().replace(/[^a-z0-9]/g, '') as any) as any)?.megaEvolves as string | undefined;
+  if (mega && species.includes(mega)) return true;
+  return (
+    (species.includes('Giratina') && item.includes('Griseous')) ||
+    (species.includes('Arceus') && item.includes('Plate')) ||
+    (species.includes('Genesect') && item.includes('Drive')) ||
+    (species.includes('Silvally') && item.includes('Memory')) ||
+    (species.startsWith('Groudon') && item === 'Red Orb') ||
+    (species.startsWith('Kyogre') && item === 'Blue Orb') ||
+    (species.startsWith('Zacian') && item === 'Rusted Sword') ||
+    (species.startsWith('Zamazenta') && item === 'Rusted Shield') ||
+    item.endsWith(' Z')
+  );
+}
+
+/**
+ * Knock Off (expansion TryKnockOffBattleScript, after the target's items reacted): the target loses
+ * its held item for the rest of the battle unless it stays on (see itemStaysOn) or Sticky Hold keeps
+ * it. Not when the hit went into a substitute.
+ */
+export function knockOff(b: Battle, t: TurnTools, side: TurnSide) {
+  const target: TurnSide = side === 'player' ? 'foe' : 'player';
+  const m = t.mon(target);
+  if (!m?.item || itemStaysOn(b, m)) return;
+  if (m.ability === 'Sticky Hold' && t.hp(target) > 0) {
+    t.event('action', `${t.name(target)}'s Sticky Hold keeps its ${m.item}.`);
+    return;
+  }
+  const lost = m.item;
+  m.item = '';
+  if (m.ability !== 'Gorilla Tactics') delete m.choiceMove;
+  t.event('action', `${t.name(side)} knocked off ${t.name(target)}'s ${lost}.`);
+}

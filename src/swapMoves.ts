@@ -123,6 +123,10 @@ export function swapMoveAction(b: Battle, side: Side, move: string): string[] | 
     return [...events, `${name(own)} can't switch out`];
   }
   if (move === 'Lock-On' || move === 'Mind Reader') return [`${name(own)}'s next move can't miss ${name(target)}`];
-  if (move === 'Laser Focus') return [`${name(own)}'s next move is a critical hit`];
+  if (move === 'Laser Focus') {
+    // Expansion: STATUS3_LASER_FOCUS with a 2-turn timer counted down at the end of each turn.
+    own.laserFocusTurns = 2;
+    return [`${name(own)}'s moves this turn and next turn are critical hits`];
+  }
   return undefined;
 }

@@ -134,6 +134,7 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
   // One-turn effects must not leak into the following turn.
   for (const m of [...b.team, ...b.foes]) {
     endRoost(m);
+    if (m.laserFocusTurns && --m.laserFocusTurns <= 0) delete m.laserFocusTurns;
     delete m.electrified;
     delete m.powdered;
   }
@@ -530,6 +531,10 @@ export function resolveTurn(
         return;
       }
       if (a.move !== chosenMove) mon(side).calledBy = { via: chosenMove, move: a.move };
+      if (mon(side).laserFocusTurns && !a.critical && generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.category !== 'Status') {
+        a = { ...a, critical: true };
+        event('note', `${name(side)}'s Laser Focus: ${a.move} is a critical hit.`);
+      }
       if (a.critical && (target === 'player' ? b.playerSide : b.foeSide).isLuckyChant) {
         event('note', `${name(side)}'s ${a.move} can't be a critical hit: Lucky Chant.`);
         a = { ...a, critical: false };
