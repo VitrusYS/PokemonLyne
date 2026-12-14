@@ -84,10 +84,12 @@ export function critOdds(b: Battle, side: 'player' | 'foe', move: string): CritO
   if (!user || !target || !data || data.category === 'Status') return undefined;
   const targetSide = side === 'player' ? b.foeSide : b.playerSide;
   if ((targetSide as any)?.isLuckyChant) return { chance: 0, why: 'Lucky Chant stops critical hits' };
-  if (data.willCrit || user.laserFocusTurns || (user.ability === 'Merciless' && ['psn', 'tox'].includes(target.status)))
-    return { chance: 1, why: data.willCrit ? `${move} always lands a critical hit` : user.laserFocusTurns ? 'Laser Focus' : 'Merciless vs a poisoned target' };
+  // Battle Armor and the like also stop always-crit moves and Laser Focus (Gen 8, expansion 1.3.0 and the R&B
+  // calculator; expansion 1.6.0 checks them later).
   if ((RNB_RULES.critBlockers as readonly string[]).includes(target.ability) && !MOLD_BREAKERS.includes(user.ability))
     return { chance: 0, why: `${target.ability} stops critical hits` };
+  if (data.willCrit || user.laserFocusTurns || (user.ability === 'Merciless' && ['psn', 'tox'].includes(target.status)))
+    return { chance: 1, why: data.willCrit ? `${move} always lands a critical hit` : user.laserFocusTurns ? 'Laser Focus' : 'Merciless vs a poisoned target' };
   const why: string[] = [];
   let stage = 0;
   const add = (n: number, label: string) => { stage += n; why.push(label); };

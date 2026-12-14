@@ -6,8 +6,8 @@ import { ASSUME_KEYS, critOdds, confusionOdds, CONFUSION_SELF_HIT, FULL_PARA_CHA
 import { INFATUATION_BITS } from './actionChance';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
-import { turnTools, switchOut, afterHit } from './turnSteps';
-import { absorbMove, aimsAtFoe, MOLD_BREAKERS, unburden } from './abilityTriggers';
+import { turnTools, switchOut, afterHit, catchPrey } from './turnSteps';
+import { absorbMove, aimsAtFoe, DANCE_MOVES, MOLD_BREAKERS, UNCONFIRMED_DANCE_MOVES, unburden } from './abilityTriggers';
 import { turnOrder } from './turnOrder';
 import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
@@ -339,6 +339,7 @@ export function resolveTurn(
     }
     /** The move each side actually used this turn, why it couldn't move, and whether its move dealt damage. */
     const usedMove: Partial<Record<TurnSide, string>> = {};
+    const sameMove: Partial<Record<TurnSide, number>> = {};
     const stopped: Partial<Record<TurnSide, RampageTurn>> = {};
     const struck: Partial<Record<TurnSide, boolean>> = {};
     /** Its move failed or didn't affect the target (expansion MOVE_RESULT_FAILED | MOVE_RESULT_DOESNT_AFFECT_FOE). */
@@ -602,6 +603,11 @@ export function resolveTurn(
       const releasing = !instructed && mon(side).chargingMove === a.move;
       // A locked rampage or Rollout streak spends no PP after its first use (jumpifstatus2 STATUS2_MULTIPLETURNS).
       const repeating = !instructed && (lockedRampage(mon(side))?.move === a.move || lockedRollout(mon(side)) === a.move);
+      // Using the same move again in a row (expansion sameMoveTurns, counted after the accuracy check):
+      // Echoed Voice grows and the Metronome item boosts. A miss starts the count again.
+      const streakNow = a.move === ownPrevious && a.outcome !== 'miss' ? mon(side).sameMoveTurns ?? 0 : 0;
+      mon(side).sameMoveTurns = streakNow;
+      sameMove[side] = streakNow;
       mon(side).previousMove = a.move;
       usedMove[side] = a.move;
       delete mon(side).calledBy;
@@ -685,6 +691,10 @@ export function resolveTurn(
       // Raised critical-hit odds (Scope Lens, high-crit moves, Focus Energy, Super Luck…) are shown, never assumed.
       if (!a.critical && a.outcome !== 'skip' && a.outcome !== 'miss') {
         const crit = critOdds(b, side, a.move);
+        if (crit?.chance === 1) {
+          a = { ...a, critical: true };
+          event('note', `${name(side)}'s ${a.move} is a critical hit (${crit.why}).`);
+        }
         if (crit && crit.chance < 1 && (crit.stage ?? 0) > 0)
           event('note', `${name(side)}'s ${a.move}: critical hit chance 1 in ${Math.round(1 / crit.chance)} (${pct(crit.chance)}) · not assumed (${crit.why}).`);
       }
@@ -696,6 +706,7 @@ export function resolveTurn(
         const extra = raised.length ? ` · ${raised.join(' · ')}` : '';
         if (!skip) {
           mon(side).chargingMove = a.move;
+          if (a.move === 'Dive') catchPrey(tools, side);
           event('action', `${name(side)} uses ${a.move} · ${name(side)} ${chargeText(a.move)}${extra}; it strikes next turn.`);
           return;
         }
@@ -819,8 +830,11 @@ export function resolveTurn(
         // Retaliate doubles the turn after a Pokémon on the user's side fainted.
         const retaliating = a.move === 'Retaliate' && (side === 'player' ? b.playerSide : b.foeSide)?.retaliateTimer === 1;
         if (retaliating) event('note', `Retaliate doubles: a Pokémon on ${name(side)}'s side fainted last turn.`);
-        const rolling = rolloutFactor(mon(side), a.move);
-        if (rolling > 1) event('note', `${a.move} rolls on: ${rolling}× power.`);
+        // Echoed Voice: 40 power more for each use in a row, up to 200.
+        const echoed = a.move === 'Echoed Voice' && (sameMove[side] ?? 0) > 0 ? Math.min(5, 1 + sameMove[side]!) : 1;
+        if (echoed > 1) event('note', `Echoed Voice grows: ${echoed * 40} power (used ${sameMove[side]! + 1} times in a row).`);
+        const rolling = echoed > 1 ? echoed : rolloutFactor(mon(side), a.move);
+        if (rolling > 1 && echoed === 1) event('note', `${a.move} rolls on: ${rolling}× power.`);
         const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical, 1.5, order)
           : pursuing || revenge || tantrum || retaliating ? boostedDamage(b, mon(side), side, a.move, a.critical, 2, order)
           : rolling > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, rolling, order)
@@ -973,9 +987,20 @@ export function resolveTurn(
       // A move that ran sets or clears the failure flag; a turn it couldn't move keeps it.
       const own = name(side);
       const failedNow = failed[side] || events.slice(mark).some((e) => e.phase === 'action' && e.text.startsWith(own) && / · it fails/.test(e.text));
+      if (mon(side) && usedMove[side] && sameMove[side] !== undefined && mon(side).previousMove === usedMove[side]) mon(side).sameMoveTurns = sameMove[side]! + 1;
       if (mon(side) && (usedMove[side] || failedNow)) {
         if (failedNow) mon(side).lastMoveFailed = true;
         else delete mon(side).lastMoveFailed;
+      }
+      // Dancer: the other Pokémon copies a dance move that worked, right after it (expansion MOVEEND_DANCER).
+      const dancer: TurnSide = side === 'player' ? 'foe' : 'player', danced = usedMove[side];
+      if (danced && !failedNow && mon(dancer) && hp(dancer) > 0 && mon(dancer).ability === 'Dancer') {
+        if (UNCONFIRMED_DANCE_MOVES.includes(danced) || danced === 'Lunar Dance') event('note', `${name(dancer)}'s Dancer ${danced === 'Lunar Dance' ? 'copies Lunar Dance (it faints) · not simulated' : `may copy ${danced} · unconfirmed for Run & Bun, not simulated`}.`);
+        else if (DANCE_MOVES.includes(danced)) {
+          const effect = moveEffects(danced)?.category === 'Status' ? statusAction(b, dancer, danced, false, true) : undefined;
+          if (effect) effect.forEach((text) => event('action', `${name(dancer)}'s Dancer copies ${danced} · ${text}.`));
+          else event('note', `${name(dancer)}'s Dancer copies ${danced} right after · its damage isn't simulated.`);
+        }
       }
       for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
       unburden(tools, heldAtStart);

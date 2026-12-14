@@ -49,6 +49,13 @@ export type Mon = {
   confusionTurnsElapsed?: number;
   trappingTurnsRemaining?: number;
   trappingMove?: string;
+  /**
+   * Times in a row its last move was used before (expansion sameMoveTurns): what the next use of the same move
+   * counts for Echoed Voice and the Metronome item. Planned turns only; Live doesn't read it.
+   */
+  sameMoveTurns?: number;
+  /** Gulp Missile: Cramorant holds an Arrokuda (Gulping, above half HP) or a Pikachu (Gorging) after Surf or Dive. */
+  gulp?: 'Gulping' | 'Gorging';
   /** Planned binding of unknown length (4 or 5 turns): planned as 5 until the player picks an early end. */
   trappingUnsure?: boolean;
   /** Binding set in a planned turn: who holds it (it ends when that Pokémon leaves) and whether it has a Binding Band. */
@@ -456,6 +463,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       item: a.item,
       species: a.name,
       hits: mon.hits?.[moveName],
+      timesUsedWithMetronome: mon.previousMove === moveName ? mon.sameMoveTurns : undefined,
       overrides: order ? ({ ...edits, turnOrder: order } as any) : edits,
     });
     const field = new lib.Field({
@@ -480,6 +488,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
         item: a.item,
         species: a.name,
         hits: mon.hits?.[moveName],
+      timesUsedWithMetronome: mon.previousMove === moveName ? mon.sameMoveTurns : undefined,
         overrides: { ...edits, ...(order ? { turnOrder: order } : {}), basePower: Math.max(1, Math.round((result.move.bp * 1352) / 4096)) } as any,
       });
       result = lib.calculate(gen, a, d, weakened, field);

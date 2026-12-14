@@ -232,6 +232,17 @@ const CURING_HITS: Record<string, { status: string; text: string }> = {
   'Sparkling Aria': { status: 'brn', text: 'is cured of its burn' },
 };
 
+/**
+ * Gulp Missile: Cramorant catches an Arrokuda (above half HP) or a Pikachu (at half or less) after its Surf
+ * hits or when it dives (expansion 1.3.0 ShouldChangeFormHpBased with Surf/STATUS3_UNDERWATER).
+ */
+export function catchPrey(t: TurnTools, side: TurnSide) {
+  const m = t.mon(side);
+  if (m.ability !== 'Gulp Missile' || !/^Cramorant/.test(m.species) || m.gulp || !t.hp(side)) return;
+  m.gulp = t.hp(side) > t.maxHP(side) / 2 ? 'Gulping' : 'Gorging';
+  t.event('action', `${t.name(side)} caught ${m.gulp === 'Gulping' ? 'an Arrokuda' : 'a Pikachu'} (Gulp Missile): the next Pokémon that hits it takes 1/4 of its HP and ${m.gulp === 'Gulping' ? 'loses 1 Defense' : 'is paralyzed'}.`);
+}
+
 export function afterHit(
   b: Battle,
   t: TurnTools,
@@ -389,6 +400,21 @@ export function afterHit(
       for (const [reason, fraction] of contactHurt(mon(target)))
         if (hp(side) > 0) lose(side, maxHP(side) * fraction, reason + after);
     }
+  // Gooey / Tangling Hair: each contact hit lowers the attacker's Speed by 1 (expansion: even if the holder faints).
+  if (contact && ['Gooey', 'Tangling Hair'].includes(mon(target).ability))
+    for (let i = 1; i <= landed && hp(side) > 0; i++)
+      applyBoosts(b, source, mon(target), { spe: -1 }, true, side === 'player' ? 'playerSide' : 'foeSide').forEach((text) => event('action', `${text} (${mon(target).ability}).`));
+  // Gulp Missile: a damaging hit on a Cramorant holding its prey (and still standing) makes it spit it out.
+  const prey = mon(target).gulp;
+  if (prey && actual > 0 && !hit.intoSubstitute && hp(target) > 0) {
+    delete mon(target).gulp;
+    if (source.ability !== 'Magic Guard') lose(side, maxHP(side) / 4, `${name(target)}'s Gulp Missile`);
+    if (hp(side) > 0) {
+      if (prey === 'Gulping') applyBoosts(b, source, mon(target), { def: -1 }, true, side === 'player' ? 'playerSide' : 'foeSide').forEach((text) => event('action', text + '.'));
+      else if (!statusBlocked(b, mon(target), source, 'par', '')) event('action', inflict(source, 'par', mon(target), b) + '.');
+    }
+  }
+  if (a.move === 'Surf' && actual > 0 && !hit.intoSubstitute) catchPrey(t, side);
   if (
     source.item === 'Shell Bell' &&
     actual > 0 &&

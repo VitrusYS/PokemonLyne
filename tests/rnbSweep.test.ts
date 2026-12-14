@@ -13,6 +13,7 @@ export const VERIFIED_TRAINERS = [
   'Battle Girl Laura', 'Sailor Brenden', 'Battle Girl Lilith', 'Black Belt Cristian', 'Black Belt Takao', 'Battle Girl Jocelyn',
   'Leader Brawly', 'Bug Catcher Lyle', 'Bug Maniac James',
   'Rich Boy Winston', 'Fisherman Ivan', 'Lass Haley',
+  'Youngster Joey', 'Lass Janice', 'Rich Boy Dawson', 'Bug Catcher Jose', 'Lady Sarah', 'School Kid Karen', 'Hiker Clark', 'Hiker Devan',
 ];
 const GAPS = /isn't simulated|not simulated yet|not modeled/;
 

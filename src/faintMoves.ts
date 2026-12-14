@@ -4,6 +4,7 @@
 import { type Battle, type Mon, pokemon } from './engine';
 import ppData from './data/move-pp.json';
 import { RNB_RULES } from './rnbRules';
+import { grounded } from './battleEffects';
 
 /** Base PP; PP Ups can't be seen, so restored PP never drops below what the Pokémon has. */
 const basePp = (move: string) => (ppData as Record<string, number>)[move.toLowerCase().replace(/[^a-z0-9]/g, '')] ?? 0;
@@ -80,6 +81,19 @@ export const bondTriggers = (victim: Mon, attacker: Mon) => victim !== attacker 
 /** Escape block from Mean Look and friends: Ghost types and Shed Shell get away. */
 export function escapeBlocked(b: Battle, m: Mon): boolean {
   return has(m, ESCAPE_BIT) && !(pokemon(m, b.mode).types as string[]).includes('Ghost') && !held(m, 'Shed Shell');
+}
+/**
+ * Shadow Tag, Arena Trap (grounded targets) and Magnet Pull (Steel types) keep the other side from switching
+ * out; Ghost types (Gen 6+) and Shed Shell escape (expansion IsAbilityPreventingEscape / CanBattlerEscape).
+ */
+export function trappingAbility(b: Battle, m: Mon, opponent: Mon | undefined): string {
+  if (!opponent || held(m, 'Shed Shell')) return '';
+  const types = pokemon(m, b.mode).types as string[];
+  if (types.includes('Ghost')) return '';
+  if (opponent.ability === 'Shadow Tag' && m.ability !== 'Shadow Tag') return 'Shadow Tag';
+  if (opponent.ability === 'Arena Trap' && grounded(b, m)) return 'Arena Trap';
+  if (opponent.ability === 'Magnet Pull' && types.includes('Steel')) return 'Magnet Pull';
+  return '';
 }
 /** The trapper left: whoever it held can switch again. */
 export function releaseEscape(m: Mon | undefined) {

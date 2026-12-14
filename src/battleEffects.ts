@@ -106,6 +106,8 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'chargingMove',
     'imprisoning',
     'previousMove',
+    'sameMoveTurns',
+    'gulp',
     'calledBy',
     'protectPreviousTwo',
     'protectStreak',
