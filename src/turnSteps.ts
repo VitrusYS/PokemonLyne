@@ -1,7 +1,7 @@
 import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
-import { switchEntry } from './battleEffects';
+import { grounded, switchEntry } from './battleEffects';
 import { eatBerry, isBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
-import { absorbMove, onHitAbility } from './abilityTriggers';
+import { absorbMove, MOLD_BREAKERS, onHitAbility } from './abilityTriggers';
 import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
 import { incinerate, itemsAfterHit, knockOff } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
@@ -267,12 +267,14 @@ export function afterHit(
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
   const source = mon(side);
   const data = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  // Mold Breaker and its variants ignore the target's Inner Focus and Shield Dust.
+  const breaks = MOLD_BREAKERS.includes(source.ability);
   if (actual > 0 && hp(target) > 0 && side === first && source.ability !== 'Sheer Force' && !hit.intoSubstitute) {
     const flinch = secondaryEffects(moveEffects(a.move)).find((e) => e.volatileStatus === 'flinch');
     if (flinch) {
       const chance = Math.min(100, (flinch.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
       const blocker =
-        ['Inner Focus', 'Shield Dust'].includes(mon(target).ability) ? mon(target).ability
+        ['Inner Focus', 'Shield Dust'].includes(mon(target).ability) && !breaks ? mon(target).ability
         : mon(target).item === 'Covert Cloak' && holdsItem(target) ? 'Covert Cloak' : '';
       if (blocker) event('action', `${name(target)} · ${blocker} prevents flinching.`);
       else if (chance >= 100) {
@@ -283,7 +285,7 @@ export function afterHit(
     // Stench: 10% flinch on damaging moves (Serene Grace doesn't double it). Whether it adds to a move's own
     // flinch chance differs between expansion versions (1.3.0: no, 1.6.0: yes), so that case is only noted.
     if (source.ability === 'Stench' && data?.category !== 'Status') {
-      const blocker = ['Inner Focus', 'Shield Dust'].includes(mon(target).ability) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
+      const blocker = (['Inner Focus', 'Shield Dust'].includes(mon(target).ability) && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
       if (!blocker && !flinch) event('note', `10% chance ${name(target)} flinches (Stench) · not assumed.`);
       else if (!blocker) event('note', `Stench may add its own 10% flinch chance on top · unconfirmed for Run & Bun.`);
     }
@@ -296,7 +298,7 @@ export function afterHit(
     const sheer = source.ability === 'Sheer Force';
     if (fx?.self?.boosts) applyBoosts(b, source, source, fx.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
     if (!sheer && hp(target) > 0) {
-      const shielded = mon(target).ability === 'Shield Dust' || (mon(target).item === 'Covert Cloak' && holdsItem(target));
+      const shielded = (mon(target).ability === 'Shield Dust' && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
       for (const sec of secondaryEffects(fx)) {
         if (sec.volatileStatus === 'flinch') continue;
         const chance = Math.min(100, (sec.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
@@ -307,6 +309,8 @@ export function afterHit(
           : sec.self?.boosts ? `${name(side)}'s ${Object.entries(sec.self.boosts).map(([k, raw]) => { const v = raw * (source.ability === 'Simple' ? 2 : 1) * (source.ability === 'Contrary' ? -1 : 1); return `${k.toUpperCase()} ${v > 0 ? '+' : ''}${v}`; }).join(', ')}`
           : sec.volatileStatus ? `${name(target)} gets ${sec.volatileStatus}` : '';
         if (!what) continue;
+        // A status the target can't get (already statused, type or ability immunity) isn't a chance at all.
+        if (sec.status && !onSelf && statusBlocked(b, source, mon(target), sec.status, a.move)) continue;
         if (chance < 100) { event('note', `${chance}% chance ${what} · not assumed.`); continue; }
         if (sec.status) {
           const why = statusBlocked(b, source, mon(target), sec.status, a.move);
@@ -415,6 +419,22 @@ export function afterHit(
     }
   }
   if (a.move === 'Surf' && actual > 0 && !hit.intoSubstitute) catchPrey(t, side);
+  // A Fire move, or Scald / Steam Eruption / Scorching Sands (Gen 6+), thaws a frozen target (expansion MOVEEND_DEFROST).
+  if ((actual > 0 || hit.intoSubstitute) && mon(target).status === 'frz' && hp(target) > 0 &&
+    (hit.moveType === 'Fire' || ['Scald', 'Steam Eruption', 'Scorching Sands', 'Sandsear Storm'].includes(a.move))) {
+    mon(target).status = '';
+    event('action', `${name(target)} is thawed out by ${a.move}.`);
+  }
+  // Smack Down / Thousand Arrows knock an airborne target to the ground until it switches out (expansion
+  // MOVE_EFFECT_SMACK_DOWN): Ground moves hit it, Magnet Rise and Telekinesis end, Fly and Bounce are cut short.
+  if (['Smack Down', 'Thousand Arrows'].includes(a.move) && actual > 0 && !hit.intoSubstitute && hp(target) > 0 && !grounded(b, mon(target))) {
+    const m = mon(target);
+    m.smackedDown = true;
+    delete m.magnetRiseTurnsRemaining;
+    delete m.telekinesisTurnsRemaining;
+    if (m.chargingMove && ['Fly', 'Bounce'].includes(m.chargingMove)) delete m.chargingMove;
+    event('action', `${name(target)} falls to the ground: Ground moves hit it until it switches out.`);
+  }
   if (
     source.item === 'Shell Bell' &&
     actual > 0 &&

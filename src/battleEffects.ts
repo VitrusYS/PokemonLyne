@@ -36,7 +36,7 @@ export function statusBerry(m: Mon, opponent?: Mon): string {
 }
 
 export function grounded(b: Battle, m: Mon): boolean {
-  if (b.gravity || held(m, 'Iron Ball')) return true;
+  if (b.gravity || held(m, 'Iron Ball') || m.smackedDown) return true;
   return (
     !lifted(b, m) &&
     !pokemon(m, b.mode).types.includes('Flying') &&
@@ -108,6 +108,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'previousMove',
     'sameMoveTurns',
     'gulp',
+    'smackedDown',
     'calledBy',
     'protectPreviousTwo',
     'protectStreak',

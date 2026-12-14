@@ -37,6 +37,9 @@ function ChanceChoices({battle,side,mon,move,value={},onChange}) {
     if(mon.trappingUnsure&&held===2)add('freed','Freed now',BINDING_SHORT_CHANCE,`${what} · lasts 4–5 turns · ${pct(BINDING_SHORT_CHANCE)} chance it ends at the end of this turn, 1 more turn at most.`);
     else rows.push({key:'trapped',info:`${what} · ${mon.trappingUnsure?`lasts 4–5 turns · can't switch out for ${held} more turn${held===1?'':'s'} at most`:`can't switch out for ${held} more turn${held===1?'':'s'}`}.`,can:false});
   }
+  // Quick Claw (20%) / Quick Draw (30%, damaging moves): it may move first in its priority bracket.
+  const claw=mon.item==='Quick Claw'&&mon.ability!=='Klutz'&&!mon.itemSuppressed, draw=mon.ability==='Quick Draw'&&move&&gen.moves.get(keyOf(move))?.category!=='Status';
+  if(move&&(claw||draw))add('movesFirst','Moves first',draw?0.3:0.2,`${draw?'Quick Draw':'Quick Claw'} · ${pct(draw?0.3:0.2)} chance it moves first in its priority bracket this turn.`);
   // A critical hit for the move picked this turn (R&B: 1/16, raised by Scope Lens, high-crit moves, Focus Energy…).
   const crit=move&&critOdds(battle,side,move);
   if(crit)add('crit','Critical hit',crit.chance,crit.chance>=1?`${move} lands a critical hit for sure (${crit.why}).`

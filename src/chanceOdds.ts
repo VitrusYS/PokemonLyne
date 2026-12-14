@@ -27,8 +27,10 @@ export type Assume = {
   crit?: boolean;
   /** A binding of unknown length was the 4-turn one: it ends this turn. */
   freed?: boolean;
+  /** Quick Claw (20%) or Quick Draw (30%) went off: it moves first in its priority bracket. */
+  movesFirst?: boolean;
 };
-export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed'] as const;
+export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst'] as const;
 /** A binding move's 4–5 turns: on its 4th end of turn the 4-turn binding (1 in 2) ends. */
 export const BINDING_SHORT_CHANCE = 0.5;
 

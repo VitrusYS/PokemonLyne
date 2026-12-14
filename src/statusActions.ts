@@ -31,33 +31,36 @@ function safeguarded(b: Battle, own: Mon, target: Mon): boolean {
 }
 
 /** Why a status can't land on the target, or '' when it can. */
+const BREAKERS = ['Mold Breaker', 'Teravolt', 'Turboblaze'];
 export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, move: string): string {
   const types = pokemon(target, b.mode).types;
   const powder = ['Poison Powder', 'Sleep Powder', 'Spore', 'Stun Spore'].includes(move);
+  // Mold Breaker and its variants ignore the target's blocking abilities when they use the move (Comatose excepted).
+  const ability = BREAKERS.includes(own.ability) && own !== target ? '' : target.ability;
   if (target.status) return 'it already has a status';
   if (safeguarded(b, own, target)) return 'Safeguard';
   if (target.ability === 'Comatose') return 'Comatose';
   if (grounded(b, target) && b.terrain === 'Misty') return 'Misty Terrain';
-  if (target.ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) return 'Leaf Guard';
+  if (ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) return 'Leaf Guard';
   if (['tox', 'psn'].includes(status)) {
     if (types.some((t: string) => ['Poison', 'Steel'].includes(t)) && own.ability !== 'Corrosion') return 'Poison and Steel types can\'t be poisoned';
-    if (['Immunity', 'Pastel Veil'].includes(target.ability)) return target.ability;
+    if (['Immunity', 'Pastel Veil'].includes(ability)) return ability;
   }
   if (status === 'brn' && types.includes('Fire')) return 'Fire types can\'t be burned';
-  if (status === 'brn' && ['Water Veil', 'Water Bubble'].includes(target.ability)) return target.ability;
+  if (status === 'brn' && ['Water Veil', 'Water Bubble'].includes(ability)) return ability;
   if (status === 'par' && types.includes('Electric')) return 'Electric types can\'t be paralyzed';
-  if (status === 'par' && target.ability === 'Limber') return 'Limber';
+  if (status === 'par' && ability === 'Limber') return 'Limber';
   if (status === 'frz' && types.includes('Ice')) return 'Ice types can\'t be frozen';
-  if (status === 'frz' && target.ability === 'Magma Armor') return 'Magma Armor';
-  if (status === 'slp' && ['Insomnia', 'Vital Spirit', 'Sweet Veil'].includes(target.ability)) return target.ability;
+  if (status === 'frz' && ability === 'Magma Armor') return 'Magma Armor';
+  if (status === 'slp' && ['Insomnia', 'Vital Spirit', 'Sweet Veil'].includes(ability)) return ability;
   if (status === 'slp' && grounded(b, target) && b.terrain === 'Electric') return 'Electric Terrain';
   if (status === 'slp' && [b.team[b.active], b.foes[b.opponent]].some((m) => (m?.volatileStatus ?? 0) & UPROAR_BITS)) return 'an Uproar is going on';
   const effect = moveEffects(move);
   if (effect?.category === 'Status') {
     if (own.ability === 'Prankster' && types.includes('Dark')) return 'Dark types ignore Prankster moves';
-    if (effect.flags?.sound && target.ability === 'Soundproof') return 'Soundproof';
-    if (move === 'Thunder Wave' && (types.includes('Ground') || ['Volt Absorb', 'Lightning Rod', 'Motor Drive'].includes(target.ability))) return types.includes('Ground') ? 'Ground types are immune' : target.ability;
-    if (powder && (types.includes('Grass') || target.ability === 'Overcoat' || (target.item === 'Safety Goggles' && !target.itemSuppressed && target.ability !== 'Klutz'))) return 'immune to powder';
+    if (effect.flags?.sound && ability === 'Soundproof') return 'Soundproof';
+    if (move === 'Thunder Wave' && (types.includes('Ground') || ['Volt Absorb', 'Lightning Rod', 'Motor Drive'].includes(ability))) return types.includes('Ground') ? 'Ground types are immune' : ability;
+    if (powder && (types.includes('Grass') || ability === 'Overcoat' || (target.item === 'Safety Goggles' && !target.itemSuppressed && target.ability !== 'Klutz'))) return 'immune to powder';
   }
   return '';
 }
@@ -116,11 +119,11 @@ export function confuse(b: Battle, own: Mon, target: Mon, move: string, unnerver
   const effect = moveEffects(move),
     types = pokemon(target, b.mode).types;
   const why = isConfused(target) ? 'already confused'
-    : target.ability === 'Own Tempo' ? 'Own Tempo'
+    : target.ability === 'Own Tempo' && !(BREAKERS.includes(own.ability) && own !== target) ? 'Own Tempo'
     : safeguarded(b, own, target) ? 'Safeguard'
     : grounded(b, target) && b.terrain === 'Misty' ? 'Misty Terrain'
     : effect?.category !== 'Status' ? ''
-    : effect.flags?.sound && target.ability === 'Soundproof' ? 'Soundproof'
+    : effect.flags?.sound && target.ability === 'Soundproof' && !BREAKERS.includes(own.ability) ? 'Soundproof'
     : own.ability === 'Prankster' && types.includes('Dark') ? 'Dark types ignore Prankster moves'
     : '';
   if (why) return `Confusion failed: ${why}`;
@@ -272,16 +275,19 @@ export function restrict(own: Mon, target: Mon, kind: Restriction, targetActed: 
 export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<string, number>, byFoe: boolean, targetSide: 'playerSide' | 'foeSide'): string[] {
   const events: string[] = [];
   let dropped = false;
+  // A foe's Mold Breaker ignores the target's Contrary, Simple and stat-guarding abilities (not Full Metal Body).
+  const broken = byFoe && source !== target && BREAKERS.includes(source.ability);
+  const ability = broken && target.ability !== 'Full Metal Body' ? '' : target.ability;
   for (const [stat, raw] of Object.entries(boosts)) {
-    let n = raw * (target.ability === 'Contrary' ? -1 : 1) * (target.ability === 'Simple' ? 2 : 1);
+    let n = raw * (ability === 'Contrary' ? -1 : 1) * (ability === 'Simple' ? 2 : 1);
     if (n < 0 && byFoe) {
-      const guard = ['Clear Body', 'White Smoke', 'Full Metal Body'].includes(target.ability) ? target.ability
-        : target.ability === 'Hyper Cutter' && stat === 'atk' ? 'Hyper Cutter'
-        : target.ability === 'Big Pecks' && stat === 'def' ? 'Big Pecks'
-        : target.ability === 'Keen Eye' && stat === 'accuracy' ? 'Keen Eye'
+      const guard = ['Clear Body', 'White Smoke', 'Full Metal Body'].includes(ability) ? ability
+        : ability === 'Hyper Cutter' && stat === 'atk' ? 'Hyper Cutter'
+        : ability === 'Big Pecks' && stat === 'def' ? 'Big Pecks'
+        : ability === 'Keen Eye' && stat === 'accuracy' ? 'Keen Eye'
         : (b as any)[targetSide]?.isMist && source.ability !== 'Infiltrator' ? 'Mist' : '';
       if (guard) { events.push(`${name(target)}'s ${STAT_NAMES[stat]} isn't lowered (${guard})`); continue; }
-      if (target.ability === 'Mirror Armor') { events.push(`Mirror Armor reflects the ${STAT_NAMES[stat]} drop · not simulated`); continue; }
+      if (ability === 'Mirror Armor') { events.push(`Mirror Armor reflects the ${STAT_NAMES[stat]} drop · not simulated`); continue; }
     }
     const key = stat as keyof Mon['boosts'];
     const before = stat === 'accuracy' || stat === 'evasion' ? ((target as any)[stat] || 0) : target.boosts[key] || 0;

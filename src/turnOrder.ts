@@ -7,6 +7,7 @@ import type { TurnInput, TurnSide } from './turns';
 import type { TurnTools } from './turnSteps';
 import { RNB_RULES } from './rnbRules';
 import { belchUnusable } from './berryMoves';
+import { pct } from './chanceOdds';
 
 export function priorityFor(b: Battle, mon: Mon, move: string): number {
   const gen = generation(b.mode),
@@ -91,11 +92,27 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
   const [ps, fs] = battleSpeeds(b);
   if (!Number.isFinite(ps) || !Number.isFinite(fs))
     return error('Unable to calculate the starting speed stats.');
-  const specialOrder = sides.some(
-    (s) =>
-      ['Quick Claw', 'Custap Berry', 'Lagging Tail', 'Full Incense'].includes(mon(s).item) ||
-      ['Stall', 'Quick Draw', 'Mycelium Might'].includes(mon(s).ability),
-  );
+  // Within one priority bracket (expansion GetWhichBattlerFasterArgs): Quick Draw, then Custap Berry / Quick
+  // Claw go first; Lagging Tail / Full Incense, Stall and Mycelium Might (status moves) go last. Quick Claw (20%)
+  // and Quick Draw (30%, damaging moves) are chances: never assumed, the player can pick them (Assume.movesFirst).
+  const usesMove = (s: TurnSide) => !['skip', 'switch'].includes(input[s].outcome);
+  const holds = (s: TurnSide, item: string) => mon(s).item === item && !mon(s).itemSuppressed && mon(s).ability !== 'Klutz' && !b.magicRoom;
+  const isStatus = (s: TurnSide) => generation(b.mode).moves.get(input[s].move.toLowerCase().replace(/[^a-z0-9]/g, '') as any)?.category === 'Status';
+  const other = (s: TurnSide): TurnSide => (s === 'player' ? 'foe' : 'player');
+  const custap = (s: TurnSide) => {
+    if (!usesMove(s) || !holds(s, 'Custap Berry') || (mon(other(s)).ability === 'Unnerve' && tools.hp(other(s)) > 0)) return false;
+    return tools.hp(s) <= tools.maxHP(s) / 4 || (mon(s).ability === 'Gluttony' && tools.hp(s) <= tools.maxHP(s) / 2);
+  };
+  const quickDraw = (s: TurnSide) => usesMove(s) && mon(s).ability === 'Quick Draw' && !isStatus(s);
+  const quickClaw = (s: TurnSide) => usesMove(s) && holds(s, 'Quick Claw');
+  const picked = (s: TurnSide) => !!input[s].assume?.movesFirst;
+  const rank = (s: TurnSide) =>
+    quickDraw(s) && picked(s) ? 3
+    : custap(s) || (quickClaw(s) && picked(s)) ? 2
+    : holds(s, 'Lagging Tail') || holds(s, 'Full Incense') ? -1
+    : mon(s).ability === 'Stall' ? -2
+    : mon(s).ability === 'Mycelium Might' && usesMove(s) && isStatus(s) ? -3
+    : 0;
   // Pursuit strikes a Pokémon that is switching out before it leaves, whatever the order.
   const pursuer = sides.find((s) => {
     const other: TurnSide = s === 'player' ? 'foe' : 'player';
@@ -115,12 +132,20 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
   } else if (input.player.outcome === 'skip' || input.foe.outcome === 'skip') {
     first = input.player.outcome === 'skip' ? 'foe' : 'player';
     event('order', 'Only the recorded non-skipped action is resolved.');
-  } else if (specialOrder || (priorities.player === priorities.foe && ps === fs)) {
-    return error(
-      specialOrder
-        ? 'Order depends on an item or ability. Choose which side moves first for this branch.'
-        : 'Speed tie: choose which side wins the tie for this branch.',
-    );
+  } else if (priorities.player === priorities.foe && rank('player') !== rank('foe')) {
+    first = rank('player') > rank('foe') ? 'player' : 'foe';
+    const lead = rank(first) > 0 ? first : other(first), r = rank(lead);
+    const why = r === 3 ? 'Quick Draw (chosen; 30% chance)' : r === 2 ? (custap(lead) ? 'its Custap Berry' : 'Quick Claw (chosen; 20% chance)')
+      : rank(other(first)) === -1 ? (holds(other(first), 'Lagging Tail') ? 'Lagging Tail' : 'Full Incense') : rank(other(first)) === -2 ? 'Stall' : 'Mycelium Might';
+    event('order', `${name(first)} moves first · ${rank(first) > 0 ? `${name(lead)} moves first in its priority bracket: ${why}` : `${name(other(first))} moves last in its priority bracket: ${why}`}.`);
+    if (custap(lead) && rank(lead) === 2) {
+      mon(lead).previousItem = mon(lead).item;
+      mon(lead).item = '';
+      mon(lead).ateBerry = true;
+      event('order', `${name(lead)} ate its Custap Berry.`);
+    }
+  } else if (priorities.player === priorities.foe && ps === fs) {
+    return error('Speed tie: choose which side wins the tie for this branch.');
   } else {
     first =
       priorities.player !== priorities.foe
@@ -135,5 +160,8 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
       `${name(first)} moves first · ${priorities.player !== priorities.foe ? `${input[first].move} priority ${priorities[first] >= 0 ? '+' : ''}${priorities[first]} (${priorities.player} vs ${priorities.foe})` : `${b.trickRoom ? 'Trick Room, ' : ''}speed ${ps} vs ${fs}`}.`,
     );
   }
+  for (const s of sides)
+    if (priorities.player === priorities.foe && !picked(s) && (quickClaw(s) || quickDraw(s)) && s !== first)
+      event('note', `${pct(quickDraw(s) ? 0.3 : 0.2)} chance ${name(s)} moves first instead (${quickDraw(s) ? 'Quick Draw' : 'Quick Claw'}) · not assumed.`);
   return { first, priorities };
 }

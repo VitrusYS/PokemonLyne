@@ -14,6 +14,7 @@ export const VERIFIED_TRAINERS = [
   'Leader Brawly', 'Bug Catcher Lyle', 'Bug Maniac James',
   'Rich Boy Winston', 'Fisherman Ivan', 'Lass Haley',
   'Youngster Joey', 'Lass Janice', 'Rich Boy Dawson', 'Bug Catcher Jose', 'Lady Sarah', 'School Kid Karen', 'Hiker Clark', 'Hiker Devan',
+  'Youngster Josh', 'Youngster Tommy', 'Hiker Marc', 'Leader Roxanne',
 ];
 const GAPS = /isn't simulated|not simulated yet|not modeled/;
 

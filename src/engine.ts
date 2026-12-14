@@ -56,6 +56,8 @@ export type Mon = {
   sameMoveTurns?: number;
   /** Gulp Missile: Cramorant holds an Arrokuda (Gulping, above half HP) or a Pikachu (Gorging) after Surf or Dive. */
   gulp?: 'Gulping' | 'Gorging';
+  /** Smack Down / Thousand Arrows knocked it to the ground until it switches out (STATUS3_SMACKED_DOWN). */
+  smackedDown?: boolean;
   /** Planned binding of unknown length (4 or 5 turns): planned as 5 until the player picks an early end. */
   trappingUnsure?: boolean;
   /** Binding set in a planned turn: who holds it (it ends when that Pokémon leaves) and whether it has a Binding Band. */
@@ -305,7 +307,7 @@ const holds = (m: Mon, item: string) => m.item === item && !m.itemSuppressed && 
 
 /** Magnet Rise or Telekinesis keeps it off the ground (Gravity and an Iron Ball still pull it down). */
 export function lifted(b: Battle, m: Mon): boolean {
-  return !b.gravity && !holds(m, 'Iron Ball') && !!(m.magnetRiseTurnsRemaining || m.telekinesisTurnsRemaining);
+  return !b.gravity && !holds(m, 'Iron Ball') && !m.smackedDown && !!(m.magnetRiseTurnsRemaining || m.telekinesisTurnsRemaining);
 }
 
 /**
@@ -471,7 +473,8 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       weather: b.weather || undefined,
       terrain: b.terrain || undefined,
       isTrickRoom: b.trickRoom,
-      isGravity: b.gravity,
+      // A smacked-down target is grounded: Ground moves hit it as under Gravity (Flying type, Levitate).
+      isGravity: b.gravity || (!!target.smackedDown && move.type === 'Ground'),
       isMagicRoom: b.magicRoom,
       isWonderRoom: b.wonderRoom,
       attackerSide: side === 'player' ? b.playerSide : b.foeSide,
@@ -716,6 +719,8 @@ export function moveOrder(b: Battle, playerMove: string, foeMove: string): strin
       fp = priority(f, foeMove),
       [ps, fs] = battleSpeeds(b);
     if (!Number.isFinite(ps) || !Number.isFinite(fs)) return 'Check Pokémon stats';
+    // Priority brackets come first; items and abilities only reorder within one bracket.
+    if (pp !== fp) return `${pp > fp ? p.species : f.species} first · priority ${pp} vs ${fp}`;
     if (
       [p, f].some(
         (m) =>
@@ -724,7 +729,6 @@ export function moveOrder(b: Battle, playerMove: string, foeMove: string): strin
       )
     )
       return 'Order depends on item / ability activation';
-    if (pp !== fp) return `${pp > fp ? p.species : f.species} first · priority ${pp} vs ${fp}`;
     if (ps === fs) return 'Speed tie · either can move first';
     const playerFirst = b.trickRoom ? ps < fs : ps > fs;
     return `${playerFirst ? p.species : f.species} first${b.trickRoom ? ' · Trick Room' : ''} · priority ${pp}`;
