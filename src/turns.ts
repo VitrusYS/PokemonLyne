@@ -3,7 +3,7 @@ import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMo
 import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
 import { INFATUATION_BITS, snapOutChance } from './actionChance';
-import { moveEffects } from './moveEffects';
+import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit } from './turnSteps';
 import { absorbMove, aimsAtFoe, unburden } from './abilityTriggers';
@@ -14,10 +14,11 @@ import { damageSubstitute, hitsSubstitute } from './substitute';
 import { typeFactor, whiteHerb } from './heldItems';
 import { breakScreens, SCREEN_BREAKERS } from './fieldMoves';
 import { lockedRollout, rolloutFactor, ROLLING_MOVES, updateRollout } from './rolloutMoves';
+import { lockedRampage, updateRampage, type RampageTurn } from './rampageMoves';
 import { chargeBoost, chargeText, chargingOf, endCharge, isChargeMove, reachCheck, skipsCharge } from './chargeMoves';
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
-import { forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
+import { benchOf, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
 import { endBond, faintMoveFailed } from './faintMoves';
 import {
   clone,
@@ -51,6 +52,8 @@ export type TurnAction = {
   switchIndex?: number;
   /** Roar, Whirlwind, Dragon Tail, Circle Throw: the benched Pokémon dragged in (random in the game). */
   forcedIndex?: number;
+  /** The target holds an Eject Button: the Pokémon its side sends in after this hit. */
+  ejectIndex?: number;
   /** Uniform damage-roll slot, used by the outcome explorer; never a HP override. */
   rollIndex?: number;
   critical: boolean;
@@ -225,6 +228,7 @@ export function validateTurnInput(input: any): input is TurnInput {
         (selfSwitches(a.move) && Number.isInteger(a.switchIndex) && a.switchIndex >= 0 && a.switchIndex < 6)) &&
       (a.forcedIndex === undefined ||
         (forcesSwitch(a.move) && Number.isInteger(a.forcedIndex) && a.forcedIndex >= 0 && a.forcedIndex < 6)) &&
+      (a.ejectIndex === undefined || (Number.isInteger(a.ejectIndex) && a.ejectIndex >= 0 && a.ejectIndex < 6)) &&
       (a.rollIndex === undefined ||
         (Number.isInteger(a.rollIndex) && a.rollIndex >= 0 && a.rollIndex < 256)) &&
       (a.calledMove === undefined || (typeof a.calledMove === 'string' && ['Sleep Talk', ...CALLING_MOVES].includes(a.move))) &&
@@ -319,6 +323,20 @@ export function resolveTurn(
       event('note', `${name(side)} keeps rolling: it must use ${rolling} again.`);
       input = { ...input, [side]: { ...chosen, move: rolling, outcome: chosen.outcome === 'switch' ? 'max' : chosen.outcome } };
     }
+    // Outrage / Thrash / Petal Dance keep going while the lock lasts.
+    for (const side of ['player', 'foe'] as TurnSide[]) {
+      const lock = lockedRampage(mon(side));
+      const chosen = input[side];
+      if (!lock || chosen.outcome === 'skip' || (chosen.move === lock.move && chosen.outcome !== 'switch')) continue;
+      event('note', `${name(side)} is rampaging: it must use ${lock.move} again.`);
+      input = { ...input, [side]: { ...chosen, move: lock.move, outcome: chosen.outcome === 'switch' ? 'max' : chosen.outcome } };
+    }
+    /** The move each side actually used this turn, why it couldn't move, and whether its move dealt damage. */
+    const usedMove: Partial<Record<TurnSide, string>> = {};
+    const stopped: Partial<Record<TurnSide, RampageTurn>> = {};
+    const struck: Partial<Record<TurnSide, boolean>> = {};
+    /** Its move failed or didn't affect the target (expansion MOVE_RESULT_FAILED | MOVE_RESULT_DOESNT_AFFECT_FOE). */
+    const failed: Partial<Record<TurnSide, boolean>> = {};
     /** Which rolling move each side used this turn and whether it hit. */
     const rolled: Partial<Record<TurnSide, { move: string; hit: boolean }>> = {};
     const order = turnOrder(b, input, tools);
@@ -332,12 +350,55 @@ export function resolveTurn(
     warnings.push(
       'Projected actions: random secondary effects and unsupported mechanics still require review. Without recorded action checks, immobilization is a manual assumption; this is not a complete safety guarantee.',
     );
+    /**
+     * Jump Kick and High Jump Kick: a miss or an immune target makes the user crash for half its max HP
+     * (expansion BattleScript_MoveMissedDoDamage, Gen 5+); Magic Guard prevents it. Blocks: protect.ts.
+     */
+    const crash = (side: TurnSide, move: string) => {
+      if (!['Jump Kick', 'High Jump Kick'].includes(move) || !hp(side)) return;
+      if (mon(side).ability === 'Magic Guard') return event('action', `${name(side)} would crash, but Magic Guard prevents the damage.`);
+      const before = hp(side);
+      const loss = Math.max(1, Math.floor(maxHP(side) / 2));
+      setHP(side, Math.max(0, before - loss));
+      event('action', `${name(side)} kept going and crashed: −${loss} HP. ${hpText(side, before, hp(side))}${!hp(side) ? ' · fainted' : ''}.`);
+    };
+    /** Pokémon an Eject Button took out this turn, by side; a Pokémon that leaves before it moved doesn't move. */
+    const ejected = new Map<TurnSide, string>();
+    /**
+     * Eject Button (expansion MOVEEND_EJECT_BUTTON): after a damaging hit that reached it, the holder
+     * switches out if it is still standing and has a Pokémon to send in; the button is used up. Not after
+     * Dragon Tail or Circle Throw, a Sheer Force-boosted move, or a hit into a substitute. A U-turn user
+     * then stays in. Returns whether the holder left.
+     */
+    const ejectButton = (side: TurnSide, a: TurnAction): boolean => {
+      const target: TurnSide = side === 'player' ? 'foe' : 'player';
+      const holder = mon(target);
+      if (!hp(side) || !hp(target) || holder.item !== 'Eject Button' || holder.itemSuppressed || holder.ability === 'Klutz' || holder.embargoTurnsRemaining) return false;
+      if (forcesSwitch(a.move) || (mon(side).ability === 'Sheer Force' && secondaryEffects(moveEffects(a.move)).length > 0)) return false;
+      if (!benchOf(b, target).length) return false;
+      const out = name(target);
+      holder.previousItem = holder.item;
+      holder.item = '';
+      ejected.set(target, out);
+      if (a.ejectIndex === undefined || !benchOf(b, target).includes(a.ejectIndex)) {
+        event('note', `${out}'s Eject Button switches it out · choose who comes in to plan the rest.`);
+        return true;
+      }
+      event('action', `${out}'s Eject Button switches it out.`);
+      b = switchOut(b, tools, warnings, target, { ...a, switchIndex: a.ejectIndex }, (next) => (b = next));
+      pinchBerry(target);
+      return true;
+    };
     /** One side's action this turn. Returns a result only when the turn stops (an error or a decision to make). */
     const act = (side: TurnSide, chosen: TurnAction, instructed = false): TurnResult | undefined => {
       let a = chosen;
       const target: TurnSide = side === 'player' ? 'foe' : 'player';
       if (dragged.has(side)) {
         event('action', `${dragged.get(side)} was dragged out before it could move.`);
+        return;
+      }
+      if (ejected.has(side)) {
+        event('action', `${ejected.get(side)} left with its Eject Button before it could move.`);
         return;
       }
       if (!hp(side)) {
@@ -376,6 +437,7 @@ export function resolveTurn(
             : reason === 'Imprisoned' ? `${name(target)}'s Imprison`
             : 'Heal Block';
           event('action', `${name(side)} cannot use ${a.move}: ${why}; no PP spent.`);
+          stopped[side] = 'unable';
           return;
         }
       }
@@ -398,6 +460,7 @@ export function resolveTurn(
         const bits = mon(side).volatileStatus ?? 0;
         if (bits & MUST_RECHARGE) mon(side).volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
         event('action', `${name(side)} flinched and couldn't use ${a.move}.`);
+        stopped[side] = 'unable';
         return;
       }
       if (['Fake Out', 'First Impression'].includes(a.move) && !wasFirstTurn) {
@@ -433,12 +496,14 @@ export function resolveTurn(
               event('action', wake !== undefined
                 ? `${name(side)} is asleep and can't move · ${left}.`
                 : `${name(side)} is asleep and can't move · assumed; it may wake up (wake turn unknown).`);
+              stopped[side] = 'asleep';
               return;
             }
           }
         }
         if (m.status === 'frz' && !THAW_MOVES.includes(a.move)) {
           event('action', `${name(side)} is frozen and can't move · assumed; 20% chance to thaw.`);
+          stopped[side] = 'asleep';
           return;
         }
         const bits = m.volatileStatus ?? 0;
@@ -447,11 +512,13 @@ export function resolveTurn(
           delete m.previousMove;
           if (bits & MUST_RECHARGE) m.volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
           event('action', `${name(side)} is loafing around and can't move (Truant).`);
+          stopped[side] = 'unable';
           return;
         }
         if (bits & MUST_RECHARGE) {
           m.volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
           event('action', `${name(side)} must recharge and can't move.`);
+          stopped[side] = 'unable';
           return;
         }
         const confusion = confusionCount(m);
@@ -481,6 +548,7 @@ export function resolveTurn(
             'action',
             `${name(side)} cannot use ${a.move}: ${activation.blocked}; no PP spent.`,
           );
+          stopped[side] = 'unable';
           return;
         }
       }
@@ -488,13 +556,16 @@ export function resolveTurn(
       const ownPrevious = mon(side).previousMove;
       const chosenMove = a.move;
       const releasing = !instructed && mon(side).chargingMove === a.move;
+      // A locked rampage or Rollout streak spends no PP after its first use (jumpifstatus2 STATUS2_MULTIPLETURNS).
+      const repeating = !instructed && (lockedRampage(mon(side))?.move === a.move || lockedRollout(mon(side)) === a.move);
       mon(side).previousMove = a.move;
+      usedMove[side] = a.move;
       delete mon(side).calledBy;
       // The game locks a Choice holder into the move it chose once that move runs, hit or miss.
       if (chosenMove !== 'Struggle' && !mon(side).choiceMove && choiceLocks(mon(side))) mon(side).choiceMove = chosenMove;
       const slot = mon(side).moves.indexOf(a.move);
       // The second turn of a two-turn move spends no PP.
-      if (mon(side).pp && slot >= 0 && !releasing)
+      if (mon(side).pp && slot >= 0 && !releasing && !repeating)
         mon(side).pp![slot] = Math.max(
           0,
           mon(side).pp![slot] - (mon(target).ability === 'Pressure' ? 2 : 1),
@@ -534,6 +605,16 @@ export function resolveTurn(
         a = { ...a, move: copy.copied, calledMove: undefined };
         meFirst = true;
       }
+      if (['Protean', 'Libero'].includes(mon(side).ability) && a.move !== 'Struggle') {
+        // Gen 8 Protean / Libero: the user becomes the type of the move it is about to use (expansion
+        // ProteanTryChangeType, in attackcanceler), every time, until it switches out.
+        const type = mon(side).moveEdits?.[a.move]?.type ?? generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.type;
+        const types = pokemon(mon(side), b.mode).types as string[];
+        if (type && (types.length !== 1 || types[0] !== type)) {
+          mon(side).currentTypes = [type];
+          event('action', `${name(side)}'s ${mon(side).ability}: it becomes ${type} type.`);
+        }
+      }
       b.lastMoveUsed = a.move;
       if (mon(side).powdered && !mon(side).electrified && (mon(side).moveEdits?.[a.move]?.type ?? generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.type) === 'Fire') {
         // Powder: the Fire move explodes; Magic Guard avoids the damage.
@@ -569,6 +650,20 @@ export function resolveTurn(
         }
         event('action', `${name(side)} ${chargeText(a.move)}${extra} · ${skip === 'Power Herb' ? 'its Power Herb is used up' : 'in the sunlight'}: ${a.move} strikes at once.`);
       }
+      if (a.move === 'Sucker Punch' && a.outcome !== 'manual') {
+        // Fails unless the target is about to use a damaging move (expansion VARIOUS_SUCKER_PUNCH_CHECK).
+        const other = input[target];
+        const why =
+          side !== first || other.outcome === 'switch' ? `${name(target)} already acted this turn`
+          : other.outcome === 'skip' ? ''
+          : generation(b.mode).moves.get(other.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.category === 'Status' ? `${name(target)} chose a status move`
+          : '';
+        if (why) {
+          event('action', `${name(side)} uses Sucker Punch · it fails: ${why}.`);
+          return;
+        }
+        if (other.outcome === 'skip') event('note', `Sucker Punch works only if ${name(target)} chose a damaging move · assumed it did.`);
+      }
       if (guardOf(a.move)) {
         const used = useGuard(tools, side, a, streak, side !== first, wasFirstTurn);
         if (used.guard) guards[side] = used.guard;
@@ -590,6 +685,7 @@ export function resolveTurn(
       if (reach.misses) {
         event('action', `${name(side)} uses ${a.move} · it misses: ${reach.misses}.`);
         selfKO(side, a.move, false);
+        crash(side, a.move);
         return;
       }
       if (a.outcome === 'miss') {
@@ -598,6 +694,7 @@ export function resolveTurn(
           `${name(side)} uses ${a.move} · assumed miss, 0 damage${a.note ? ` · ${a.note}` : ''}.`,
         );
         selfKO(side, a.move, false);
+        crash(side, a.move);
         return;
       }
       if (a.move === 'Instruct' && a.outcome !== 'manual') {
@@ -661,10 +758,16 @@ export function resolveTurn(
         // Revenge and Avalanche double when the target's move hurt the user earlier this turn.
         const revenge = ['Revenge', 'Avalanche'].includes(a.move) && !!taken[side];
         if (revenge) event('note', `${a.move} doubles: ${name(target)} hit ${name(side)} earlier this turn.`);
+        // Stomping Tantrum doubles when the user's last move failed (expansion lastMoveFailed).
+        const tantrum = a.move === 'Stomping Tantrum' && !!mon(side).lastMoveFailed;
+        if (tantrum) event('note', `Stomping Tantrum doubles: ${name(side)}'s last move failed.`);
+        // Retaliate doubles the turn after a Pokémon on the user's side fainted.
+        const retaliating = a.move === 'Retaliate' && (side === 'player' ? b.playerSide : b.foeSide)?.retaliateTimer === 1;
+        if (retaliating) event('note', `Retaliate doubles: a Pokémon on ${name(side)}'s side fainted last turn.`);
         const rolling = rolloutFactor(mon(side), a.move);
         if (rolling > 1) event('note', `${a.move} rolls on: ${rolling}× power.`);
         const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical, 1.5, order)
-          : pursuing || revenge ? boostedDamage(b, mon(side), side, a.move, a.critical, 2, order)
+          : pursuing || revenge || tantrum || retaliating ? boostedDamage(b, mon(side), side, a.move, a.critical, 2, order)
           : rolling > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, rolling, order)
           : (reach.factor ?? 1) > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, reach.factor, order)
           : damage(b, side, a.move, a.critical, order);
@@ -678,6 +781,7 @@ export function resolveTurn(
           if (a.move === 'Defense Curl') mon(side).defenseCurl = true;
           if (effect) {
             effect.forEach((text) => event('action', `${name(side)} uses ${a.move} · ${text}.`));
+            if (effect.some((text) => /^(Blocked by Substitute|Status failed|Confusion failed)/.test(text) || faintMoveFailed(text))) failed[side] = true;
             if (!effect.some((text) => /^(Blocked|Status failed)/.test(text) || faintMoveFailed(text))) selfKO(side, a.move, true);
             if (switchMoveWorked(a.move, effect)) {
               if (selfSwitches(a.move)) pivot(side, a);
@@ -722,6 +826,7 @@ export function resolveTurn(
           dealt += r.dealt;
           ({ broke, unsure, left } = r);
         }
+        struck[side] = dealt > 0;
         const count = perHit.length > 1 ? `, ${used} hit${used === 1 ? '' : 's'}` : '';
         event(
           'action',
@@ -743,11 +848,13 @@ export function resolveTurn(
       }
       if (moveData?.multihit && hits > 1 && a.outcome !== 'manual') {
         const landed = multiHit(side, target, a, amount, hits, minimumHP, moveData.name);
+        struck[side] = landed.dealt > 0;
         if (landed.dealt > 0) taken[target] = { amount: landed.dealt, category: moveData.category };
         if (guards[target] === 'Endure' && hp(target) === 1 && landed.dealt) event('action', `${name(target)} endures the hit.`);
         afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed , moveType });
         selfKO(side, a.move, landed.dealt > 0);
         destinyBond(side, before, a.move);
+        if (landed.dealt > 0) ejectButton(side, a);
         return;
       }
       if (
@@ -776,6 +883,8 @@ export function resolveTurn(
         }
       }
       const actual = Math.min(amount, Math.max(0, before - minimumHP));
+      struck[side] = amount > 0;
+      if (amount === 0 && a.outcome !== 'manual' && !counter) failed[side] = true;
       setHP(target, before - actual);
       if (actual > 0 && !counter) taken[target] = { amount: actual, category: moveData?.category ?? '' };
       if (ROLLING_MOVES.includes(a.move)) rolled[side] = { move: a.move, hit: amount > 0 };
@@ -784,6 +893,7 @@ export function resolveTurn(
         `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : counter ? `${counter.factor}× the damage it took` : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
       );
       if (guards[target] === 'Endure' && amount >= before && before > 1) event('action', `${name(target)} endures the hit.`);
+      if (amount === 0 && a.outcome !== 'manual' && !counter) crash(side, a.move);
       if (amount > 0 && moveEffects(a.move)?.flags?.recharge) {
         mon(side).volatileStatus = ((mon(side).volatileStatus ?? 0) | MUST_RECHARGE) >>> 0;
         event('action', `${name(side)} must recharge next turn.`);
@@ -791,16 +901,31 @@ export function resolveTurn(
       afterHit(b, tools, warnings, { side, a, actual, first, flinched , moveType });
       selfKO(side, a.move, amount > 0);
       destinyBond(side, before, a.move);
-      if (amount > 0 && selfSwitches(a.move)) pivot(side, a);
+      const ejectedNow = actual > 0 && ejectButton(side, a);
+      if (amount > 0 && selfSwitches(a.move) && !ejectedNow) pivot(side, a);
       if (actual > 0 && forcesSwitch(a.move)) drag(side, a);
     };
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) {
+      const mark = events.length;
       const stop = act(side, input[side]);
       if (stop) return stop;
+      // A move that ran sets or clears the failure flag; a turn it couldn't move keeps it.
+      const own = name(side);
+      const failedNow = failed[side] || events.slice(mark).some((e) => e.phase === 'action' && e.text.startsWith(own) && / · it fails/.test(e.text));
+      if (mon(side) && (usedMove[side] || failedNow)) {
+        if (failedNow) mon(side).lastMoveFailed = true;
+        else delete mon(side).lastMoveFailed;
+      }
       for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
       unburden(tools, heldAtStart);
     }
     for (const side of ['player', 'foe'] as TurnSide[]) if (mon(side)) updateRollout(mon(side), rolled[side]?.move, !!rolled[side]?.hit);
+    for (const side of ['player', 'foe'] as TurnSide[]) {
+      if (!mon(side) || !hp(side)) continue;
+      const used = usedMove[side];
+      const result: RampageTurn | undefined = stopped[side] ?? (used ? (struck[side] ? 'hit' : 'no effect') : undefined);
+      updateRampage(b, mon(side), mon(side === 'player' ? 'foe' : 'player'), used, result).forEach((text) => event('timer', text));
+    }
     for (const side of ['player', 'foe'] as TurnSide[]) {
       // It couldn't release the move (asleep, flinched, paralyzed…): the charge is lost.
       const charged = chargingAtStart[side];
@@ -809,10 +934,19 @@ export function resolveTurn(
         if (hp(side) > 0) event('note', `${name(side)} lost its ${charged} charge.`);
       }
     }
+    // Retaliate: a faint during the actions sets the side's timer to 2; the end of the turn counts it down
+    // to 1, when Retaliate doubles. A faint at the end of the turn sets it after the count-down
+    // (expansion retaliateTimer, ENDTURN_ORDER), so it doubles a turn later.
+    const sideKey = (side: TurnSide) => (side === 'player' ? 'playerSide' : 'foeSide');
+    for (const side of ['player', 'foe'] as TurnSide[]) if (mon(side) && !hp(side)) b[sideKey(side)] = { ...b[sideKey(side)], retaliateTimer: 2 };
+    for (const side of ['player', 'foe'] as TurnSide[])
+      if (b[sideKey(side)]?.retaliateTimer > 0) b[sideKey(side)] = { ...b[sideKey(side)], retaliateTimer: b[sideKey(side)].retaliateTimer - 1 };
+    const aliveBeforeResidual = { player: hp('player') > 0, foe: hp('foe') > 0 };
     const residual = resolveEndTurn(b);
     events.push(...residual.events);
     warnings.push(...residual.warnings);
     b = residual.battle;
+    for (const side of ['player', 'foe'] as TurnSide[]) if (aliveBeforeResidual[side] && !hp(side)) b[sideKey(side)] = { ...b[sideKey(side)], retaliateTimer: 2 };
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
     unburden(tools, heldAtStart);
     // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.

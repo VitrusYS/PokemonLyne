@@ -1,4 +1,4 @@
-// Every move of every trainer Pokémon checked so far (game order, Route 102 to the Museum grunts):
+// Every move of every trainer Pokémon checked so far (game order, Route 102 to the Dewford Gym):
 // a planned turn with that move resolves without errors and without an "isn't simulated" gap.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +10,8 @@ export const VERIFIED_TRAINERS = [
   'Youngster Calvin', 'Bug Catcher Rick', 'Youngster Allen', 'Lass Tiana', 'Triathlete Mikey', 'Fisherman Darian', 'Lady Cindy',
   'Team Aqua Grunt Petalburg Woods', 'Fisherman Elliot', 'Ruin Maniac Georgie', 'Tuber Chandler', 'Tuber Lola', 'Sailor Edmond',
   'Fisherman Bill', 'Tuber Ricky', 'Tuber Hailey', 'Camper Gavi', 'Team Aqua Grunt Museum #1', 'Team Aqua Grunt Museum #2',
+  'Battle Girl Laura', 'Sailor Brenden', 'Battle Girl Lilith', 'Black Belt Cristian', 'Black Belt Takao', 'Battle Girl Jocelyn',
+  'Leader Brawly',
 ];
 const GAPS = /isn't simulated|not simulated yet|not modeled/;
 

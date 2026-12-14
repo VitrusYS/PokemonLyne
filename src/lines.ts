@@ -41,7 +41,9 @@ export function describeAction(battle: Battle, side: 'player' | 'foe', action: T
       : action.move;
   const own = (side === 'player' ? battle.team : battle.foes)[action.switchIndex ?? -1];
   const dragged = (side === 'player' ? battle.foes : battle.team)[action.forcedIndex ?? -1];
-  const then = own ? `, then ${own.nickname || own.species}` : dragged ? `, drags in ${dragged.nickname || dragged.species}` : '';
+  const ejectedIn = (side === 'player' ? battle.foes : battle.team)[action.ejectIndex ?? -1];
+  const then = (own ? `, then ${own.nickname || own.species}` : dragged ? `, drags in ${dragged.nickname || dragged.species}` : '')
+    + (ejectedIn ? `, Eject Button brings in ${ejectedIn.nickname || ejectedIn.species}` : '');
   return `${move}${details.length ? ` (${details.join(', ')})` : ''}${then}`;
 }
 

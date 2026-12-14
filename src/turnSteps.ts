@@ -226,6 +226,12 @@ export function contactRecoilPerHit(b: Battle, t: TurnTools, side: TurnSide, mov
   return contactHurt(t.mon(target)).reduce((sum, [, f]) => sum + Math.max(1, Math.floor(t.maxHP(side) * f)), 0);
 }
 
+const CURING_HITS: Record<string, { status: string; text: string }> = {
+  'Smelling Salts': { status: 'par', text: 'is cured of its paralysis' },
+  'Wake-Up Slap': { status: 'slp', text: 'wakes up' },
+  'Sparkling Aria': { status: 'brn', text: 'is cured of its burn' },
+};
+
 export function afterHit(
   b: Battle,
   t: TurnTools,
@@ -315,6 +321,16 @@ export function afterHit(
   // so a berry it knocks off isn't eaten.
   if (actual > 0 && !hit.intoSubstitute && a.move === 'Knock Off') knockOff(b, t, side);
   if (actual > 0 && !hit.intoSubstitute && a.move === 'Incinerate' && hp(target) > 0) incinerate(t, side);
+  // Smelling Salts cures paralysis, Wake-Up Slap wakes the target, Sparkling Aria cures a burn
+  // (expansion MOVE_EFFECT_REMOVE_STATUS: not through a substitute, not on a fainted target).
+  const cures = CURING_HITS[a.move];
+  if (actual > 0 && !hit.intoSubstitute && cures && hp(target) > 0 && mon(target).status === cures.status) {
+    const m = mon(target);
+    m.status = '';
+    delete m.sleepTurnsRemaining;
+    delete m.sleepTurnsElapsed;
+    event('action', `${name(target)} ${cures.text}.`);
+  }
   if (hit.landed === undefined && !hit.intoSubstitute && actual > 0) pinchBerry(target);
   const lose = (s: TurnSide, n: number, reason: string) => {
     const before = hp(s),

@@ -82,6 +82,10 @@ export type Mon = {
   laserFocusTurns?: number;
   /** Rollout / Ice Ball streak: hits in a row so far (1–4 lock the move). Planned turns only. */
   rollout?: { move: string; count: number };
+  /** Outrage / Thrash / Petal Dance lock (see rampageMoves.ts); `left` is unknown right after the first use. Planned turns only. */
+  rampage?: { move: string; left?: number };
+  /** Its last move failed or didn't affect the target (not a miss or a block): Stomping Tantrum doubles. Planned turns only. */
+  lastMoveFailed?: boolean;
   /** Defense Curl was used since it came in: Rollout and Ice Ball have double power. */
   defenseCurl?: boolean;
   /** Grudge: a move that knocks this Pokémon out before it moves again loses all its PP. */

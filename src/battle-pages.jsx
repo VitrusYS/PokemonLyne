@@ -18,6 +18,7 @@ import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark
 import {GenderSign,Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
 import {volatileEffects} from './volatileEffects';
 import {outOfReach} from './chargeMoves';
+import {moveEffects} from './moveEffects';
 
 /** Lowest and highest confusion self-hit damage, when the Pokémon is confused and it can be calculated. */
 function selfHitRange(battle,side) {
@@ -84,12 +85,16 @@ function TurnInspector({node,plan,edit,onLoad,onDelete,onClose}) {
 }
 
 // Pivot moves: plan a branch for each Pokémon that can come in. Roar and Dragon Tail pick the
-// incoming foe at random, so each benched foe is its own branch too.
+// incoming foe at random, so each benched foe is its own branch too. A damaging hit on an Eject
+// Button holder: a branch for each Pokémon its side can send in.
 const actionOptions = (battle,side,action,crit) => actionChoices(battle,side,action,crit).flatMap(a=>{
   if(!a.move)return [a];
   const own=benchOf(battle,side), other=benchOf(battle,side==='player'?'foe':'player');
-  if(selfSwitches(a.move)&&own.length)return own.map(switchIndex=>({...a,switchIndex}));
+  const target=activeMon(battle,side==='player'?'foe':'player');
+  const eject=target?.item==='Eject Button'&&moveEffects(a.move)?.category!=='Status'&&!forcesSwitch(a.move)&&other.length?other:null;
+  if(selfSwitches(a.move)&&own.length)return own.flatMap(switchIndex=>eject?eject.map(ejectIndex=>({...a,switchIndex,ejectIndex})):[{...a,switchIndex}]);
   if(forcesSwitch(a.move)&&other.length)return other.map(forcedIndex=>({...a,forcedIndex}));
+  if(eject)return eject.map(ejectIndex=>({...a,ejectIndex}));
   return [a];
 });
 const actionChoices = (battle,side,action,crit) => {
@@ -127,10 +132,12 @@ export function planTurn(battle,actions,crit) {
         let turns=[resolveTurn(clean,{player,foe,first:'auto',remaining:clean.effectTurns||{}})];
         // A speed tie can go either way: plan both orders as separate branches.
         if(/speed tie/i.test(turns[0].error||''))turns=['player','foe'].map(first=>resolveTurn(clean,{player,foe,first,remaining:clean.effectTurns||{}}));
-        const plan={player:describeAction(clean,'player',player,matchMoves(clean,'player',crit)[actions.player.slot]?.rolls?.length),
-          foe:describeAction(clean,'foe',foe,matchMoves(clean,'foe',crit)[actions.foe.slot]?.rolls?.length)};
+        // The Eject Button branch label only when the button went off (not when the hit never landed).
+        const describe=(turn,side,action)=>describeAction(clean,side,turn.events.some(e=>/Eject Button switches it out/.test(e.text))?action:{...action,ejectIndex:undefined},
+          matchMoves(clean,side,crit)[actions[side].slot]?.rolls?.length);
         for(const turn of turns){
           if(turn.error){errors.push(turn.error);continue;}
+          const plan={player:describe(turn,'player',player),foe:describe(turn,'foe',foe)};
           const after={...turn.battle,liveInfo:undefined};
           plans.set(battleSignature(after),{battle:after,plan,events:turn.events.map(e=>e.text.replace(' · explicit branch assumption',' (speed tie)').replace(/\s*Timer rows report[^.]*\./,'')).filter(readableEvent)});
         }

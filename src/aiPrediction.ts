@@ -2,6 +2,8 @@ import { ESCAPE_BIT } from './faintMoves';
 import { FOCUS_ENERGY_BIT } from './changeMoves';
 import { moveRestriction } from './engine';
 import { chargingOf } from './chargeMoves';
+import { lockedRampage } from './rampageMoves';
+import { lockedRollout } from './rolloutMoves';
 import { isConfused, INFATUATION_BITS, UPROAR_BITS } from './actionChance';
 import { oppositeGenders } from './gender';
 import { RNB_RULES } from './rnbRules';
@@ -199,8 +201,8 @@ export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Pred
   const own = b.team[b.active],
     enemy = b.foes[b.opponent];
   if (own.hp <= 0 || enemy.hp <= 0) throw new Error('Choose living active Pokémon.');
-  // A charged two-turn move is released without a choice.
-  const charging = chargingOf(enemy);
+  // A charged two-turn move is released without a choice; a rampage or Rollout streak repeats its move.
+  const charging = chargingOf(enemy) ?? lockedRampage(enemy)?.move ?? lockedRollout(enemy);
   const slots = enemy.moves
     .map((name, slot) => ({
       name,
