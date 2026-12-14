@@ -113,14 +113,17 @@ export function blockedMove(b: Battle, t: TurnTools, side: TurnSide, move: strin
     t.setHP(side, after);
     events.push(`${t.name(side)} · ${why}: ${t.hpText(side, before, after)}${after ? '' : ' · fainted'}`);
   };
-  if (CRASH_MOVES.includes(move)) lose(1 / 2, 'crashes');
-  if (!makesContact(b, attacker, move)) return events;
-  const attackerSide = side === 'player' ? 'playerSide' : 'foeSide';
-  if (guard === 'Spiky Shield') lose(1 / 8, 'hurt by Spiky Shield');
-  else if (guard === 'Baneful Bunker') {
-    const why = statusBlocked(b, defender, attacker, 'psn', '');
-    if (!why) events.push(inflict(attacker, 'psn', defender, b));
-  } else if (guard === "King's Shield") events.push(...applyBoosts(b, attacker, defender, { atk: -1 }, true, attackerSide));
-  else if (guard === 'Obstruct') events.push(...applyBoosts(b, attacker, defender, { def: -2 }, true, attackerSide));
+  // The shield's contact effect comes first, then the crash (expansion MOVEEND_PROTECT_LIKE_EFFECT before
+  // the crash damage); a user that fainted from the shield doesn't crash.
+  if (makesContact(b, attacker, move)) {
+    const attackerSide = side === 'player' ? 'playerSide' : 'foeSide';
+    if (guard === 'Spiky Shield') lose(1 / 8, 'hurt by Spiky Shield');
+    else if (guard === 'Baneful Bunker') {
+      const why = statusBlocked(b, defender, attacker, 'psn', '');
+      if (!why) events.push(inflict(attacker, 'psn', defender, b));
+    } else if (guard === "King's Shield") events.push(...applyBoosts(b, attacker, defender, { atk: -1 }, true, attackerSide));
+    else if (guard === 'Obstruct') events.push(...applyBoosts(b, attacker, defender, { def: -2 }, true, attackerSide));
+  }
+  if (CRASH_MOVES.includes(move) && t.hp(side) > 0) lose(1 / 2, 'crashes');
   return events;
 }

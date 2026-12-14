@@ -111,7 +111,8 @@ export function yawn(b: Battle, own: Mon, target: Mon): string {
  * Confuses the target, or says why it can't be. The game draws the counter (2–5) at random, so the
  * planned Pokémon is confused with an unread counter. A held Persim or Lum Berry cures it at once.
  */
-export function confuse(b: Battle, own: Mon, target: Mon, move: string): string {
+/** `holder` is the Pokémon whose Unnerve would stop the target's berry (the user unless it confuses itself). */
+export function confuse(b: Battle, own: Mon, target: Mon, move: string, unnerver: Mon = own): string {
   const effect = moveEffects(move),
     types = pokemon(target, b.mode).types;
   const why = isConfused(target) ? 'already confused'
@@ -127,10 +128,11 @@ export function confuse(b: Battle, own: Mon, target: Mon, move: string): string 
   if (target.volatileStatus !== undefined) target.volatileStatus = (target.volatileStatus & ~7) >>> 0;
   target.confusionTurnsElapsed = 0;
   const berry = target.item;
-  if (['Persim Berry', 'Lum Berry'].includes(berry) && !target.itemSuppressed && target.ability !== 'Klutz' && own.ability !== 'Unnerve') {
+  if (['Persim Berry', 'Lum Berry'].includes(berry) && !target.itemSuppressed && target.ability !== 'Klutz' && unnerver.ability !== 'Unnerve') {
     delete target.confusionTurnsElapsed;
     target.previousItem = berry;
     target.item = '';
+    target.ateBerry = true;
     return `${name(target)}: confused · ${berry} cures it`;
   }
   return `${name(target)}: confused`;
@@ -179,9 +181,10 @@ export function attract(b: Battle, own: Mon, target: Mon): string {
 /**
  * Chance notes for abilities that trigger on contact: the defender's Static, Flame Body, Poison
  * Point, Effect Spore and Cute Charm hit the attacker; the attacker's Poison Touch hits the
- * defender. Each is a 30% roll (Effect Spore: 9% poison, 10% paralysis, 11% sleep), so nothing is
- * applied; only chances that can still land are listed. The caller checks contact, Long Reach and
- * Protective Pads.
+ * defender. In pokeemerald-expansion each is a 1 in 3 roll (RandomWeighted(…, 2, 1) / Random() % 3, not
+ * Gen 8's 30%); Effect Spore picks poison, paralysis or sleep (1 in 3) and then rolls 1 in 3, so 1 in 9
+ * each. Nothing is applied; only chances that can still land are listed. The caller checks contact,
+ * Long Reach and Protective Pads.
  */
 export function contactChances(b: Battle, attacker: Mon, defender: Mon, defenderAlive: boolean): string[] {
   const notes: string[] = [];
@@ -189,24 +192,24 @@ export function contactChances(b: Battle, attacker: Mon, defender: Mon, defender
     if (!statusBlocked(b, by, on, s, '')) notes.push(`${chance}% chance ${name(on)} ${s === 'slp' ? 'falls asleep' : 'gets ' + STATUS_NAMES[s]} (${why}) · not assumed.`);
   };
   const ability = defender.ability;
-  if (ability === 'Static') status(defender, attacker, 'par', 30, ability);
-  if (ability === 'Flame Body') status(defender, attacker, 'brn', 30, ability);
-  if (ability === 'Poison Point') status(defender, attacker, 'psn', 30, ability);
+  if (ability === 'Static') status(defender, attacker, 'par', 33, ability);
+  if (ability === 'Flame Body') status(defender, attacker, 'brn', 33, ability);
+  if (ability === 'Poison Point') status(defender, attacker, 'psn', 33, ability);
   if (ability === 'Effect Spore') {
     const types = pokemon(attacker, b.mode).types;
     const immune = types.includes('Grass') || attacker.ability === 'Overcoat' || holdsItem(attacker, 'Safety Goggles');
     if (!immune) {
-      status(defender, attacker, 'psn', 9, ability);
-      status(defender, attacker, 'par', 10, ability);
+      status(defender, attacker, 'psn', 11, ability);
+      status(defender, attacker, 'par', 11, ability);
       status(defender, attacker, 'slp', 11, ability);
     }
   }
   if (ability === 'Cute Charm' && !((attacker.volatileStatus ?? 0) & INFATUATION_BITS) && !['Oblivious', 'Aroma Veil'].includes(attacker.ability)) {
     const opposite = RNB_RULES.infatuationIgnoresGender || oppositeGenders(attacker, defender);
-    if (opposite) notes.push(`30% chance ${name(attacker)} gets infatuated (Cute Charm) · not assumed.`);
-    else if (opposite === undefined) notes.push(`30% chance ${name(attacker)} gets infatuated (Cute Charm) if their genders differ · not assumed.`);
+    if (opposite) notes.push(`33% chance ${name(attacker)} gets infatuated (Cute Charm) · not assumed.`);
+    else if (opposite === undefined) notes.push(`33% chance ${name(attacker)} gets infatuated (Cute Charm) if their genders differ · not assumed.`);
   }
-  if (attacker.ability === 'Poison Touch' && defenderAlive) status(attacker, defender, 'psn', 30, 'Poison Touch');
+  if (attacker.ability === 'Poison Touch' && defenderAlive) status(attacker, defender, 'psn', 33, 'Poison Touch');
   return notes;
 }
 export type Restriction = 'taunt' | 'encore' | 'disable' | 'torment' | 'healblock';

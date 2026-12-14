@@ -100,9 +100,9 @@ test('Cindy: Jigglypuff’s Draining Kiss heals 3/4 of the damage it deals', () 
   assert.ok(dealt > 0 && healed === Math.round((dealt * 3) / 4), texts(r));
 });
 
-test('Cindy: touching a Cute Charm Pokémon shows the 30% infatuation chance whatever the genders', () => {
+test('Cindy: touching a Cute Charm Pokémon shows the 1 in 3 infatuation chance whatever the genders', () => {
   const r = turn(battle(own('Treecko', { gender: 'F', moves: ['Pound'] }), foeOf('Lady Cindy', 'Phanpy', { gender: 'F' })), act('Pound'), act('Stomp', 'skip'));
-  assert.match(texts(r), /30% chance Treecko gets infatuated \(Cute Charm\)/);
+  assert.match(texts(r), /33% chance Treecko gets infatuated \(Cute Charm\)/);
 });
 
 // ── Team Aqua Grunt (boss): Carvanha (Rough Skin), Croagunk (Poison Touch, Salac), Exeggcute (Harvest) ──

@@ -89,7 +89,7 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max') {
       delete m.sleepTurnsElapsed;
       delete m.sleepTurnsRemaining;
     } else if (m.ability === 'Shed Skin')
-      events.push({ phase: 'note', text: `${label(s)} · Shed Skin: 30% chance to cure its ${CURED[m.status]} · not assumed.` });
+      events.push({ phase: 'note', text: `${label(s)} · Shed Skin: 1 in 3 chance to cure its ${CURED[m.status]} · not assumed.` });
   }
   const forecasts = Object.fromEntries(order.map((s) => [s, residualDamage(battle, s)])) as Record<
     Side,

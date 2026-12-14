@@ -83,7 +83,7 @@ test('a Static note on a multi-hit move says it can happen on each hit', () => {
   const player = makeMon('Zigzagoon', 'rnb', { level: 50, moves: ['Double Kick', '', '', ''], pp: [10, 0, 0, 0] });
   const foe = makeMon('Pikachu', 'rnb', { level: 50, ability: 'Static', moves: ['Growl', '', '', ''], pp: [10, 0, 0, 0] });
   const r = resolveTurn(battle(player, foe), { player: act('Double Kick', 'min'), foe: act('Growl'), first: 'player', remaining: {} });
-  assert.ok(r.events.some((e) => e.text === '30% chance Zigzagoon gets paralyzed (Static), on each of 2 hits · not assumed.'));
+  assert.ok(r.events.some((e) => e.text === '33% chance Zigzagoon gets paralyzed (Static), on each of 2 hits · not assumed.'));
 });
 
 test('the attacker fainting to contact damage cuts the remaining hits', () => {

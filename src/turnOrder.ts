@@ -26,6 +26,9 @@ export function priorityFor(b: Battle, mon: Mon, move: string): number {
     Avalanche: -4,
     Revenge: -4,
     'Focus Punch': -3,
+    'Beak Blast': -3,
+    'Shell Trap': -3,
+    'Vital Throw': -1,
   };
   let priority = (gen.num >= 5 ? negative[move] : undefined) ?? data.priority ?? 0;
   if (mon.ability === 'Prankster' && data.category === 'Status') priority++;

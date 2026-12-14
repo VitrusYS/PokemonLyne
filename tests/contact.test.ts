@@ -14,10 +14,10 @@ const mon = (species: string, opts: Partial<Mon> = {}) =>
   makeMon(species, 'rnb', { level: 50, pp: [10, 10, 10, 10], ...opts });
 const act = (move: string) => ({ move, outcome: 'min', critical: false, manualDamage: 0, note: '' }) as TurnAction;
 
-test('Static, Flame Body and Poison Point give a 30% note unless the attacker is immune', () => {
+test('Static, Flame Body and Poison Point give a 1 in 3 (33%) note unless the attacker is immune', () => {
   const zig = mon('Zigzagoon');
   const b = battle(zig, mon('Pikachu', { ability: 'Static' }));
-  assert.deepEqual(contactChances(b, zig, b.foes[0], true), ['30% chance Zigzagoon gets paralyzed (Static) · not assumed.']);
+  assert.deepEqual(contactChances(b, zig, b.foes[0], true), ['33% chance Zigzagoon gets paralyzed (Static) · not assumed.']);
   const electric = mon('Pikachu');
   assert.deepEqual(contactChances(battle(electric, mon('Pikachu', { ability: 'Static' })), electric, mon('Pikachu', { ability: 'Static' }), true), []);
   const burned = mon('Zigzagoon', { status: 'brn' });
@@ -30,8 +30,8 @@ test('Effect Spore lists three chances; Grass types and Overcoat are immune', ()
   const zig = mon('Zigzagoon');
   const spore = mon('Shroomish', { ability: 'Effect Spore' });
   assert.deepEqual(contactChances(battle(zig, spore), zig, spore, true), [
-    '9% chance Zigzagoon gets poisoned (Effect Spore) · not assumed.',
-    '10% chance Zigzagoon gets paralyzed (Effect Spore) · not assumed.',
+    '11% chance Zigzagoon gets poisoned (Effect Spore) · not assumed.',
+    '11% chance Zigzagoon gets paralyzed (Effect Spore) · not assumed.',
     '11% chance Zigzagoon falls asleep (Effect Spore) · not assumed.',
   ]);
   const grass = mon('Treecko');
@@ -42,13 +42,13 @@ test('Effect Spore lists three chances; Grass types and Overcoat are immune', ()
 
 test('Cute Charm infatuates whatever the genders (Run & Bun: infatuation is not limited by gender)', () => {
   const male = mon('Zigzagoon', { gender: 'M' });
-  const note = ['30% chance Zigzagoon gets infatuated (Cute Charm) · not assumed.'];
+  const note = ['33% chance Zigzagoon gets infatuated (Cute Charm) · not assumed.'];
   assert.deepEqual(contactChances(battle(male, mon('Skitty', { ability: 'Cute Charm', gender: 'F' })), male, mon('Skitty', { ability: 'Cute Charm', gender: 'F' }), true), note);
   const same = mon('Skitty', { ability: 'Cute Charm', gender: 'M' });
   assert.deepEqual(contactChances(battle(male, same), male, same, true), note);
   const genderless = mon('Magnemite');
   const female = mon('Skitty', { ability: 'Cute Charm', gender: 'F' });
-  assert.deepEqual(contactChances(battle(genderless, female), genderless, female, true), ['30% chance Magnemite gets infatuated (Cute Charm) · not assumed.']);
+  assert.deepEqual(contactChances(battle(genderless, female), genderless, female, true), ['33% chance Magnemite gets infatuated (Cute Charm) · not assumed.']);
   const oblivious = mon('Slowpoke', { ability: 'Oblivious' });
   assert.deepEqual(contactChances(battle(oblivious, female), oblivious, female, true), []);
 });
@@ -56,7 +56,7 @@ test('Cute Charm infatuates whatever the genders (Run & Bun: infatuation is not 
 test('Poison Touch poisons the defender only while it stands', () => {
   const toucher = mon('Croagunk', { ability: 'Poison Touch' });
   const target = mon('Zigzagoon');
-  assert.deepEqual(contactChances(battle(toucher, target), toucher, target, true), ['30% chance Zigzagoon gets poisoned (Poison Touch) · not assumed.']);
+  assert.deepEqual(contactChances(battle(toucher, target), toucher, target, true), ['33% chance Zigzagoon gets poisoned (Poison Touch) · not assumed.']);
   assert.deepEqual(contactChances(battle(toucher, target), toucher, target, false), []);
 });
 
@@ -67,7 +67,7 @@ test('a contact move into Static shows the note in the turn; Protective Pads and
     assert.ok(!r.error, r.error);
     return r.events.filter((e) => e.text.includes('Static')).map((e) => e.text);
   };
-  assert.deepEqual(run(mon('Zigzagoon', { moves: ['Tackle', '', '', ''] }), 'Tackle'), ['30% chance Zigzagoon gets paralyzed (Static) · not assumed.']);
+  assert.deepEqual(run(mon('Zigzagoon', { moves: ['Tackle', '', '', ''] }), 'Tackle'), ['33% chance Zigzagoon gets paralyzed (Static) · not assumed.']);
   assert.deepEqual(run(mon('Zigzagoon', { moves: ['Tackle', '', '', ''], item: 'Protective Pads' }), 'Tackle'), []);
   assert.deepEqual(run(mon('Zigzagoon', { moves: ['Water Gun', '', '', ''] }), 'Water Gun'), []);
 });

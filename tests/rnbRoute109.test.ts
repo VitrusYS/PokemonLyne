@@ -58,9 +58,9 @@ test('Chandler: Smoochum’s Hydration cures its status at the end of a rainy tu
   assert.equal(r.battle.foes[0].status, '', texts(r));
 });
 
-test('Chandler: Magby’s Flame Body may burn a Pokémon that touches it (30%)', () => {
+test('Chandler: Magby’s Flame Body may burn a Pokémon that touches it (1 in 3)', () => {
   const r = turn(battle(own('Treecko', { moves: ['Pound'] }), foeOf(CHANDLER, 'Magby')), act('Pound'), act('Mach Punch', 'skip'));
-  assert.match(texts(r), /30% chance Treecko gets burned \(Flame Body\)/);
+  assert.match(texts(r), /33% chance Treecko gets burned \(Flame Body\)/);
 });
 
 test('Chandler: Magby’s Incinerate burns up your berry (and a Gem)', () => {
@@ -161,9 +161,9 @@ test('Ricky: Nidorino’s Venoshock doubles against a poisoned target; Black Slu
   assert.match(texts(r), /Black Sludge/);
 });
 
-test('Ricky: Nidorino’s Poison Point may poison a Pokémon that touches it (30%)', () => {
+test('Ricky: Nidorino’s Poison Point may poison a Pokémon that touches it (1 in 3)', () => {
   const r = turn(battle(own('Treecko', { moves: ['Pound'] }), foeOf(RICKY, 'Nidorino')), act('Pound'), act('Double Kick', 'skip'));
-  assert.match(texts(r), /30% chance Treecko gets poisoned \(Poison Point\)/);
+  assert.match(texts(r), /33% chance Treecko gets poisoned \(Poison Point\)/);
 });
 
 test('Ricky: Luxio’s Howl raises its own Attack', () => {
@@ -194,7 +194,7 @@ test('Hailey: Nidorina’s Toxic badly poisons; Flaaffy’s Static may paralyse 
   const r = turn(battle(own('Treecko', { moves: ['Pound'] }), foeOf(HAILEY, 'Nidorina')), act('Pound', 'skip'), act('Toxic'));
   assert.equal(r.battle.team[0].status, 'tox', texts(r));
   const s = turn(battle(own('Treecko', { moves: ['Pound'] }), foeOf(HAILEY, 'Flaaffy')), act('Pound'), act('Confuse Ray', 'skip'));
-  assert.match(texts(s), /30% chance Treecko gets paralyzed \(Static\)/);
+  assert.match(texts(s), /33% chance Treecko gets paralyzed \(Static\)/);
   const g = turn(battle(own('Marshtomp', { moves: ['Mud Shot'] }), foeOf(HAILEY, 'Flaaffy')), act('Mud Shot', 'skip'), act('Thunder Wave'));
   assert.equal(g.battle.team[0].status, '', texts(g));
 });
