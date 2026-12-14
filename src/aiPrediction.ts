@@ -137,12 +137,12 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (target && (target.volatileStatus ?? 0) & ESCAPE_BIT) failed.push('Mean Look', 'Block', 'Spider Web');
   if (target?.perishCount !== undefined && user?.perishCount !== undefined) failed.push('Perish Song');
   if (target && user) {
-    // Captivate needs known opposite genders (unknown isn't counted as failure); Attract doesn't in
-    // Run & Bun, where infatuation ignores gender.
+    // Gen 8: Attract and Captivate need known opposite genders (unknown isn't counted as failure).
+    // Run & Bun: both ignore gender; only Oblivious stops them.
     const notOpposite = oppositeGenders(user, target) === false || target.ability === 'Oblivious';
-    const attractFails = RNB_RULES.infatuationIgnoresGender ? target.ability === 'Oblivious' : notOpposite;
-    if (attractFails || (target.volatileStatus ?? 0) & INFATUATION_BITS) failed.push('Attract');
-    if (notOpposite) failed.push('Captivate');
+    const blocked = RNB_RULES.infatuationIgnoresGender ? target.ability === 'Oblivious' : notOpposite;
+    if (blocked || (target.volatileStatus ?? 0) & INFATUATION_BITS) failed.push('Attract');
+    if (blocked) failed.push('Captivate');
   }
   if (known('playerSide.isSeeded') && side.isSeeded) failed.push('Leech Seed');
   if (known('foeSide.isSubstitute') && enemySide.isSubstitute) failed.push('Substitute');

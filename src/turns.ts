@@ -558,9 +558,7 @@ export function resolveTurn(
         return;
       }
       if (a.move === 'Belch' && mon(side).ateBerry !== true)
-        event('note', mon(side).ateBerry === null
-          ? `Belch needs an eaten berry; whether ${name(side)}'s resist berry counts is unconfirmed for Run & Bun · assumed it works.`
-          : `Belch needs an eaten berry; Live doesn't show whether ${name(side)} ate one · assumed it works.`);
+        event('note', `Belch needs an eaten berry; Live doesn't show whether ${name(side)} ate one · assumed it works.`);
       if (moveEffects(a.move)?.selfdestruct === 'always' && [mon(side), mon(target)].some((m) => m.ability === 'Damp')) {
         event('action', `${name(side)} uses ${a.move} · it fails: Damp stops it.`);
         return;

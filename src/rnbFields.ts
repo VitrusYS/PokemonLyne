@@ -1,8 +1,9 @@
 // Run & Bun's permanent battle fields: the overworld weather and effects a trainer fight starts
 // with (Trainer Battles document section notes, Mechanic Changes "Overworld Weather" and "Other
 // Unique Overworld Effects"), and the leads' weather/terrain abilities at the start of a battle.
-// Areas the documents name without saying which trainers stand in them (Routes 120 and 123 rain,
-// Route 130's optional trainer, Sootopolis Gym's underground snow) are left out until confirmed.
+// Rainy routes apply to every trainer on them (owner, 2026-12-14: Routes 120 and 123). Left out until
+// confirmed: Route 130's optional Swimmer Santiago, Trainer Chelle at Mt. Pyre, and which Sootopolis
+// Gym trainers stand in its underground snow.
 import { battleSpeeds, type Battle } from './engine';
 import { entryFieldAbility } from './turnSteps';
 
@@ -35,6 +36,11 @@ export const RNB_TRAINER_FIELDS: Record<string, BattleField> = Object.fromEntrie
   ...ids('winona:route119:', ['bugmaniactaylor', 'bugcatcherdoug', 'fishermanphil', 'rangerlydian', 'bugcatchergreg', 'bugmaniacbrent', 'expertdonald', 'rangercatherine', 'rangerjackson', 'bugcatcherkent', 'ninjaboytakashipsychicdayton:double', 'birdkeeperhugh', 'parasolladykoko'], RAIN),
   // Route 119 (East), permanent Rain and Electric Terrain.
   ...ids('winona:route119:', ['trainerrivalbridgesceptile:double', 'trainerrivalbridgeblaziken:double', 'trainerrivalbridgeswampert:double', 'ninjaboyyasuguitaristfabian:double', 'ninjaboygren'], THUNDERSTORM),
+  // Route 120, permanent Rain (every trainer on the route).
+  ...ids('winona:route120:', ['parasolladyclarissa', 'birdkeeperrobert'], RAIN),
+  ...ids('tate-liza:route120:', ['birdkeepercolin', 'cooltrainergian', 'cooltrainerjenniferbattlegirlcallie:double', 'parasolladyangelica', 'rangerjenna', 'rangerlorenzo', 'bugmaniacjeffrey', 'ruinmaniacchip', 'ninjaboykeigo', 'ninjaboyriley'], RAIN),
+  // Route 123, permanent Rain (every trainer on the route).
+  ...ids('victory-road:route123optional:', ['pokemaniachambino', 'cooltrainerwendycooltrainerbraxton:double', 'ninjaboyjonasexpertfredrick:double', 'hexmaniacgongas', 'twinsmiuandyuki:double', 'bugcatcherdavis', 'psychicjackibirdkeeperalberto:double', 'blackbelthawk', 'guitaristfernandocooltrainerjazmyn:double', 'psychiccameronhexmaniackindra:double'], RAIN),
   // Mt. Pyre Summit, permanent Tailwind for the opponent.
   ...ids('tate-liza:mtpyre:', ['teamaquagruntmtpyre3', 'teamaquagruntmtpyre4', 'teamaquagruntmtpyre5teamaquagruntmtpyre6:double', 'aqualeaderarchie'], TAILWIND),
   // Magma Hideout final room, permanent Magma Storm on your party.
@@ -51,6 +57,21 @@ export const RNB_TRAINER_FIELDS: Record<string, BattleField> = Object.fromEntrie
   ...ids('juan:route131:', ['swimmerzappator', 'triathletexayah', 'sisandbroreliandian:double'], SUN),
   ...ids('juan:route131:', ['swimmerherman'], RAIN),
 ]);
+
+/** Short name of a permanent field for the timeline, and a kind for its colour. */
+export function fieldSummary(field: BattleField): { label: string; kind: string } {
+  const parts: string[] = [];
+  if (field.weather === 'Rain' && field.terrain === 'Electric') parts.push('Thunderstorm (rain + Electric Terrain)');
+  else {
+    if (field.weather) parts.push({ Rain: 'Rain', Sun: 'Harsh sun', Sand: 'Sandstorm', Hail: 'Hail' }[field.weather] ?? field.weather);
+    if (field.terrain) parts.push(`${field.terrain} Terrain`);
+  }
+  if (field.foeSide?.isTailwind) parts.push('Opponent Tailwind');
+  if (field.foeSide?.isAuroraVeil) parts.push('Opponent Aurora Veil');
+  if (field.notes?.some((n) => n.startsWith('Magma Storm'))) parts.push('Magma Storm on your party');
+  const kind = field.weather ? field.weather.toLowerCase() : field.foeSide?.isTailwind ? 'wind' : field.foeSide?.isAuroraVeil ? 'veil' : 'fire';
+  return { label: parts.join(' · '), kind };
+}
 
 /**
  * The battle as it stands when it starts: the trainer's permanent field (no timers), then each

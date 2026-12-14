@@ -115,11 +115,10 @@ export type Mon = {
   protectStreak?: number;
   previousItem?: string;
   /**
-   * Whether it has eaten a berry this battle (Belch needs one): true once it has; null when it may
-   * have (a resist berry, which pokeemerald-expansion 1.6 doesn't count but Gen 8 does); unknown
-   * (undefined) in positions read from Live, where the game's flag isn't read.
+   * Whether it has eaten a berry this battle, any berry including a resist berry or one taken with
+   * Bug Bite/Pluck (Belch needs one; it stays after switching). Unknown in positions read from Live.
    */
-  ateBerry?: boolean | null;
+  ateBerry?: boolean;
   ivs: Record<Stat, number>;
   evs: Record<Stat, number>;
   boosts: Record<Stat, number>;

@@ -6,11 +6,12 @@ import {areaFor,claimKey,leagueHidden,nextTrainer,rosterFor,speciesFor,trainers}
 import progression from '../data/progression.json';
 import {METHOD_ICONS,EncounterNode,TrainerTile,encounterGroups,isDupe,typeBackground,withEncounterAreas} from '../run-pages';
 import {Sprite,TrainerArt} from '../shared';
-import {layoutEntries,progressX,splitMarks,totalWidth} from '../timelineLayout';
+import {fieldBands,layoutEntries,progressX,splitMarks,totalWidth} from '../timelineLayout';
+import {RNB_TRAINER_FIELDS,fieldSummary} from '../rnbFields';
 import {TimelineBar} from './TimelineBar';
 import {recall,remember} from '../trail';
 
-const GAP=120, HEIGHT=186, NO_EDGES=[], PRO={hideAttribution:false};
+const GAP=120, HEIGHT=186, FIELD_PAD=44, NO_EDGES=[], PRO={hideAttribution:false};
 const WIDTH={trainer:312,open:400,done:260};
 // Zoom levels: full cards close up, a simpler card further out, and just sprite + name far out.
 const levelFor=zoom=>zoom>=0.6?'near':zoom>=0.3?'medium':'far';
@@ -52,12 +53,18 @@ const SPLITS=progression.subsplits.map(s=>{
 const EntryNode=memo(function EntryNode({data}) {
   const level=useContext(Level);
   const {entry,run}=data;
+  const field=fieldOf(entry);
+  const node=entryBody(level,entry,run);
+  // Each trainer fighting under permanent area weather gets a small tag above its card.
+  return field&&level!=='far'?<>{node}<span className="tl-field-tag" data-kind={field.kind} title={field.label}>{field.label}</span></>:node;
+});
+function entryBody(level,entry,run) {
   if(level==='near')return entry.kind==='trainer'
     ?<div className="tl-card event-row"><TrainerTile trainer={entry.trainer} deaths={entry.deaths} label={entry.label} state={entry.state}/></div>
     :<div className="tl-card event-row"><EncounterNode named area={entry.area} run={run} claim={entry.claim} deaths={entry.deaths} muted={entry.muted}/></div>;
   if(level==='medium')return entry.kind==='trainer'?<MediumTrainer entry={entry}/>:<MediumEncounter entry={entry} run={run}/>;
   return <FarLabel entry={entry}/>;
-});
+}
 function MediumTrainer({entry}) {
   const team=rosterFor(entry.trainer);
   return <a className="tl-medium tile" data-tone={entry.state} href={'#/trainer/'+encodeURIComponent(entry.trainer.id)} style={{width:entry.width,height:HEIGHT}}>
@@ -95,7 +102,12 @@ const SplitNode=memo(function SplitNode({data}) {
 const RailNode=memo(function RailNode({data}) {
   return <div className="tl-rail" style={{'--done':data.done+'%'}}/>;
 });
-const nodeTypes={entry:EntryNode,split:SplitNode,rail:RailNode};
+/** A tinted band behind the trainers of an area with permanent weather (Run & Bun); each card names it. */
+const FieldNode=memo(function FieldNode({data}) {
+  return <div className="tl-field" data-kind={data.kind} title={data.label}/>;
+});
+const fieldOf=entry=>{const field=entry.trainer&&RNB_TRAINER_FIELDS[entry.trainer.id];return field?fieldSummary(field):undefined;};
+const nodeTypes={entry:EntryNode,split:SplitNode,rail:RailNode,field:FieldNode};
 
 /**
  * The visible part of the timeline, shared with the bar and the "back to current" cue. Kept out of
@@ -122,11 +134,13 @@ function Canvas({run}) {
   const total=totalWidth(placed);
   const next=nextTrainer(run), progress=progressX(placed,next?trainers.indexOf(next):-1);
   const marks=useMemo(()=>splitMarks(placed,SPLITS,GAP),[placed]);
+  const bands=useMemo(()=>fieldBands(placed,fieldOf,GAP/3),[placed]);
   const nodes=useMemo(()=>[
     {id:'rail',type:'rail',position:{x:0,y:HEIGHT/2-3},data:{done:total?Math.min(100,progress/total*100):0},width:total,height:6,draggable:false,selectable:false,zIndex:-2},
-    ...placed.map(({entry,x})=>({id:entry.key,type:'entry',position:{x,y:0},data:{entry,run},width:entry.width,height:HEIGHT,draggable:false,selectable:false})),
+    ...placed.map(({entry,x})=>({id:entry.key,type:'entry',position:{x,y:0},data:{entry,run},width:entry.width,height:HEIGHT,draggable:false,selectable:false,className:fieldOf(entry)?'has-field':undefined})),
+    ...bands.map(band=>({id:'field-'+band.x,type:'field',position:{x:band.x,y:-FIELD_PAD},data:band,width:band.width,height:HEIGHT+2*FIELD_PAD,draggable:false,selectable:false,zIndex:-3})),
     ...marks.map((m,i)=>({id:'split-'+m.name,type:'split',position:{x:m.x,y:HEIGHT/2-20000},data:{...m,alt:i%2===1},width:2,height:40000,draggable:false,selectable:false,zIndex:-1})),
-  ],[placed,marks,run,progress,total]);
+  ],[placed,marks,bands,run,progress,total]);
   const totalRef=useRef(0), countRef=useRef(1);
   totalRef.current=total;countRef.current=placed.length;
   const rf=useReactFlow(), wrap=useRef(), store=useMemo(createViewStore,[]), [level,setLevel]=useState('near'), [crowded,setCrowded]=useState(false);

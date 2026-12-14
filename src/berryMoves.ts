@@ -50,7 +50,7 @@ export const isBerry = (item: string) => / Berry$/.test(item);
  * IsBelchPreventingMove; the berry may have been eaten before a switch). Positions read from Live
  * don't show it, so Belch stays possible there.
  */
-export const belchUnusable = (b: Battle, m: Mon) => !b.liveInfo && m.ateBerry !== true && m.ateBerry !== null;
+export const belchUnusable = (b: Battle, m: Mon) => !b.liveInfo && m.ateBerry !== true;
 /** Berries eaten at a quarter of max HP or less (half with Gluttony). */
 export const PINCH_BERRIES = [
   ...Object.keys(FLAVOR_BERRIES),

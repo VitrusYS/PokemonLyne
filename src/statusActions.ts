@@ -136,12 +136,12 @@ export function confuse(b: Battle, own: Mon, target: Mon, move: string): string 
   return `${name(target)}: confused`;
 }
 const holdsItem = (m: Mon, item: string) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz';
-/** Why Attract can't infatuate the target, or ''. In Run & Bun infatuation ignores gender. */
+/** Why Attract or Captivate can't work on the target, or ''. In Run & Bun both ignore gender. */
 function infatuationBlocked(own: Mon, target: Mon): string {
   if (!RNB_RULES.infatuationIgnoresGender) return genderBlocked(own, target);
   return target.ability === 'Oblivious' ? 'Oblivious' : '';
 }
-/** Why Captivate can't work on the target (it needs the opposite gender), or '' when it can. */
+/** Gen 8: Attract and Captivate need the opposite gender. Why they can't work, or ''. */
 function genderBlocked(own: Mon, target: Mon): string {
   const opposite = oppositeGenders(own, target);
   if (opposite === undefined) return 'needs the opposite gender, and a gender is unknown';
@@ -510,7 +510,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     if (hitsTarget && effect.flags?.protect && b[targetSide].isProtected) return ['Blocked by Protect'];
     if (hitsTarget && b[targetSide].isSubstitute && !effect.flags?.bypasssub) return ['Blocked by Substitute'];
     if (move === 'Captivate') {
-      const why = genderBlocked(own, target);
+      const why = infatuationBlocked(own, target);
       if (why) return [`Captivate failed: ${why}`];
     }
     if (move === 'Electrify') {

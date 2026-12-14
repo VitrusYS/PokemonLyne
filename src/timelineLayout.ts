@@ -32,3 +32,32 @@ export function progressX(placed: Placed[], nextTrainerIndex: number): number {
   const p = nextTrainerIndex < 0 ? undefined : placed.find((q) => q.entry.trainerIndex === nextTrainerIndex);
   return p ? p.x + p.entry.width / 2 : totalWidth(placed);
 }
+
+export type FieldBand = { x: number; width: number; label: string; kind: string };
+/**
+ * Background bands behind runs of trainers that fight under the same permanent field (Run & Bun
+ * area weather). Encounter cards between two trainers of the same run stay inside the band.
+ */
+export function fieldBands(
+  placed: Placed[],
+  fieldOf: (entry: Entry) => { label: string; kind: string } | undefined,
+  pad = 0,
+): FieldBand[] {
+  const bands: FieldBand[] = [];
+  let open: { first: Placed; last: Placed; label: string; kind: string } | undefined;
+  const close = () => {
+    if (open) bands.push({ x: open.first.x - pad, width: open.last.x + open.last.entry.width - open.first.x + 2 * pad, label: open.label, kind: open.kind });
+    open = undefined;
+  };
+  for (const p of placed) {
+    if (p.entry.kind !== 'trainer') continue;
+    const field = fieldOf(p.entry);
+    if (open && field?.label === open.label) open.last = p;
+    else {
+      close();
+      if (field) open = { first: p, last: p, ...field };
+    }
+  }
+  close();
+  return bands;
+}

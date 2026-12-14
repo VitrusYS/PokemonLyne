@@ -69,3 +69,24 @@
 /* The line linking all cards, coloured up to your progress */
 .tl-rail{width:100%;height:100%;border-radius:3px;background:linear-gradient(90deg,#8fd16a 0 var(--done),#3c4840 var(--done) 100%);--u:calc(1px * var(--inv-zoom));box-shadow:0 0 0 calc(1 * var(--u)) #0000}
 .tl-canvas[data-level=far] .tl-rail{transform:scaleY(calc(min(var(--inv-zoom),12) * .6))}
+
+/* Permanent area weather (Run & Bun): a tinted band behind those trainers, named at the top */
+.tl-field{--u:calc(1px * var(--inv-zoom));width:100%;height:100%;box-sizing:border-box;border-radius:14px;border:1px dashed var(--field-line);background:var(--field-bg);position:relative}
+.tl-field[data-kind=rain]{--field-bg:#3d6fa526;--field-line:#6f9fd4;--field-text:#bcd8f7}
+.tl-field[data-kind=sun]{--field-bg:#d8a43a24;--field-line:#e2b85a;--field-text:#f5dda4}
+.tl-field[data-kind=sand]{--field-bg:#b8935a26;--field-line:#c9a66b;--field-text:#ead2a8}
+.tl-field[data-kind=hail]{--field-bg:#9fd3e026;--field-line:#a9dbe8;--field-text:#dcf2f8}
+.tl-field[data-kind=wind]{--field-bg:#8fcfb024;--field-line:#93cdb2;--field-text:#cdeede}
+.tl-field[data-kind=veil]{--field-bg:#b9a6e626;--field-line:#b7a3e8;--field-text:#e0d6fa}
+.tl-field[data-kind=fire]{--field-bg:#d0603a26;--field-line:#e07a52;--field-text:#f6c6b2}
+.tl-field-tag{position:absolute;left:8px;bottom:calc(100% + 6px);max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700;padding:1px 8px;border-radius:6px;color:var(--field-text);background:#1b211de6;border:1px solid var(--field-line);pointer-events:none}
+.tl-canvas[data-level=medium] .tl-field-tag{font-size:22px;padding:2px 10px}
+.tl-field-tag[data-kind=rain]{--field-line:#6f9fd4;--field-text:#bcd8f7}
+.tl-field-tag[data-kind=sun]{--field-line:#e2b85a;--field-text:#f5dda4}
+.tl-field-tag[data-kind=sand]{--field-line:#c9a66b;--field-text:#ead2a8}
+.tl-field-tag[data-kind=hail]{--field-line:#a9dbe8;--field-text:#dcf2f8}
+.tl-field-tag[data-kind=wind]{--field-line:#93cdb2;--field-text:#cdeede}
+.tl-field-tag[data-kind=veil]{--field-line:#b7a3e8;--field-text:#e0d6fa}
+.tl-field-tag[data-kind=fire]{--field-line:#e07a52;--field-text:#f6c6b2}
+/* The weather tag sits above the card, so these cards can't clip their paint. */
+.tl-canvas .react-flow__node-entry.has-field{contain:layout style}

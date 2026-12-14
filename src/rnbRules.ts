@@ -8,7 +8,10 @@ export const RNB_RULES = {
   permanentAbilityTerrain: true,
   /** "Confuse inducing berries: Restore half HP, triggering at 1/4 HP." (Figy, Wiki, Mago, Aguav, Iapapa) */
   confusionBerryHeal: 1 / 2,
-  /** "Infatuation: Status condition not limited by gender." (Attract, Cute Charm, Destiny Knot) */
+  /**
+   * "Infatuation: Status condition not limited by gender." (Attract, Cute Charm, Destiny Knot; the
+   * owner confirmed Captivate works the same, 2026-12-14)
+   */
   infatuationIgnoresGender: true,
   /** "Gale Wings: Will always boost the priority of Flying-type moves, regardless of HP." */
   galeWingsAnyHP: true,

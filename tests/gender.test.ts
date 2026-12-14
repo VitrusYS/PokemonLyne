@@ -101,12 +101,13 @@ test('Mental Herb cures Attract at once; Destiny Knot infatuates the user back',
   assert.equal(knot.team[0].volatileStatus, 0x20000);
 });
 
-test('Captivate only lowers Sp. Atk of the opposite gender', () => {
+test('Captivate lowers Sp. Atk by 2 whatever the genders in Run & Bun (owner, 2026-12-14); Oblivious stops it', () => {
   const b = battle(mon('Nidoking'), mon('Nidoqueen'));
   assert.deepEqual(statusAction(b, 'player', 'Captivate'), ["Nidoqueen's Sp. Atk -2 (now -2)"]);
   const same = battle(mon('Nidoking'), mon('Nidorino'));
-  assert.deepEqual(statusAction(same, 'player', 'Captivate'), ['Captivate failed: needs the opposite gender']);
-  assert.equal(same.foes[0].boosts.spa, 0);
+  assert.deepEqual(statusAction(same, 'player', 'Captivate'), ["Nidorino's Sp. Atk -2 (now -2)"]);
+  const oblivious = battle(mon('Nidoking'), mon('Slowpoke', { ability: 'Oblivious' }));
+  assert.deepEqual(statusAction(oblivious, 'player', 'Captivate'), ['Captivate failed: Oblivious']);
 });
 
 test('Rivalry uses known genders and stays neutral when a gender is unknown', () => {
@@ -118,11 +119,13 @@ test('Rivalry uses known genders and stays neutral when a gender is unknown', ()
   assert.ok(opposite < neutral, `${opposite} < ${neutral}`);
 });
 
-test('the AI counts Captivate as failing only for known same genders; Attract only when already infatuated (R&B)', async () => {
+test('the AI counts Attract and Captivate as failing only against Oblivious; Attract also when already infatuated (R&B)', async () => {
   const { repeatEffectOptions } = await import('../src/aiPrediction');
   assert.deepEqual(repeatEffectOptions(battle(mon('Zigzagoon'), mon('Poochyena'))), {});
   const same = repeatEffectOptions(battle(mon('Nidorino'), mon('Nidoking')));
-  assert.ok(!same['knownFailure:Attract'] && same['knownFailure:Captivate']);
+  assert.ok(!same['knownFailure:Attract'] && !same['knownFailure:Captivate']);
+  const oblivious = repeatEffectOptions(battle(mon('Slowpoke', { ability: 'Oblivious' }), mon('Nidoking')));
+  assert.ok(oblivious['knownFailure:Attract'] && oblivious['knownFailure:Captivate']);
   assert.deepEqual(repeatEffectOptions(battle(mon('Nidoqueen'), mon('Nidoking'))), {});
   const infatuated = repeatEffectOptions(battle(mon('Nidoqueen', { volatileStatus: 0x20000 }), mon('Nidoking')));
   assert.ok(infatuated['knownFailure:Attract'] && !infatuated['knownFailure:Captivate']);

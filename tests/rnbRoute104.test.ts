@@ -135,3 +135,14 @@ test('Aqua Grunt: Exeggcute’s Harvest may grow its Oran Berry back (always in 
   const sun = turn(battle(own('Treecko', { moves: ['Pound'] }), low(), { weather: 'Sun' }), act('Pound', 'skip'), act('Confusion', 'skip'));
   assert.equal(sun.battle.foes[0].item, 'Oran Berry', texts(sun));
 });
+
+test('Belch: any eaten berry counts, a resist berry too (Bulbapedia)', () => {
+  // A Croagunk holding a Payapa Berry eats it when hit by a Psychic move; Belch is then allowed.
+  const croagunk = foeOf('Team Aqua Grunt Petalburg Woods', 'Croagunk', { item: 'Payapa Berry' });
+  const b = battle(own('Abra', { level: 12, moves: ['Confusion'] }), croagunk);
+  const r = turn(b, act('Confusion'), act('Rock Smash', 'skip'));
+  assert.match(texts(r), /ate its Payapa Berry/);
+  assert.equal(r.battle.foes[0].ateBerry, true);
+  const after = turn(r.battle, act('Confusion', 'skip'), act('Belch', 'max'));
+  assert.ok(after.battle.team[0].hp < 100, texts(after));
+});

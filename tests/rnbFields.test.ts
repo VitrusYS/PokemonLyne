@@ -73,3 +73,20 @@ test('matchups use the area field: a Rock type gets the sandstorm Sp. Def boost 
   const sand = pairing(own, foe, RNB_TRAINER_FIELDS['flannery:route111:camperbeau']);
   assert.ok(sand.offense!.minPercent < clear.offense!.minPercent, `${sand.offense!.minPercent} < ${clear.offense!.minPercent}`);
 });
+
+test('Routes 120 and 123: every trainer on the route fights in permanent rain', () => {
+  for (const t of trainers.filter((t) => /:route12[03]/.test(t.id)))
+    assert.equal(RNB_TRAINER_FIELDS[t.id]?.weather, 'Rain', t.name);
+});
+
+test('timeline: trainers under the same permanent field share one band, named after it', async () => {
+  const { fieldBands } = await import('../src/timelineLayout');
+  const entry = (key: string, kind: 'trainer' | 'encounter' = 'trainer') => ({ key, kind, width: 100 });
+  const placed = ['a', 'b', 'area', 'c', 'd', 'e'].map((k, i) => ({ entry: entry(k, k === 'area' ? 'encounter' : 'trainer'), x: i * 200 }));
+  const fields: Record<string, { label: string; kind: string }> = { b: { label: 'Rain', kind: 'rain' }, c: { label: 'Rain', kind: 'rain' }, e: { label: 'Sandstorm', kind: 'sand' } };
+  // b (x 200) and c (x 600) share the rain band across the encounter card; e gets its own.
+  assert.deepEqual(fieldBands(placed, (e) => fields[e.key], 10), [
+    { x: 190, width: 520, label: 'Rain', kind: 'rain' },
+    { x: 990, width: 120, label: 'Sandstorm', kind: 'sand' },
+  ]);
+});
