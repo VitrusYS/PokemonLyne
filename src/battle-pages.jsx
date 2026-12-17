@@ -127,7 +127,7 @@ export function planTurn(battle,actions,crit) {
   const wild=battle.liveInfo?.battleType==='wild';
   const clean={...battle,liveInfo:wild?{session:'',sequence:0,phase:'',battleType:'wild',unknown:[],warnings:[]}:undefined};
   // Chance outcomes the player picked (wake, thaw, self-hit …) go with each side's action.
-  const withAssume=(list,side)=>{const a=actions.assume?.[side];const clean=a&&Object.fromEntries(Object.entries(a).filter(([,v])=>v===true));
+  const withAssume=(list,side)=>{const a=actions.assume?.[side];const clean=a&&Object.fromEntries(Object.entries(a).filter(([k,v])=>v===true||(k==='hits'&&Number.isInteger(v))));
     return clean&&Object.keys(clean).length?list.map(x=>x.outcome==='switch'?x:{...x,assume:clean}):list;};
   for (const player of withAssume(actionOptions(clean,'player',actions.player,crit),'player')) {
     for (const foe of withAssume(actionOptions(clean,'foe',actions.foe,crit),'foe')) {

@@ -1,3 +1,4 @@
+import { landFuture } from './moveExtras';
 import { type Battle, type Mon, battleSpeeds, clone, pokemon } from './engine';
 import { BINDING_SHORT_CHANCE, pct, type Assume } from './chanceOdds';
 import { fieldUnknown, grounded, residualDamage } from './battleEffects';
@@ -19,6 +20,7 @@ const TIMER_NAMES = {
   magnetRiseTurnsRemaining: 'Magnet Rise',
   telekinesisTurnsRemaining: 'Telekinesis',
   embargoTurnsRemaining: 'Embargo',
+  throatChopTurns: 'Throat Chop',
 } as const;
 
 /** Deterministic residual projection. Unobserved counters are ranges, never invented facts. */
@@ -114,6 +116,9 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       ))
         change(s, -source[range], source.name);
   }
+  // Future Sight / Doom Desire land on whoever is in the targeted spot (expansion: before Wish).
+  for (const s of order)
+    landFuture(battle, s, () => hp(s), (amount, reason) => change(s, amount, reason), (text) => events.push({ phase: 'note', text }));
   // Wish lands at the end of the turn after it was used, on whoever is in by then.
   for (const s of order) {
     const field = s === 'player' ? battle.playerSide : battle.foeSide;
@@ -186,6 +191,7 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       'magnetRiseTurnsRemaining',
       'telekinesisTurnsRemaining',
       'embargoTurnsRemaining',
+      'throatChopTurns',
     ] as const) {
       if (m[key] && hp(s) > 0) {
         m[key]!--;

@@ -68,6 +68,14 @@ export type Mon = {
   disableTurnsRemaining?: number;
   disabledMove?: string;
   tauntTurnsRemaining?: number;
+  /** Throat Chop: end-of-turn countdown (2 when hit) during which sound moves fail. Planned turns only. */
+  throatChopTurns?: number;
+  /** Moves used since it came in (Last Resort). Undefined when unknown (Live). Planned turns only. */
+  usedMoves?: string[];
+  /** Bide: turns left before it unleashes, and the damage stored since it started. Planned turns only. */
+  bide?: { turns: number; stored: number };
+  /** A stat rose this turn (Burning Jealousy). Planned turns only. */
+  statsRose?: boolean;
   /** Torment: can't use the same move twice in a row; ends on switching out. Planned turns only. */
   tormented?: boolean;
   /** Heal Block: no healing and no moves that heal. Planned turns only. */
@@ -367,6 +375,7 @@ export function moveRestriction(
   if (mon.encoreTurnsRemaining && mon.encoreMove && mon.encoreMove !== name) return 'Encore';
   if (mon.tormented && name !== 'Struggle' && mon.previousMove === name) return 'Tormented';
   if (mon.healBlockTurnsRemaining && healingMove(name)) return 'Heal Blocked';
+  if (mon.throatChopTurns && (moveCatalog as any).moves[name.toLowerCase().replace(/[^a-z0-9]/g, '')]?.flags?.sound) return 'Throat Chop';
   if (mon.choiceMove && choiceLocks(mon) && mon.choiceMove !== name) return 'Choice lock';
   const vest = mon.item === 'Assault Vest' && mon.ability !== 'Klutz' && !mon.embargoTurnsRemaining && !mon.itemSuppressed;
   if (mon.tauntTurnsRemaining || (vest && name !== 'Me First')) {

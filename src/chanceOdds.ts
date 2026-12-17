@@ -29,6 +29,8 @@ export type Assume = {
   freed?: boolean;
   /** Quick Claw (20%) or Quick Draw (30%) went off: it moves first in its priority bracket. */
   movesFirst?: boolean;
+  /** A 2–5 hit move: how many times it hits. */
+  hits?: number;
 };
 export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst'] as const;
 /** A binding move's 4–5 turns: on its 4th end of turn the 4-turn binding (1 in 2) ends. */

@@ -298,6 +298,7 @@ export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<
     else {
       events.push(`${name(target)}'s ${STAT_NAMES[stat]} ${n > 0 ? '+' : ''}${after - before} (now ${after > 0 ? '+' : ''}${after})`);
       if (after < before) dropped = true;
+      else target.statsRose = true;
     }
   }
   if (dropped && byFoe && ['Defiant', 'Competitive'].includes(target.ability)) {
@@ -545,7 +546,11 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     }
     if (effect.boosts) {
       handled = true;
-      events.push(...applyBoosts(b, effect.target === 'self' ? own : target, own, effect.boosts, effect.target !== 'self', side === 'player' ? (effect.target === 'self' ? 'playerSide' : 'foeSide') : effect.target === 'self' ? 'foeSide' : 'playerSide'));
+      // Growth: +2 Attack and Sp. Atk in sun (not under Cloud Nine/Air Lock or with a Utility Umbrella).
+      const sunny = /Sun/.test(b.weather || '') && ![own, target].some((m) => m && ['Cloud Nine', 'Air Lock'].includes(m.ability)) &&
+        !(own.item === 'Utility Umbrella' && !own.itemSuppressed && own.ability !== 'Klutz');
+      const boosts = move === 'Growth' && sunny ? { atk: 2, spa: 2 } : effect.boosts;
+      events.push(...applyBoosts(b, effect.target === 'self' ? own : target, own, boosts, effect.target !== 'self', side === 'player' ? (effect.target === 'self' ? 'playerSide' : 'foeSide') : effect.target === 'self' ? 'foeSide' : 'playerSide'));
     }
     if (effect.self?.boosts) {
       handled = true;

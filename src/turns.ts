@@ -1,3 +1,4 @@
+import { failsBefore, FUTURE_MOVES, hitChoices, MULTI_HIT_ODDS, scheduleFuture } from './moveExtras';
 import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './statusActions';
 import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
@@ -145,6 +146,7 @@ export function advanceTurn(battle: Battle, fromTurn = battle.turn ?? 1): Battle
     if (m.laserFocusTurns && --m.laserFocusTurns <= 0) delete m.laserFocusTurns;
     delete m.electrified;
     delete m.powdered;
+    delete m.statsRose;
   }
   for (const side of [b.playerSide, b.foeSide]) {
     side.isProtected = false;
@@ -239,7 +241,7 @@ export function validateTurnInput(input: any): input is TurnInput {
       (a.protect === undefined || ['works', 'fails'].includes(a.protect)) &&
       (a.assume === undefined ||
         (typeof a.assume === 'object' && a.assume !== null && !Array.isArray(a.assume) &&
-          Object.entries(a.assume).every(([k, v]) => (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean'))) &&
+          Object.entries(a.assume).every(([k, v]) => (k === 'hits' ? Number.isInteger(v) && (v as number) >= 2 && (v as number) <= 5 : (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean')))) &&
       Number.isInteger(a.manualDamage) &&
       a.manualDamage >= 0 &&
       a.manualDamage <= 10000 &&
@@ -408,6 +410,11 @@ export function resolveTurn(
         event('action', `${ejected.get(side)} left with its Eject Button before it could move.`);
         return;
       }
+      // Bide locks its user in until it unleashes (expansion STATUS2_BIDE).
+      if (mon(side)?.bide && a.outcome !== 'switch' && !instructed && a.move !== 'Bide') {
+        event('note', `${name(side)} is locked into Bide.`);
+        a = { ...a, move: 'Bide', outcome: 'max' };
+      }
       if (!hp(side)) {
         event('action', `${name(side)} cannot act: it fainted earlier this turn.`);
         return;
@@ -435,13 +442,14 @@ export function resolveTurn(
           a = { ...a, move: own.encoreMove };
         }
         const reason = moveRestriction(own, b.mode, a.move, undefined, mon(target));
-        if (reason && ['Taunted', 'Disabled', 'Tormented', 'Heal Blocked', 'Imprisoned'].includes(reason)) {
+        if (reason && ['Taunted', 'Disabled', 'Tormented', 'Heal Blocked', 'Imprisoned', 'Throat Chop'].includes(reason)) {
           own.firstTurn = false;
           const why =
             reason === 'Taunted' ? 'taunted'
             : reason === 'Disabled' ? 'it is disabled'
             : reason === 'Tormented' ? 'tormented, it used it last turn'
             : reason === 'Imprisoned' ? `${name(target)}'s Imprison`
+            : reason === 'Throat Chop' ? 'Throat Chop stops its sound moves'
             : 'Heal Block';
           event('action', `${name(side)} cannot use ${a.move}: ${why}; no PP spent.`);
           stopped[side] = 'unable';
@@ -610,6 +618,11 @@ export function resolveTurn(
       sameMove[side] = streakNow;
       mon(side).previousMove = a.move;
       usedMove[side] = a.move;
+      {
+        const known = mon(side).usedMoves ?? (wasFirstTurn ? [] : undefined);
+        if (known && !known.includes(a.move)) known.push(a.move);
+        if (known) mon(side).usedMoves = known;
+      }
       delete mon(side).calledBy;
       // The game locks a Choice holder into the move it chose once that move runs, hit or miss.
       if (chosenMove !== 'Struggle' && !mon(side).choiceMove && choiceLocks(mon(side))) mon(side).choiceMove = chosenMove;
@@ -738,6 +751,50 @@ export function resolveTurn(
       }
       if (a.move === 'Belch' && mon(side).ateBerry !== true)
         event('note', `Belch needs an eaten berry; Live doesn't show whether ${name(side)} ate one · assumed it works.`);
+      if (a.outcome !== 'manual') {
+        const why = failsBefore(b, mon(side), mon(target), a.move, { hitThisTurn: !!taken[side] });
+        if (why) {
+          event('action', `${name(side)} uses ${a.move} · it fails: ${why}.`);
+          failed[side] = true;
+          return;
+        }
+        if (a.move === 'Last Resort' && !mon(side).usedMoves && mon(side).firstTurn === false)
+          event('note', `Last Resort only works once ${name(side)} has used its other moves since coming in · not known here, assumed it works.`);
+        if (FUTURE_MOVES.includes(a.move)) {
+          const scheduled = scheduleFuture(b, side, a.move, name);
+          event('action', scheduled.text + '.');
+          if (scheduled.failed) failed[side] = true;
+          return;
+        }
+        if (a.move === 'Bide') {
+          const bide = mon(side).bide;
+          if (!bide) {
+            mon(side).bide = { turns: 2, stored: 0 };
+            event('action', `${name(side)} uses Bide · it stores energy: it strikes back with double the damage it takes over the next 2 turns.`);
+            return;
+          }
+          if (--bide.turns > 0) {
+            event('action', `${name(side)} is storing energy (Bide) · ${bide.stored} damage stored so far.`);
+            return;
+          }
+          delete mon(side).bide;
+          if (!bide.stored) {
+            event('action', `${name(side)} unleashes its energy · it fails: it took no damage.`);
+            failed[side] = true;
+            return;
+          }
+          if ((mon(target).currentTypes ?? (pokemon(mon(target), b.mode).types as string[])).includes('Ghost')) {
+            event('action', `${name(side)} unleashes its energy · it doesn't affect ${name(target)} (Ghost type).`);
+            failed[side] = true;
+            return;
+          }
+          const before = hp(target), dealt = Math.min(before, bide.stored * 2);
+          setHP(target, before - dealt);
+          taken[target] = { amount: dealt, category: 'Physical' };
+          event('action', `${name(side)} unleashes its energy · 2× the ${bide.stored} damage it took: ${dealt} HP to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''} (it can also miss).`);
+          return;
+        }
+      }
       if (moveEffects(a.move)?.selfdestruct === 'always' && [mon(side), mon(target)].some((m) => m.ability === 'Damp')) {
         event('action', `${name(side)} uses ${a.move} · it fails: Damp stops it.`);
         return;
@@ -835,11 +892,22 @@ export function resolveTurn(
         if (echoed > 1) event('note', `Echoed Voice grows: ${echoed * 40} power (used ${sameMove[side]! + 1} times in a row).`);
         const rolling = echoed > 1 ? echoed : rolloutFactor(mon(side), a.move);
         if (rolling > 1 && echoed === 1) event('note', `${a.move} rolls on: ${rolling}× power.`);
+        // 2–5 hit moves: the count is chance. The player picks it; otherwise it follows the planned roll
+        // (highest roll: 5 hits, lowest roll: 2 hits), never a silent average.
+        const choices = a.outcome !== 'manual' ? hitChoices(mon(side), generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.multihit) : undefined;
+        const savedHits = mon(side).hits;
+        if (choices) {
+          const set = savedHits?.[a.move];
+          const picked = a.assume?.hits && choices.includes(a.assume.hits) ? a.assume.hits : set && choices.includes(set) ? set : a.outcome === 'min' ? choices[0] : choices[choices.length - 1];
+          mon(side).hits = { ...savedHits, [a.move]: picked };
+          event('note', `${a.move} hits ${choices.join('–').replace(/–(\d)–\d–/, '–')} times (${choices.map((n) => `${n}: ${Math.round((choices.length === 2 ? 0.5 : MULTI_HIT_ODDS[n]) * 100)}%`).join(', ')}) · planned as ${picked}${a.assume?.hits || set ? ' (chosen)' : ''}.`);
+        }
         const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical, 1.5, order)
           : pursuing || revenge || tantrum || retaliating ? boostedDamage(b, mon(side), side, a.move, a.critical, 2, order)
           : rolling > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, rolling, order)
           : (reach.factor ?? 1) > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, reach.factor, order)
           : damage(b, side, a.move, a.critical, order);
+        if (choices) mon(side).hits = savedHits;
         if ((reach.factor ?? 1) > 1) event('note', `${a.move} hits ${name(target)} out of reach with ${reach.factor}× power.`);
         if (r.error) return fail(r.error);
         moveType = r.type;
@@ -982,8 +1050,15 @@ export function resolveTurn(
     };
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) {
       const mark = events.length;
+      const hitBefore = taken[side === 'player' ? 'foe' : 'player'];
       const stop = act(side, input[side]);
       if (stop) return stop;
+      {
+        // Bide stores the damage its user takes from moves while it waits (expansion gTakenDmg).
+        const other: TurnSide = side === 'player' ? 'foe' : 'player';
+        const hitNow = taken[other];
+        if (hitNow && hitNow !== hitBefore && mon(other)?.bide) mon(other).bide!.stored += hitNow.amount;
+      }
       // A move that ran sets or clears the failure flag; a turn it couldn't move keeps it.
       const own = name(side);
       const failedNow = failed[side] || events.slice(mark).some((e) => e.phase === 'action' && e.text.startsWith(own) && / · it fails/.test(e.text));

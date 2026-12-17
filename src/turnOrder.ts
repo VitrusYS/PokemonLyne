@@ -1,3 +1,4 @@
+import { grounded } from './battleEffects';
 // Who moves first in a planned turn: checks both chosen actions (switch-outs, restrictions,
 // movesets), then orders them by priority and speed. Used by resolveTurn in turns.ts.
 import { benchOf } from './switchMoves';
@@ -33,6 +34,8 @@ export function priorityFor(b: Battle, mon: Mon, move: string): number {
   };
   let priority = (gen.num >= 5 ? negative[move] : undefined) ?? data.priority ?? 0;
   if (mon.ability === 'Prankster' && data.category === 'Status') priority++;
+  // Grassy Glide: +1 priority in Grassy Terrain when the user is on the ground.
+  if (move === 'Grassy Glide' && b.terrain === 'Grassy' && grounded(b, mon)) priority++;
   // Run & Bun: Gale Wings works at any HP (Mechanic Changes); Gen 7+ needs full HP.
   if (mon.ability === 'Gale Wings' && data.type === 'Flying' && (gen.num === 6 || mon.hp === 100 || (b.mode === 'rnb' && RNB_RULES.galeWingsAnyHP)))
     priority++;

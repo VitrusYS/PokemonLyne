@@ -7,6 +7,7 @@ import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
 import {BINDING_SHORT_CHANCE,critOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
+import {hitChoices,MULTI_HIT_ODDS} from '../moveExtras';
 import {INFATUATION_BITS} from '../actionChance';
 
 /**
@@ -45,10 +46,15 @@ function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   if(crit)add('crit','Critical hit',crit.chance,crit.chance>=1?`${move} lands a critical hit for sure (${crit.why}).`
     :crit.chance<=0?`${move} can't land a critical hit (${crit.why}).`
     :`${move} · critical hit chance 1 in ${Math.round(1/crit.chance)}${crit.why?` (${crit.why})`:''}.`,crit.chance>0&&crit.chance<1);
+  // 2–5 hit moves: how many times it hits (Skill Link always 5, Loaded Dice 4 or 5).
+  const hitOptions=move&&hitChoices(mon,gen.moves.get(keyOf(move))?.multihit);
+  if(hitOptions)rows.push({key:'hits',info:`${move} hits ${hitOptions[0]}–${hitOptions[hitOptions.length-1]} times · planned as ${value.hits??'the roll says'} (highest roll: ${hitOptions[hitOptions.length-1]}).`,hits:hitOptions});
   if(!rows.length)return null;
   return <div className="turn-chances nodrag" aria-label="Chances this turn">
     {rows.map(r=><div key={r.key} className="turn-chance">
       <span className="muted">{r.info}</span>
+      {onChange && r.hits && <span className="turn-hit-choice" role="group" aria-label="Hits">{r.hits.map(n=><button key={n} type="button" aria-pressed={value.hits===n}
+        title={value.hits===n?'Picked (click to undo)':`Plan ${n} hits`} onClick={()=>onChange({...value,hits:value.hits===n?undefined:n})}>{n} <b>{pct(r.hits.length===2?0.5:MULTI_HIT_ODDS[n])}</b></button>)}</span>}
       {onChange && r.can && <button type="button" aria-pressed={!!value[r.key]} title={value[r.key]?'Picked for this turn (click to undo)':'Pick this for the planned turn'}
         onClick={()=>onChange({...value,[r.key]:!value[r.key]||undefined})}>{r.label} <b>{pct(r.chance)}</b></button>}
     </div>)}

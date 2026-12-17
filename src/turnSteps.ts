@@ -5,6 +5,7 @@ import { absorbMove, MOLD_BREAKERS, onHitAbility } from './abilityTriggers';
 import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
 import { incinerate, itemsAfterHit, knockOff } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
+import { hitExtras } from './moveExtras';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
 import { generation, pokemon, type Battle, type Mon } from './engine';
 import type { TurnAction, TurnEvent, TurnSide } from './turns';
@@ -301,6 +302,8 @@ export function afterHit(
       const shielded = (mon(target).ability === 'Shield Dust' && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
       for (const sec of secondaryEffects(fx)) {
         if (sec.volatileStatus === 'flinch') continue;
+        // Sparkling Aria's burn cure is handled below; Secret Power's effect depends on the battle location (moveExtras).
+        if (sec.volatileStatus === 'sparklingaria' || a.move === 'Secret Power') continue;
         const chance = Math.min(100, (sec.chance ?? 100) * (source.ability === 'Serene Grace' ? 2 : 1));
         const onSelf = !!sec.self;
         if (!onSelf && (shielded || hit.intoSubstitute)) continue;
@@ -357,6 +360,7 @@ export function afterHit(
     delete m.sleepTurnsElapsed;
     event('action', `${name(target)} ${cures.text}.`);
   }
+  hitExtras(b, t, { side, a, actual, first, flinched, intoSubstitute: hit.intoSubstitute });
   if (hit.landed === undefined && !hit.intoSubstitute && actual > 0) pinchBerry(target);
   const lose = (s: TurnSide, n: number, reason: string) => {
     const before = hp(s),

@@ -53,6 +53,9 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     throw new Error('Choose a Pokémon from this roster.');
   const m = roster[index],
     report: EffectReport = { events: [], warnings: [] };
+  // Meloetta goes back to its Aria Forme when it leaves the field.
+  const leaving = side === 'player' ? next.team[next.active] : next.foes[next.opponent];
+  if (leaving && leaving !== m && leaving.species === 'Meloetta-Pirouette') leaving.species = 'Meloetta';
   const before = pokemon(m, b.mode).originalCurHP;
   if (before <= 0) throw new Error('A fainted Pokémon cannot enter.');
   delete m.currentTypes;
@@ -77,6 +80,10 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'disableTurnsRemaining',
     'disabledMove',
     'tauntTurnsRemaining',
+    'throatChopTurns',
+    'usedMoves',
+    'bide',
+    'statsRose',
     'tormented',
     'healBlockTurnsRemaining',
     'yawnTurnsRemaining',
@@ -115,6 +122,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   ] as const)
     delete m[key];
   m.firstTurn = true;
+  m.usedMoves = [];
   if (m.status === 'tox') m.toxicCounter = 0;
   // Infatuation is toward the Pokémon that leaves; it ends when that Pokémon switches out.
   const other = side === 'player' ? next.foes[next.opponent] : next.team[next.active];
