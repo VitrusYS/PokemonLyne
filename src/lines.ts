@@ -18,7 +18,7 @@ export type PlanNode = {
   tag?: LineTag;
 };
 
-const outcomeText: Record<string, string> = { min: 'lowest roll', max: 'highest roll', miss: 'misses', skip: 'no action' };
+const outcomeText: Record<string, string> = { min: 'lowest roll', mid: 'middle roll', max: 'highest roll', miss: 'misses', skip: 'no action' };
 /** "Leaf Blade (crit, roll 7/16)", "Switch to Linoone". */
 export function describeAction(battle: Battle, side: 'player' | 'foe', action: TurnAction, rolls?: number): string {
   if (action.outcome === 'switch') {
@@ -30,7 +30,7 @@ export function describeAction(battle: Battle, side: 'player' | 'foe', action: T
     action.protect === 'fails' && 'fails',
     action.rollIndex !== undefined
       ? `roll ${action.rollIndex + 1}${rolls ? '/' + rolls : ''}`
-      : moveEffects(action.move)?.category === 'Status' && ['min', 'max'].includes(action.outcome)
+      : moveEffects(action.move)?.category === 'Status' && ['min', 'mid', 'max'].includes(action.outcome)
         ? ''
         : outcomeText[action.outcome],
   ].filter(Boolean);

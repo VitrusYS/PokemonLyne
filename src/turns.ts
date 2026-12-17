@@ -1,3 +1,4 @@
+import { type DamageMode, hitsForRoll, rollFor } from './damageMode';
 import { failsBefore, FUTURE_MOVES, hitChoices, MULTI_HIT_ODDS, scheduleFuture } from './moveExtras';
 import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './statusActions';
 import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMoves';
@@ -51,7 +52,8 @@ export type TurnAction = {
   move: string;
   /** Planned turns: chance outcomes the player picked (wake, thaw, snap out, self-hit, full paralysis, infatuation). */
   assume?: Assume;
-  outcome: 'min' | 'max' | 'miss' | 'manual' | 'skip' | 'switch';
+  /** 'min' / 'mid' / 'max': the lowest, middle (8th of 16) or highest damage roll. */
+  outcome: 'min' | 'mid' | 'max' | 'miss' | 'manual' | 'skip' | 'switch';
   /** 'switch': who comes in. A pivot move (U-turn, Baton Pass …): who comes in after it. */
   switchIndex?: number;
   /** Roar, Whirlwind, Dragon Tail, Circle Throw: the benched Pokémon dragged in (random in the game). */
@@ -77,6 +79,8 @@ export type TurnInput = {
   foe: TurnAction;
   first: 'auto' | TurnSide;
   remaining: Record<string, number>;
+  /** The damage mode setting: the roll for moves the turn adds itself (Bide, Instruct, a locked move). */
+  damageMode?: DamageMode;
 };
 export type TurnEvent = { phase: 'order' | 'action' | 'recovery' | 'timer' | 'note'; text: string };
 export type TurnResult = {
@@ -225,7 +229,7 @@ export function validateTurnInput(input: any): input is TurnInput {
       typeof a.move === 'string' &&
       typeof a.note === 'string' &&
       typeof a.critical === 'boolean' &&
-      ['min', 'max', 'miss', 'manual', 'skip', 'switch'].includes(a.outcome) &&
+      ['min', 'mid', 'max', 'miss', 'manual', 'skip', 'switch'].includes(a.outcome) &&
       (a.outcome !== 'switch' ||
         (Number.isInteger(a.switchIndex) && a.switchIndex >= 0 && a.switchIndex < 6)) &&
       (a.switchIndex === undefined ||
@@ -321,7 +325,7 @@ export function resolveTurn(
       const chosen = input[side];
       if (chosen.outcome === 'skip' || (chosen.move === charging && chosen.outcome !== 'switch')) continue;
       event('note', `${name(side)} must finish ${charging}: it can't choose another action.`);
-      input = { ...input, [side]: { ...chosen, move: charging, outcome: chosen.outcome === 'switch' ? 'max' : chosen.outcome } };
+      input = { ...input, [side]: { ...chosen, move: charging, outcome: chosen.outcome === 'switch' ? rollFor(input.damageMode, side) : chosen.outcome } };
     }
     // Rollout / Ice Ball keep going once they started hitting.
     for (const side of ['player', 'foe'] as TurnSide[]) {
@@ -329,7 +333,7 @@ export function resolveTurn(
       const chosen = input[side];
       if (!rolling || chosen.outcome === 'skip' || (chosen.move === rolling && chosen.outcome !== 'switch')) continue;
       event('note', `${name(side)} keeps rolling: it must use ${rolling} again.`);
-      input = { ...input, [side]: { ...chosen, move: rolling, outcome: chosen.outcome === 'switch' ? 'max' : chosen.outcome } };
+      input = { ...input, [side]: { ...chosen, move: rolling, outcome: chosen.outcome === 'switch' ? rollFor(input.damageMode, side) : chosen.outcome } };
     }
     // Outrage / Thrash / Petal Dance keep going while the lock lasts.
     for (const side of ['player', 'foe'] as TurnSide[]) {
@@ -337,7 +341,7 @@ export function resolveTurn(
       const chosen = input[side];
       if (!lock || chosen.outcome === 'skip' || (chosen.move === lock.move && chosen.outcome !== 'switch')) continue;
       event('note', `${name(side)} is rampaging: it must use ${lock.move} again.`);
-      input = { ...input, [side]: { ...chosen, move: lock.move, outcome: chosen.outcome === 'switch' ? 'max' : chosen.outcome } };
+      input = { ...input, [side]: { ...chosen, move: lock.move, outcome: chosen.outcome === 'switch' ? rollFor(input.damageMode, side) : chosen.outcome } };
     }
     /** The move each side actually used this turn, why it couldn't move, and whether its move dealt damage. */
     const usedMove: Partial<Record<TurnSide, string>> = {};
@@ -413,7 +417,7 @@ export function resolveTurn(
       // Bide locks its user in until it unleashes (expansion STATUS2_BIDE).
       if (mon(side)?.bide && a.outcome !== 'switch' && !instructed && a.move !== 'Bide') {
         event('note', `${name(side)} is locked into Bide.`);
-        a = { ...a, move: 'Bide', outcome: 'max' };
+        a = { ...a, move: 'Bide', outcome: rollFor(input.damageMode, side) };
       }
       if (!hp(side)) {
         event('action', `${name(side)} cannot act: it fainted earlier this turn.`);
@@ -563,7 +567,7 @@ export function resolveTurn(
             if (pick.selfHit) {
               const rolls = confusionDamageRolls(b, side);
               if (!rolls) return fail(`${name(side)}'s confusion self-hit damage can't be worked out here; set it in the Full calculator.`);
-              const dealt = Math.min(hp(side), a.outcome === 'min' ? rolls[0] : rolls[rolls.length - 1]);
+              const dealt = Math.min(hp(side), a.outcome === 'min' ? rolls[0] : a.outcome === 'mid' ? rolls[Math.floor((rolls.length - 1) / 2)] : rolls[rolls.length - 1]);
               mon(side).hp = Math.max(0, Math.round(((hp(side) - dealt) / maxHP(side)) * 1000) / 10);
               event('action', `${name(side)} is confused and hits itself (chosen; ${pct(CONFUSION_SELF_HIT)} chance) · ${dealt} damage · ${info}.`);
               pinchBerry(side);
@@ -761,7 +765,7 @@ export function resolveTurn(
         if (a.move === 'Last Resort' && !mon(side).usedMoves && mon(side).firstTurn === false)
           event('note', `Last Resort only works once ${name(side)} has used its other moves since coming in · not known here, assumed it works.`);
         if (FUTURE_MOVES.includes(a.move)) {
-          const scheduled = scheduleFuture(b, side, a.move, name);
+          const scheduled = scheduleFuture(b, side, a.move, name, ['min', 'mid'].includes(a.outcome) ? a.outcome : 'max');
           event('action', scheduled.text + '.');
           if (scheduled.failed) failed[side] = true;
           return;
@@ -835,7 +839,7 @@ export function resolveTurn(
         const same = own.move === repeated && !['switch', 'skip', 'manual', 'miss'].includes(own.outcome);
         return act(target, {
           move: repeated,
-          outcome: same ? own.outcome : 'max',
+          outcome: same ? own.outcome : rollFor(input.damageMode, target),
           critical: same ? own.critical : false,
           ...(same && own.rollIndex !== undefined ? { rollIndex: own.rollIndex } : {}),
           manualDamage: 0,
@@ -893,12 +897,12 @@ export function resolveTurn(
         const rolling = echoed > 1 ? echoed : rolloutFactor(mon(side), a.move);
         if (rolling > 1 && echoed === 1) event('note', `${a.move} rolls on: ${rolling}× power.`);
         // 2–5 hit moves: the count is chance. The player picks it; otherwise it follows the planned roll
-        // (highest roll: 5 hits, lowest roll: 2 hits), never a silent average.
+        // (highest roll: 5 hits, middle roll: 3 hits, lowest roll: 2 hits).
         const choices = a.outcome !== 'manual' ? hitChoices(mon(side), generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.multihit) : undefined;
         const savedHits = mon(side).hits;
         if (choices) {
           const set = savedHits?.[a.move];
-          const picked = a.assume?.hits && choices.includes(a.assume.hits) ? a.assume.hits : set && choices.includes(set) ? set : a.outcome === 'min' ? choices[0] : choices[choices.length - 1];
+          const picked = a.assume?.hits && choices.includes(a.assume.hits) ? a.assume.hits : set && choices.includes(set) ? set : hitsForRoll(choices, a.outcome);
           mon(side).hits = { ...savedHits, [a.move]: picked };
           event('note', `${a.move} hits ${choices.join('–').replace(/–(\d)–\d–/, '–')} times (${choices.map((n) => `${n}: ${Math.round((choices.length === 2 ? 0.5 : MULTI_HIT_ODDS[n]) * 100)}%`).join(', ')}) · planned as ${picked}${a.assume?.hits || set ? ' (chosen)' : ''}.`);
         }
@@ -943,7 +947,9 @@ export function resolveTurn(
             ? r.rolls[a.rollIndex % r.rolls.length]
             : a.outcome === 'min'
               ? r.min
-              : r.max;
+              : a.outcome === 'mid'
+                ? r.mid ?? r.min
+                : r.max;
         hits = r.hits ?? 1;
         if (r.hits && r.hits > 1)
           warnings.push(

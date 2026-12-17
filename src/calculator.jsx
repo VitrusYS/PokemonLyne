@@ -1,3 +1,4 @@
+import {DAMAGE_MODES} from './damageMode';
 import {useEffect,useRef,useState} from 'react';
 import {battleSpeeds,damage,makeMon,pokemon} from './engine';
 import {predictEnemyMoves} from './aiPrediction';
@@ -187,14 +188,21 @@ export function PriorityMark({battle,side,move}) {
   const n=movePriority(battle,side,move);
   return n?<small className="priority" title={'Priority '+(n>0?'+':'')+n}>{n>0?'+':'−'}{Math.abs(n)}</small>:null;
 }
-export function BattleBar({crit,setCrit,children}) {
-  return <div className="battle-toolbar"><label><input type="checkbox" checked={crit} onChange={e=>setCrit(e.target.checked)}/>Critical hits</label><div>{children}</div></div>;
+/** The damage mode setting: which roll planned turns use when no roll was picked for a move. */
+export function DamageModeSelect({value,change}) {
+  const mode=DAMAGE_MODES.find(m=>m.value===(value||'high'));
+  return <label className="damage-mode" title={mode.title+' No critical hits. Pick a damage roll on a move to plan that one differently.'}>Planned damage <select value={mode.value} onChange={e=>change(e.target.value)}>
+    {DAMAGE_MODES.map(m=><option key={m.value} value={m.value} title={m.title}>{m.label}</option>)}</select></label>;
 }
-export function Calculator({battle,onChange,crit,setCrit,actions,setActions,children}) {
+export function BattleBar({crit,setCrit,damageMode,setDamageMode,children}) {
+  return <div className="battle-toolbar"><label><input type="checkbox" checked={crit} onChange={e=>setCrit(e.target.checked)}/>Critical hits</label>
+    {setDamageMode&&<DamageModeSelect value={damageMode} change={setDamageMode}/>}<div>{children}</div></div>;
+}
+export function Calculator({battle,onChange,crit,setCrit,damageMode,setDamageMode,actions,setActions,children}) {
   if(!battle)return <Heading title="Calculator"/>;
   const odds=aiOdds(battle);
   return <><Heading title="Calculator"><a href="#/live" className="button">Return to live battle</a></Heading>
-    <BattleBar crit={crit} setCrit={setCrit}><label>Weather <select value={battle.weather} onChange={e=>onChange({...battle,weather:e.target.value})}>{weather.map(w=><option key={w} value={w}>{w||'Clear'}</option>)}</select></label></BattleBar>
+    <BattleBar crit={crit} setCrit={setCrit} damageMode={damageMode} setDamageMode={setDamageMode}><label>Weather <select value={battle.weather} onChange={e=>onChange({...battle,weather:e.target.value})}>{weather.map(w=><option key={w} value={w}>{w||'Clear'}</option>)}</select></label></BattleBar>
     <div className="field-checks"><label>Terrain <select value={battle.terrain} onChange={e=>onChange({...battle,terrain:e.target.value})}>{terrains.map(t=><option value={t} key={t}>{t||'None'}</option>)}</select></label>
       {[['trickRoom','Trick Room'],['gravity','Gravity'],['magicRoom','Magic Room'],['wonderRoom','Wonder Room'],['mudSport','Mud Sport'],['waterSport','Water Sport']].map(([key,label])=><label key={key}>
         <input type="checkbox" checked={!!battle[key]} onChange={e=>onChange({...battle,[key]:e.target.checked})}/>{label}</label>)}</div>

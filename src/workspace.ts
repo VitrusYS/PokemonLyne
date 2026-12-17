@@ -1,3 +1,4 @@
+import { type DamageMode, isDamageMode } from './damageMode';
 // Profiles own numbered attempts. Every profile follows the same Nuzlocke rules.
 // All functions are pure: they return a new workspace and never mutate their input.
 import type { Battle, Mon } from './engine';
@@ -75,7 +76,7 @@ export type Workspace = {
   activeProfileId: string;
   profiles: Profile[];
   /** Live tracking runs by default; the player can pause it. */
-  settings: { livePaused: boolean };
+  settings: { livePaused: boolean; damageMode?: DamageMode };
   prompt?: Prompt;
   /** Games the player chose not to track; the feed keeps showing but nothing is recorded. */
   ignoredSaveKeys?: string[];
@@ -450,7 +451,7 @@ export function validateWorkspace(value: any): Workspace {
   const ws = value as Workspace;
   return {
     ...ws,
-    settings: { livePaused: !!ws.settings?.livePaused },
+    settings: { livePaused: !!ws.settings?.livePaused, ...(isDamageMode(ws.settings?.damageMode) ? { damageMode: ws.settings.damageMode } : {}) },
     activeProfileId: ws.profiles.some((p) => p.id === ws.activeProfileId) ? ws.activeProfileId : ws.profiles[0].id,
     profiles: ws.profiles.map((p) => ({
       ...p,

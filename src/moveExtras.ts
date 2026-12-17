@@ -2,6 +2,7 @@
 // (the engine Run & Bun is built on): Future Sight / Doom Desire, Focus Punch, Dream Eater, Poltergeist,
 // Steel Roller, Last Resort, Natural Gift, Fling, Clear Smog, Rapid Spin, Throat Chop, Jaw Lock and the
 // moves that trap on hit, Burning Jealousy, Tri Attack, Secret Power and Relic Song.
+import { rollName } from './damageMode';
 import { damage, pokemon, type Battle, type Mon } from './engine';
 import { inflict, statusBlocked } from './statusActions';
 import { eatBerry, isBerry } from './berryMoves';
@@ -62,20 +63,20 @@ export function failsBefore(b: Battle, user: Mon, target: Mon, move: string, ctx
 }
 
 /** Future Sight / Doom Desire: the attack lands on whoever is in the target's slot at the end of the turn after next. */
-export function scheduleFuture(b: Battle, side: TurnSide, move: string, name: (s: TurnSide) => string): { text: string; failed: boolean } {
+export function scheduleFuture(b: Battle, side: TurnSide, move: string, name: (s: TurnSide) => string, roll: string = 'max'): { text: string; failed: boolean } {
   const field = fieldOf(b, otherSide(side));
   if (field.futureSight) return { text: `${name(side)} uses ${move} · it fails: an attack is already coming for that spot`, failed: true };
-  field.futureSight = { turns: 3, move, from: side };
+  field.futureSight = { turns: 3, move, from: side, ...(roll !== 'max' ? { roll } : {}) };
   return { text: `${name(side)} uses ${move} · it lands at the end of the turn after next (on whoever is in then)`, failed: false };
 }
 
 /**
  * End of turn: counts Future Sight / Doom Desire down and lands it (expansion: damage worked out when it lands,
- * with whoever is in the user's slot as the attacker; the highest roll, as planned turns use by default).
+ * with whoever is in the user's slot as the attacker; the roll planned when it was used, highest if none).
  */
 export function landFuture(b: Battle, s: TurnSide, hp: () => number, change: (amount: number, reason: string) => void, note: (text: string) => void) {
   const field = fieldOf(b, s);
-  const f = field.futureSight as { turns: number; move: string; from: TurnSide } | undefined;
+  const f = field.futureSight as { turns: number; move: string; from: TurnSide; roll?: string } | undefined;
   if (!f) return;
   f.turns--;
   if (f.turns > 0) return;
@@ -90,7 +91,8 @@ export function landFuture(b: Battle, s: TurnSide, hp: () => number, change: (am
     note(`${f.move} lands now · it doesn't affect the target.`);
     return;
   }
-  change(-r.max, `${f.move} (highest roll; it can also miss)`);
+  const roll = f.roll === 'min' || f.roll === 'mid' ? f.roll : 'max';
+  change(-(roll === 'min' ? r.min : roll === 'mid' ? r.mid ?? r.min : r.max), `${f.move} (${rollName[roll]} roll; it can also miss)`);
 }
 
 /** Expansion multi-hit odds for 2–5 hit moves (Gen 5+): 2 and 3 hits 35% each, 4 and 5 hits 15% each. */

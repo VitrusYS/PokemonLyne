@@ -391,6 +391,8 @@ export type Damage = {
   category: string;
   min: number;
   max: number;
+  /** The middle (8th of 16) roll; multi-hit: the middle roll of each hit added up. */
+  mid?: number;
   minPercent: number;
   maxPercent: number;
   rolls: number[];
@@ -526,6 +528,8 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
     let min = baseMin * multiplier,
       max = baseMax * multiplier;
     let rolls: number[] = [];
+    const middle = (list: number[]) => list[Math.floor((list.length - 1) / 2)];
+    let mid: number | undefined;
     if (typeof result.damage === 'number') rolls = [scale(result.damage) * multiplier];
     else if (Array.isArray(result.damage) && typeof result.damage[0] === 'number')
       rolls = result.damage.map((n: number) => scale(n) * multiplier);
@@ -540,6 +544,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
         dist = next;
       }
       rolls = [...dist.keys()].sort((a, b) => a - b);
+      mid = (result.damage as number[][]).reduce((sum, hit) => sum + scale(middle([...hit].sort((x, y) => x - y))), 0) * multiplier;
     }
     // Psywave: the calculator deals exactly the user's level, but the game rolls level × (50–150)% —
     // pokeemerald-expansion Cmd_psywavedamageeffect, Gen 6+ formula: level × (random 0–100 + 50) / 100.
@@ -548,6 +553,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       rolls = Array.from({ length: 101 }, (_, r) => Math.floor((a.level * (r + 50)) / 100));
       [min, max] = [rolls[0], rolls[100]];
     }
+    if (mid === undefined) mid = rolls.length ? middle(rolls) : Math.floor((min + max) / 2);
     let ko = '';
     try {
       // The calculator's KO chance doesn't include the extra multiplier.
@@ -565,6 +571,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       category: resolved.category,
       min,
       max,
+      mid,
       minPercent: (min / d.maxHP()) * 100,
       maxPercent: (max / d.maxHP()) * 100,
       rolls,

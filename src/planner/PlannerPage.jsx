@@ -15,7 +15,7 @@ import {TrainerPicker} from './TrainerPicker';
 import {addLyne,lyneUpdater} from './ops';
 import {planFor} from './planFor';
 import {planTurn} from '../battle-pages';
-import {aiOdds} from '../calculator';
+import {aiOdds,DamageModeSelect} from '../calculator';
 import {openDatabase} from '../storage';
 import {cachePicture,cachedPictureUrl,chooseFolder,folderHandle,isCached,pictureLink,pictureSupport,pictureUrl,PICTURE_TYPES} from '../pictures';
 import {PicturePicker} from './PicturePicker';
@@ -78,7 +78,7 @@ function buildFlow(lynes,focus,copied,expanded,grow,sizes,loaded,ghosts=[],editi
 
 function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const profile=activeProfile(ws), lynes=profile.lynes??NONE, grid=profile.planner?.grid??true;
-  const attempt=currentAttempt(ws), run=attempt.run;
+  const attempt=currentAttempt(ws), run=attempt.run, damageMode=ws.settings?.damageMode||'high';
   const loaded=useMemo(()=>new Set(run.loadedLynes??[]),[run.loadedLynes]);
   const onlyLoaded=!!profile.planner?.onlyLoaded;
   const shown=useMemo(()=>onlyLoaded?lynes.filter(l=>loaded.has(l.id)||l.readOnly):lynes,[lynes,loaded,onlyLoaded]);
@@ -102,11 +102,11 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const {ghosts,ghostError}=useMemo(()=>{
     if(!ghostSource||ghostSource.readOnly||!picks.player||!picks.foe)return {ghosts:[],ghostError:''};
     {const nb=nodeBattle(ghostSource,expanded.nodeId);if(nb?.emptyPlayer||nb?.emptyFoe)return {ghosts:[],ghostError:''};}
-    const turn=planTurn(nodeBattle(ghostSource,expanded.nodeId),picks,false);
+    const turn=planTurn(nodeBattle(ghostSource,expanded.nodeId),picks,false,damageMode);
     if(!turn.result.length)return {ghosts:[],ghostError:turn.error};
     const spots=childPos(ghostSource,expanded.nodeId,turn.result.length);
     return {ghostError:'',ghosts:turn.result.map((node,i)=>({lyneId:ghostSource.id,parentId:expanded.nodeId,node,pos:snap(spots[i],GRID,grid)}))};
-  },[ghostSource,expanded,picks,grid]);
+  },[ghostSource,expanded,picks,grid,damageMode]);
   const flow=useMemo(()=>buildFlow(shown,focus,copied,expanded,{dw,dh,base:base.current},sizes.current,loaded,ghosts,editing),[shown,focus,copied,expanded,dw,dh,loaded,ghosts,editing]);
   const rf=useReactFlow(), wrapper=useRef();
   const [folder,setFolder]=useState(null),[folderVersion,setFolderVersion]=useState(0);
@@ -374,6 +374,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
           <label className="toggle"><input type="checkbox" checked={grid} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{grid:e.target.checked}))}/>Snap to grid</label>
           <button onClick={()=>setLibrary(v=>!v)} aria-expanded={library}>Library</button>
           <label className="toggle" title={'Show only lynes loaded into attempt '+attempt.number}><input type="checkbox" checked={onlyLoaded} onChange={e=>update(w=>setPlannerSettings(w,profile.id,{onlyLoaded:e.target.checked}))}/>Only loaded</label>
+          <DamageModeSelect value={damageMode} change={m=>update(w=>({...w,settings:{...w.settings,damageMode:m}}))}/>
           <details className="planner-more">
             <summary className="button">More</summary>
             <div className="planner-more-menu" onClick={e=>e.target.closest('button')&&e.currentTarget.parentElement.removeAttribute('open')}>

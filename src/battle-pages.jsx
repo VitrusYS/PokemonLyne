@@ -1,3 +1,4 @@
+import {rollFor} from './damageMode';
 import {nextPlannedMove} from './readiness';
 import {holdSettled} from './liveHold';
 import {sleepText,sleepTalkMoves} from './sleep';
@@ -87,7 +88,7 @@ function TurnInspector({node,plan,edit,onLoad,onDelete,onClose}) {
 // Pivot moves: plan a branch for each Pokémon that can come in. Roar and Dragon Tail pick the
 // incoming foe at random, so each benched foe is its own branch too. A damaging hit on an Eject
 // Button holder: a branch for each Pokémon its side can send in.
-const actionOptions = (battle,side,action,crit) => actionChoices(battle,side,action,crit).flatMap(a=>{
+const actionOptions = (battle,side,action,crit,mode) => actionChoices(battle,side,action,crit,mode).flatMap(a=>{
   if(!a.move)return [a];
   const own=benchOf(battle,side), other=benchOf(battle,side==='player'?'foe':'player');
   const target=activeMon(battle,side==='player'?'foe':'player');
@@ -97,30 +98,31 @@ const actionOptions = (battle,side,action,crit) => actionChoices(battle,side,act
   if(eject)return eject.map(ejectIndex=>({...a,ejectIndex}));
   return [a];
 });
-const actionChoices = (battle,side,action,crit) => {
-  const base={move:'',critical:false,manualDamage:0,note:''};
+const actionChoices = (battle,side,action,crit,mode) => {
+  const base={move:'',critical:false,manualDamage:0,note:''}, roll=rollFor(mode,side);
   if(action.kind==='switch')return [{...base,outcome:'switch',switchIndex:action.index}];
   const move=activeMon(battle,side).moves[action.slot], result=matchMoves(battle,side,crit)[action.slot];
   if(!move || !result) return [];
   // Sleep Talk calls one of the other moves at random: each is its own branch.
   if(move==='Sleep Talk'&&activeMon(battle,side).status==='slp'&&sleepTalkMoves(activeMon(battle,side)).length)
-    return sleepTalkMoves(activeMon(battle,side)).map(calledMove=>({...base,move,critical:crit,outcome:'max',calledMove}));
+    return sleepTalkMoves(activeMon(battle,side)).map(calledMove=>({...base,move,critical:crit,outcome:roll,calledMove}));
   // Assist picks a party move at random, and Copycat from Live may copy either side: each is a branch.
   const called=calledMoveChoices(battle,side,move);
   if(called&&called.length>1)
-    return called.map(calledMove=>({...base,move,critical:crit,outcome:'max',calledMove}));
+    return called.map(calledMove=>({...base,move,critical:crit,outcome:roll,calledMove}));
   // Acupressure raises a random stat: each stat it can still raise is its own branch.
   if(move==='Acupressure'&&acupressureStats(activeMon(battle,side)).length)
-    return acupressureStats(activeMon(battle,side)).map(raisedStat=>({...base,move,critical:crit,outcome:'max',raisedStat}));
+    return acupressureStats(activeMon(battle,side)).map(raisedStat=>({...base,move,critical:crit,outcome:roll,raisedStat}));
   // Protect right after a Protect that worked may fail: plan both outcomes.
   if(mayFailInARow(move)&&protectStreak(activeMon(battle,side))>0)
-    return ['works','fails'].map(protect=>({...base,move,critical:crit,outcome:'max',protect}));
-  if(!action.range || !result.rolls.length)return [{...base,move,critical:crit,outcome:'max'}];
-  return [...new Set(action.range)].map(roll=>({...base,move,critical:crit,outcome:'max',rollIndex:result.rolls.indexOf(roll)})).filter(a=>a.rollIndex>=0);
+    return ['works','fails'].map(protect=>({...base,move,critical:crit,outcome:roll,protect}));
+  if(!action.range || !result.rolls.length)return [{...base,move,critical:crit,outcome:roll}];
+  return [...new Set(action.range)].map(roll=>({...base,move,critical:crit,outcome:roll,rollIndex:result.rolls.indexOf(roll)})).filter(a=>a.rollIndex>=0);
 };
 // Generic engine caveats are not something the player can act on; keep what happened in the turn.
 const readableEvent=text=>!/^(Projected actions|Timer rows|Without recorded action checks|Equal-speed residual order)/.test(text);
-export function planTurn(battle,actions,crit) {
+/** `mode`: the damage mode setting (High / Average / Low / Worst case) for moves without a picked roll. */
+export function planTurn(battle,actions,crit,mode) {
   if (!actions.player || !actions.foe) return {result:[],error:'Choose one action on each side.'};
   const plans=new Map(), errors=[];
   // Only whether the battle is wild matters to the turn (Roar and Teleport end a wild battle).
@@ -129,12 +131,12 @@ export function planTurn(battle,actions,crit) {
   // Chance outcomes the player picked (wake, thaw, self-hit …) go with each side's action.
   const withAssume=(list,side)=>{const a=actions.assume?.[side];const clean=a&&Object.fromEntries(Object.entries(a).filter(([k,v])=>v===true||(k==='hits'&&Number.isInteger(v))));
     return clean&&Object.keys(clean).length?list.map(x=>x.outcome==='switch'?x:{...x,assume:clean}):list;};
-  for (const player of withAssume(actionOptions(clean,'player',actions.player,crit),'player')) {
-    for (const foe of withAssume(actionOptions(clean,'foe',actions.foe,crit),'foe')) {
+  for (const player of withAssume(actionOptions(clean,'player',actions.player,crit,mode),'player')) {
+    for (const foe of withAssume(actionOptions(clean,'foe',actions.foe,crit,mode),'foe')) {
       try {
-        let turns=[resolveTurn(clean,{player,foe,first:'auto',remaining:clean.effectTurns||{}})];
+        let turns=[resolveTurn(clean,{player,foe,first:'auto',remaining:clean.effectTurns||{},damageMode:mode})];
         // A speed tie can go either way: plan both orders as separate branches.
-        if(/speed tie/i.test(turns[0].error||''))turns=['player','foe'].map(first=>resolveTurn(clean,{player,foe,first,remaining:clean.effectTurns||{}}));
+        if(/speed tie/i.test(turns[0].error||''))turns=['player','foe'].map(first=>resolveTurn(clean,{player,foe,first,remaining:clean.effectTurns||{},damageMode:mode}));
         // The Eject Button branch label only when the button went off (not when the hit never landed).
         const describe=(turn,side,action)=>describeAction(clean,side,turn.events.some(e=>/Eject Button switches it out/.test(e.text))?action:{...action,ejectIndex:undefined},
           matchMoves(clean,side,crit)[actions[side].slot]?.rolls?.length);
@@ -149,10 +151,10 @@ export function planTurn(battle,actions,crit) {
   }
   return {result:[...plans.values()],error: errors[0] || (plans.size?'':'Pick a current damage roll.')};
 }
-export function Planner({battle,observed,planned,selected,actions,crit,onAppend,load,edit}) {
+export function Planner({battle,observed,planned,selected,actions,crit,damageMode,onAppend,load,edit}) {
   const [error,setError]=useState('');
   function append() {
-    const resolved=planTurn(battle,actions,crit);
+    const resolved=planTurn(battle,actions,crit,damageMode);
     setError(resolved.error);
     if(resolved.result.length)onAppend(resolved.result.map(node=>({...node,id:crypto.randomUUID(),parent:selected})));
   }

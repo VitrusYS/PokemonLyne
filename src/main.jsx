@@ -123,6 +123,7 @@ function Main({store}) {
   const updateLyne=lyneUpdater(update,setUndo);
   const [confirm,confirmDialog]=useConfirm();
   const setLive=on=>update(w=>({...w,settings:{...w.settings,livePaused:!on}}));
+  const damageMode=ws.settings.damageMode||'high', setDamageMode=m=>update(w=>({...w,settings:{...w.settings,damageMode:m}}));
   const [crit,setCrit]=useState(false),[actions,setActions]=useState({}),[draft,setDraft]=useState(null);
   const [calcTarget,setCalcTarget]=useState(null);
   const [lineKey,setLineKey]=useState('free'),[selected,setSelected]=useState(null),[observed,setObserved]=useState([]);
@@ -210,8 +211,8 @@ function Main({store}) {
   else if(page==='team')body=<TeamPage run={run} change={change}/>;
   else if(page==='live')body=<LivePage feed={connection.feed} {...{change,crit,setCrit,observed,setLive}} edit={lyneEditor(updateLyne,liveLyne?.id)} useLive={!ws.settings.livePaused} run={displayRun} openCalculator={openLive} planned={liveLyne?.nodes||[]} lyne={liveLyne} load={node=>load(node,liveKey)}/>;
   else if(page==='calculator')body=<>{targetLyne&&<p className="calc-target" role="status"><span>Editing <b>{calcTarget.title}</b> of “{targetLyne.name}”. Changes are saved to the plan.</span><a className="button" href={pathFor('planner')}>Back to planner</a></p>}
-    <Calculator battle={draft} onChange={editDraft} {...{crit,setCrit,actions,setActions}}>
-    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator></>;
+    <Calculator battle={draft} onChange={editDraft} {...{crit,setCrit,damageMode,setDamageMode,actions,setActions}}>
+    <Planner {...{observed:lineKey===liveKey?observed:[],planned,selected,actions,crit,damageMode}} edit={lyneEditor(updateLyne,activeLyne?.id)} battle={draft} onAppend={add} load={load}/></Calculator></>;
   else if(page==='planner')body=<Suspense fallback={<p className="muted">Loading planner…</p>}><PlannerPage {...{ws,update,setUndo,planFrom,confirm}} party={alive(displayRun.party)} box={alive(displayRun.box||[])}/></Suspense>;
   else if(page==='stats')body=<StatsPage ws={ws}/>;
   else if(page==='profiles')body=<ProfilesPage ws={ws} update={update} replace={store.replace}/>;

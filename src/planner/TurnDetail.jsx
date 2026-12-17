@@ -1,3 +1,4 @@
+import {hitsForRoll} from '../damageMode';
 import {useMemo,useState} from 'react';
 import {choices} from '../catalog';
 import {aiOdds,matchMoves,Result} from '../calculator';
@@ -48,7 +49,7 @@ function ChanceChoices({battle,side,mon,move,value={},onChange}) {
     :`${move} · critical hit chance 1 in ${Math.round(1/crit.chance)}${crit.why?` (${crit.why})`:''}.`,crit.chance>0&&crit.chance<1);
   // 2–5 hit moves: how many times it hits (Skill Link always 5, Loaded Dice 4 or 5).
   const hitOptions=move&&hitChoices(mon,gen.moves.get(keyOf(move))?.multihit);
-  if(hitOptions)rows.push({key:'hits',info:`${move} hits ${hitOptions[0]}–${hitOptions[hitOptions.length-1]} times · planned as ${value.hits??'the roll says'} (highest roll: ${hitOptions[hitOptions.length-1]}).`,hits:hitOptions});
+  if(hitOptions)rows.push({key:'hits',info:`${move} hits ${hitOptions[0]}–${hitOptions[hitOptions.length-1]} times · planned as ${value.hits??'the planned damage says'} (High: ${hitsForRoll(hitOptions,'max')}, Average: ${hitsForRoll(hitOptions,'mid')}, Low: ${hitsForRoll(hitOptions,'min')}).`,hits:hitOptions});
   if(!rows.length)return null;
   return <div className="turn-chances nodrag" aria-label="Chances this turn">
     {rows.map(r=><div key={r.key} className="turn-chance">
