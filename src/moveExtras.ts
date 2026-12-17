@@ -3,10 +3,9 @@
 // Steel Roller, Last Resort, Natural Gift, Fling, Clear Smog, Rapid Spin, Throat Chop, Jaw Lock and the
 // moves that trap on hit, Burning Jealousy, Tri Attack, Secret Power and Relic Song.
 import { damage, pokemon, type Battle, type Mon } from './engine';
-import { applyBoosts, inflict, statusBlocked } from './statusActions';
+import { inflict, statusBlocked } from './statusActions';
 import { eatBerry, isBerry } from './berryMoves';
 import { ESCAPE_BIT } from './faintMoves';
-import { grounded } from './battleEffects';
 import type { TurnAction, TurnSide } from './turns';
 import type { TurnTools } from './turnSteps';
 
@@ -117,7 +116,6 @@ export function hitExtras(
   const reached = actual > 0 && !hit.intoSubstitute;
   const sheer = user.ability === 'Sheer Force';
   const shielded = (foe.ability === 'Shield Dust' && !['Mold Breaker', 'Teravolt', 'Turboblaze'].includes(user.ability)) || (foe.item === 'Covert Cloak' && holds(foe));
-  const sideKey = (s: TurnSide) => (s === 'player' ? 'playerSide' : 'foeSide') as 'playerSide' | 'foeSide';
   switch (a.move) {
     case 'Clear Smog':
       if (reached && hp(target) > 0) {
@@ -235,7 +233,4 @@ export function hitExtras(
   }
   if (a.move === 'Secret Power' && reached && !sheer && !shielded)
     event('note', `30% chance of an extra effect that depends on where the battle is (paralysis on most ground) · not simulated.`);
-  void applyBoosts;
-  void grounded;
-  void sideKey;
 }
