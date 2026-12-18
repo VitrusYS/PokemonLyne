@@ -58,10 +58,10 @@ test('Janice: Oricorio’s Dancer copies your Swords Dance right after it; Revel
   assert.equal(r.battle.foes[0].boosts.atk, 2);
   assert.equal(r.battle.team[0].boosts.atk, 2);
   assert.equal(damage(battle(marshtomp(), foeOf(JANICE, 'Oricorio')), 'foe', 'Revelation Dance').type, 'Fire');
-  // Quiver Dance is a dance in expansion 1.3.0 but not 1.6.0: noted, not simulated.
+  // Gen 8: Quiver Dance is a dance move, so Oricorio copies it.
   const quiver = turn(battle(own('Venomoth', { moves: ['Quiver Dance'] }), foeOf(JANICE, 'Oricorio')), act('Quiver Dance', 'max'), act('Pluck', 'skip'));
-  assert.match(texts(quiver), /Dancer may copy Quiver Dance · unconfirmed for Run & Bun/);
-  assert.equal(quiver.battle.foes[0].boosts.spa ?? 0, 0);
+  assert.match(texts(quiver), /Dancer copies Quiver Dance/);
+  assert.equal(quiver.battle.foes[0].boosts.spa, 1);
 });
 
 test('Janice: Brionne’s Echoed Voice grows each turn in a row (40, 80, 120…) and its Metronome item adds 20% per repeat', () => {

@@ -9,7 +9,7 @@ import { INFATUATION_BITS } from './actionChance';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit, catchPrey } from './turnSteps';
-import { absorbMove, aimsAtFoe, DANCE_MOVES, MOLD_BREAKERS, UNCONFIRMED_DANCE_MOVES, unburden } from './abilityTriggers';
+import { absorbMove, aimsAtFoe, DANCE_MOVES, MOLD_BREAKERS, unburden } from './abilityTriggers';
 import { turnOrder } from './turnOrder';
 import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
@@ -1076,7 +1076,7 @@ export function resolveTurn(
       // Dancer: the other Pokémon copies a dance move that worked, right after it (expansion MOVEEND_DANCER).
       const dancer: TurnSide = side === 'player' ? 'foe' : 'player', danced = usedMove[side];
       if (danced && !failedNow && mon(dancer) && hp(dancer) > 0 && mon(dancer).ability === 'Dancer') {
-        if (UNCONFIRMED_DANCE_MOVES.includes(danced) || danced === 'Lunar Dance') event('note', `${name(dancer)}'s Dancer ${danced === 'Lunar Dance' ? 'copies Lunar Dance (it faints) · not simulated' : `may copy ${danced} · unconfirmed for Run & Bun, not simulated`}.`);
+        if (danced === 'Lunar Dance') event('note', `${name(dancer)}'s Dancer copies Lunar Dance (it faints) · not simulated.`);
         else if (DANCE_MOVES.includes(danced)) {
           const effect = moveEffects(danced)?.category === 'Status' ? statusAction(b, dancer, danced, false, true) : undefined;
           if (effect) effect.forEach((text) => event('action', `${name(dancer)}'s Dancer copies ${danced} · ${text}.`));

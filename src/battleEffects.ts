@@ -63,6 +63,11 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   delete m.itemSuppressed;
   m.boosts = statTable(0);
   m.abilityOn = false;
+  // Run & Bun (Mechanic Changes): a Pokémon that enters asleep starts its sleep count again, as on its first sleep turn.
+  if (m.status === 'slp' && (m.sleepTurnsElapsed !== undefined || m.sleepTurnsRemaining !== undefined)) {
+    m.sleepTurnsElapsed = 0;
+    delete m.sleepTurnsRemaining;
+  }
   restoreAbility(m);
   restoreTransform(m);
   for (const key of [

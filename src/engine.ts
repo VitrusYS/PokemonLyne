@@ -258,6 +258,14 @@ export function makeMon(species = 'Swampert', mode = 'rnb', overrides: Partial<M
   };
 }
 
+
+/** Run & Bun's Soul Dew: Latias and Latios get +1 Sp. Atk and Sp. Def stage (Mechanic Changes), not Gen 7's ×1.2. */
+function soulDewBoosts(mon: Mon, mode: string): Record<Stat, number> {
+  if (mode !== 'rnb' || mon.item !== 'Soul Dew' || mon.itemSuppressed || mon.ability === 'Klutz' || !/^Lati(as|os)\b/.test(mon.species)) return mon.boosts;
+  const up = (n = 0) => Math.min(6, n + 1);
+  return { ...mon.boosts, spa: up(mon.boosts?.spa), spd: up(mon.boosts?.spd) };
+}
+
 export function pokemon(mon: Mon, mode: string): any {
   const lib = engine(mode),
     gen = generation(mode);
@@ -276,7 +284,7 @@ export function pokemon(mon: Mon, mode: string): any {
         : 0,
     ivs: mon.ivs,
     evs: mon.evs,
-    boosts: mon.boosts,
+    boosts: soulDewBoosts(mon, mode),
     moves: mon.moves.filter(Boolean),
     teraType: mon.teraType || undefined,
     // Unknown gender counts as genderless so Rivalry stays neutral instead of assuming male.

@@ -70,7 +70,7 @@ test('Chandler: Magby’s Incinerate burns up your berry (and a Gem)', () => {
   const gem = turn(battle(own('Zigzagoon', { item: 'Normal Gem', moves: ['Tackle'] }), foeOf(CHANDLER, 'Magby')), act('Tackle', 'skip'), act('Incinerate'));
   assert.equal(gem.battle.team[0].item, '', texts(gem));
   const dust = turn(battle(own('Wurmple', { item: 'Oran Berry', moves: ['Tackle'] }), foeOf(CHANDLER, 'Magby')), act('Tackle', 'skip'), act('Incinerate'));
-  assert.match(texts(dust), /Shield Dust may keep its Oran Berry from Incinerate/);
+  assert.equal(dust.battle.team[0].item, '', 'Gen 8: Shield Dust doesn’t stop Incinerate (not a secondary effect)');
   const keep = turn(battle(own('Zigzagoon', { item: 'Leftovers', moves: ['Tackle'] }), foeOf(CHANDLER, 'Magby')), act('Tackle', 'skip'), act('Incinerate'));
   assert.equal(keep.battle.team[0].item, 'Leftovers', texts(keep));
 });

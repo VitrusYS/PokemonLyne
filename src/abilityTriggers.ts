@@ -7,13 +7,8 @@ import type { TurnSide } from './turns';
 import { applyBoosts } from './statusActions';
 import { moveEffects } from './moveEffects';
 
-/**
- * Dance moves Dancer copies, as both checked pokeemerald-expansion versions mark them (danceMove). 1.3.0 also
- * marks Quiver Dance; 1.6.0 marks Heavy Slam instead (a misplaced flag) and adds Aqua Step: those are unconfirmed
- * for Run & Bun and only noted.
- */
-export const DANCE_MOVES = ['Swords Dance', 'Petal Dance', 'Feather Dance', 'Teeter Dance', 'Dragon Dance', 'Lunar Dance', 'Fiery Dance', 'Revelation Dance', 'Victory Dance'];
-export const UNCONFIRMED_DANCE_MOVES = ['Quiver Dance', 'Heavy Slam', 'Aqua Step'];
+/** Dance moves Dancer copies (Gen 8, which Run & Bun follows here). */
+export const DANCE_MOVES = ['Swords Dance', 'Petal Dance', 'Feather Dance', 'Teeter Dance', 'Dragon Dance', 'Lunar Dance', 'Fiery Dance', 'Revelation Dance', 'Victory Dance', 'Quiver Dance', 'Aqua Step', 'Clangorous Soul'];
 
 /** Mold Breaker and its variants ignore every ability in this file. */
 export const MOLD_BREAKERS = ['Mold Breaker', 'Teravolt', 'Turboblaze'];

@@ -283,12 +283,10 @@ export function afterHit(
         event('action', `${name(target)} flinches.`);
       } else event('note', `${chance}% chance ${name(target)} flinches · not assumed.`);
     }
-    // Stench: 10% flinch on damaging moves (Serene Grace doesn't double it). Whether it adds to a move's own
-    // flinch chance differs between expansion versions (1.3.0: no, 1.6.0: yes), so that case is only noted.
+    // Stench: 10% flinch on damaging moves (Serene Grace doesn't double it); Gen 8: not on a move that can already flinch.
     if (source.ability === 'Stench' && data?.category !== 'Status') {
       const blocker = (['Inner Focus', 'Shield Dust'].includes(mon(target).ability) && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
       if (!blocker && !flinch) event('note', `10% chance ${name(target)} flinches (Stench) · not assumed.`);
-      else if (!blocker) event('note', `Stench may add its own 10% flinch chance on top · unconfirmed for Run & Bun.`);
     }
   }
   // Fell Stinger: +3 Attack when it knocks the target out (expansion, Gen 7+), not through a substitute.

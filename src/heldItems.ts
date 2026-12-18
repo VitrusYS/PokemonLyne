@@ -129,19 +129,14 @@ export function knockOff(b: Battle, t: TurnTools, side: TurnSide) {
 }
 
 /**
- * Incinerate (Gen 6+, B_INCINERATE_GEMS): burns up the target's berry or Gem; it isn't eaten.
- * Shield Dust stops it in newer expansion versions (1.6) but not in older ones (1.3); which one
- * Run & Bun uses is unconfirmed, so a Shield Dust target keeps its item with a note.
+ * Incinerate (Gen 6+): burns up the target's berry or Gem; it isn't eaten. Gen 8: part of the hit,
+ * not a secondary effect, so Shield Dust doesn't stop it.
  */
 export function incinerate(t: TurnTools, side: TurnSide) {
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
   const m = t.mon(target);
   const item = m?.item ?? '';
   if (!item || !(isBerry(item) || item.endsWith(' Gem'))) return;
-  if (m.ability === 'Shield Dust') {
-    t.event('note', `${t.name(target)}'s Shield Dust may keep its ${item} from Incinerate (depends on the game's engine version) · not assumed.`);
-    return;
-  }
   m.item = '';
   t.event('action', `${t.name(target)}'s ${item} burned up.`);
 }
