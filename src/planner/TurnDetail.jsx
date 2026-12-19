@@ -1,0 +1,136 @@
+import {hitsForRoll} from '../damageMode';
+import {useMemo,useState} from 'react';
+import {choices} from '../catalog';
+import {aiOdds,matchMoves,Result} from '../calculator';
+import {gen,keyOf} from '../catalog';
+import {colorStyle,Sprite} from '../shared';
+import {MonSheet} from './sheets';
+import {abilitiesFor} from '../learnsets';
+import {BINDING_SHORT_CHANCE,critOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
+import {confusionCount} from '../activation';
+import {hitChoices,MULTI_HIT_ODDS} from '../moveExtras';
+import {INFATUATION_BITS} from '../actionChance';
+
+/**
+ * Chances that decide whether this Pokémon acts. Nothing is assumed: the status goes on until
+ * its end is certain, and the player can pick what happens this turn.
+ */
+function ChanceChoices({battle,side,mon,move,value={},onChange}) {
+  const rows=[];
+  const add=(key,label,chance,info,can=true)=>rows.push({key,label,chance,info,can});
+  const sleep=sleepOdds(mon);
+  if(sleep)add('wake','Wakes up',sleep.wake,sleep.certain?'Wakes up this turn for sure.'
+    :sleep.known?`Asleep · wakes in ${sleep.maxLeft} turn${sleep.maxLeft===1?'':'s'}.`
+    :`Asleep · sleep lasts 1–3 turns · ${sleep.wake?pct(sleep.wake)+' chance to wake this turn':"can't wake this turn"}, asleep ${sleep.maxLeft} more turn${sleep.maxLeft===1?'':'s'} at most.`,!sleep.certain&&sleep.wake>0);
+  if(mon.status==='frz')add('thaw','Thaws',THAW_CHANCE,`Frozen · ${pct(THAW_CHANCE)} chance to thaw each turn, no limit.`);
+  const counter=confusionCount(mon), conf=confusionOdds(mon,counter);
+  if(conf){
+    add('snapOut','Snaps out',conf.snapOut,conf.certain?'Snaps out of confusion this turn for sure.'
+      :conf.known?`Confused · snaps out in ${conf.maxLeft} turn${conf.maxLeft===1?'':'s'}.`
+      :`Confused · lasts 2–5 turns · ${conf.snapOut?pct(conf.snapOut)+' chance to snap out this turn':"can't snap out this turn"}, ${conf.maxLeft} more turn${conf.maxLeft===1?'':'s'} at most.`,!conf.certain&&!conf.known&&conf.snapOut>0);
+    if(!conf.certain)add('selfHit','Hits itself',CONFUSION_SELF_HIT,`While confused: ${pct(CONFUSION_SELF_HIT)} chance it hits itself instead of moving.`);
+  }
+  if(mon.status==='par')add('fullPara','Fully paralysed',FULL_PARA_CHANCE,`Paralysed · ${pct(FULL_PARA_CHANCE)} chance it can't move each turn.`);
+  if((mon.volatileStatus??0)&INFATUATION_BITS)add('infatuated','Immobilised by love',INFATUATION_CHANCE,`Infatuated · ${pct(INFATUATION_CHANCE)} chance it can't move each turn.`);
+  // A binding move (Wrap, Whirlpool…): 4 or 5 turns; the short one is never assumed.
+  const held=mon.trappingTurnsRemaining;
+  if(held>0){
+    const what=`Trapped by ${mon.trappingMove||'a binding move'}`;
+    if(mon.trappingUnsure&&held===2)add('freed','Freed now',BINDING_SHORT_CHANCE,`${what} · lasts 4–5 turns · ${pct(BINDING_SHORT_CHANCE)} chance it ends at the end of this turn, 1 more turn at most.`);
+    else rows.push({key:'trapped',info:`${what} · ${mon.trappingUnsure?`lasts 4–5 turns · can't switch out for ${held} more turn${held===1?'':'s'} at most`:`can't switch out for ${held} more turn${held===1?'':'s'}`}.`,can:false});
+  }
+  // Quick Claw (20%) / Quick Draw (30%, damaging moves): it may move first in its priority bracket.
+  const claw=mon.item==='Quick Claw'&&mon.ability!=='Klutz'&&!mon.itemSuppressed, draw=mon.ability==='Quick Draw'&&move&&gen.moves.get(keyOf(move))?.category!=='Status';
+  if(move&&(claw||draw))add('movesFirst','Moves first',draw?0.3:0.2,`${draw?'Quick Draw':'Quick Claw'} · ${pct(draw?0.3:0.2)} chance it moves first in its priority bracket this turn.`);
+  // A critical hit for the move picked this turn (R&B: 1/16, raised by Scope Lens, high-crit moves, Focus Energy…).
+  const crit=move&&critOdds(battle,side,move);
+  if(crit)add('crit','Critical hit',crit.chance,crit.chance>=1?`${move} lands a critical hit for sure (${crit.why}).`
+    :crit.chance<=0?`${move} can't land a critical hit (${crit.why}).`
+    :`${move} · critical hit chance 1 in ${Math.round(1/crit.chance)}${crit.why?` (${crit.why})`:''}.`,crit.chance>0&&crit.chance<1);
+  // 2–5 hit moves: how many times it hits (Skill Link always 5, Loaded Dice 4 or 5).
+  const hitOptions=move&&hitChoices(mon,gen.moves.get(keyOf(move))?.multihit);
+  if(hitOptions)rows.push({key:'hits',info:`${move} hits ${hitOptions[0]}–${hitOptions[hitOptions.length-1]} times · planned as ${value.hits??'the planned damage says'} (High: ${hitsForRoll(hitOptions,'max')}, Average: ${hitsForRoll(hitOptions,'mid')}, Low: ${hitsForRoll(hitOptions,'min')}).`,hits:hitOptions});
+  if(!rows.length)return null;
+  return <div className="turn-chances nodrag" aria-label="Chances this turn">
+    {rows.map(r=><div key={r.key} className="turn-chance">
+      <span className="muted">{r.info}</span>
+      {onChange && r.hits && <span className="turn-hit-choice" role="group" aria-label="Hits">{r.hits.map(n=><button key={n} type="button" aria-pressed={value.hits===n}
+        title={value.hits===n?'Picked (click to undo)':`Plan ${n} hits`} onClick={()=>onChange({...value,hits:value.hits===n?undefined:n})}>{n} <b>{pct(r.hits.length===2?0.5:MULTI_HIT_ODDS[n])}</b></button>)}</span>}
+      {onChange && r.can && <button type="button" aria-pressed={!!value[r.key]} title={value[r.key]?'Picked for this turn (click to undo)':'Pick this for the planned turn'}
+        onClick={()=>onChange({...value,[r.key]:!value[r.key]||undefined})}>{r.label} <b>{pct(r.chance)}</b></button>}
+    </div>)}
+  </div>;
+}
+
+const STATUSES=[['','Healthy'],['psn','Poisoned'],['tox','Badly poisoned'],['brn','Burned'],['par','Paralysed'],['slp','Asleep'],['frz','Frozen']];
+const typeOf=move=>gen.moves.get(keyOf(move))?.type||'Normal';
+
+/** HP bar with a move's damage range drawn on it: solid = always lost, faded = may be lost. */
+function DamageBar({hp,row}) {
+  const now=Math.max(0,Math.min(100,hp??100));
+  const max=row?Math.min(now,row.maxPercent):0, min=row?Math.min(now,row.minPercent):0;
+  return <div className="damage-bar" title={row?`${row.minPercent.toFixed(1)}–${row.maxPercent.toFixed(1)}% · ${now-max<=0?(now-min<=0?'always KOs':'may KO'):'leaves '+Math.round(now-max)+'–'+Math.round(now-min)+'%'}`:Math.round(now)+'% HP'}>
+    <span className="damage-left" style={{width:(now-max)+'%'}} data-tone={now>50?'high':now>20?'mid':'low'}/>
+    {row&&<><span className="damage-maybe" style={{left:(now-max)+'%',width:(max-min)+'%'}}/><span className="damage-sure" style={{left:(now-min)+'%',width:min+'%'}}/></>}
+    {row&&<span className="damage-text">{now-max<=0?(now-min<=0?'KO':'may KO'):`${Math.round(now-max)}–${Math.round(now-min)}% left`}</span>}
+  </div>;
+}
+
+/** Level 2: moves with damage and AI odds, abilities, items and status; simple edits. */
+export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn,onAssume}) {
+  const own=battle.team[battle.active], foe=battle.foes[battle.opponent];
+  const ours=useMemo(()=>{try{return matchMoves(battle,'player',false);}catch{return [];}},[battle]);
+  const theirs=useMemo(()=>{try{return matchMoves(battle,'foe',false);}catch{return [];}},[battle]);
+  const odds=useMemo(()=>aiOdds(battle),[battle]);
+  // Hovering a move previews its damage on the other Pokémon's HP bar.
+  const [hit,setHit]=useState(null);
+  const patch=(side,changes)=>{
+    const key=side==='player'?'team':'foes', index=side==='player'?battle.active:battle.opponent;
+    onChange({...battle,[key]:battle[key].map((m,i)=>i===index?{...m,...changes,battleStats:undefined}:m)});
+  };
+  const abilityList=mon=>{const own=abilitiesFor(mon.species);return own.length?'lyne-abilities-'+(mon.species.replace(/\W/g,'')):'lyne-abilities';};
+  const column=(side,mon,rows,o)=><section className="turn-detail-side" aria-label={side==='player'?'Your Pokémon':'Their Pokémon'}>
+    <h3>{mon.nickname||mon.species} <span className="muted">Lv {mon.level}</span></h3>
+    <DamageBar hp={mon.hp} row={hit&&hit.side!==side?hit.row:null}/>
+    <div className="turn-detail-fields nodrag">
+      <label>Ability<input list={abilityList(mon)} value={mon.ability||''} readOnly={readOnly} onChange={e=>patch(side,{ability:e.target.value})}/></label>
+      <label>Item<input list="lyne-items" value={mon.item||''} readOnly={readOnly} onChange={e=>patch(side,{item:e.target.value})}/></label>
+      <label>Status<select value={mon.status||''} disabled={readOnly} onChange={e=>patch(side,{status:e.target.value})}>{STATUSES.map(([v,t])=><option key={v} value={v}>{t}</option>)}</select></label>
+      <label>HP %<input type="number" min={0} max={100} value={Math.round(mon.hp)} readOnly={readOnly} onChange={e=>patch(side,{hp:Math.max(0,Math.min(100,+e.target.value||0))})}/></label>
+    </div>
+    <ul className="turn-detail-moves nodrag">{Array.from({length:4},(_,i)=>{
+      const name=mon.moves[i]||'', row=rows[i], chance=o.find(x=>x.slot===i);
+      const picked=picks[side]?.kind==='move'&&picks[side].slot===i;
+      return <li key={i} style={colorStyle(typeOf(name))} data-pickable={onPick&&name?'':undefined} data-picked={picked||undefined}
+        onClick={()=>onPick&&name&&onPick(side,picked?null:{kind:'move',slot:i})} title={onPick&&name?(picked?'Picked for this turn (click to unpick)':'Use this move this turn'):undefined} onMouseEnter={()=>row&&!row.error&&row.maxPercent>0&&setHit({side,row})} onMouseLeave={()=>setHit(null)}>
+        <span className="move-name">{name||'—'}</span>
+        <Result row={row}/>
+        {side==='foe' && <span className="odds" title="Chance the AI picks this move">{chance?Math.round(chance.probability*100)+'%':''}</span>}
+      </li>;
+    })}</ul>
+    <ChanceChoices battle={battle} side={side} mon={mon} move={picks[side]?.kind==='move'?mon.moves[picks[side].slot]:''} value={picks.assume?.[side]} onChange={onAssume&&(v=>onAssume(side,v))}/>
+    {onPick && (()=>{const list=side==='player'?battle.team:battle.foes, active=side==='player'?battle.active:battle.opponent;
+      const bench=list.map((m,i)=>[m,i]).filter(([m,i])=>i!==active&&m.hp>0);
+      return bench.length>0 && <div className="turn-detail-switch nodrag"><span className="muted">{side==='player'?'Switch to':'They switch to'}</span>
+        {bench.map(([m,i])=>{const on=picks[side]?.kind==='switch'&&picks[side].index===i;
+          return <button key={i} aria-pressed={on} title={(on?'Picked: ':'')+'Switch to '+m.species} onClick={()=>onPick(side,on?null:{kind:'switch',index:i})}><Sprite name={m.species} size={26}/></button>;})}
+      </div>;})()}
+  </section>;
+  // After a faint the slot is empty until someone is chosen to come in.
+  const chooser=side=>{const list=side==='player'?battle.team:battle.foes, out=side==='player'?battle.active:battle.opponent;
+    return <section className="turn-detail-side turn-detail-empty" aria-label={side==='player'?'Your next Pokémon':'Their next Pokémon'}>
+      <h3>{side==='player'?'Who do you send in?':'Who do they send in?'}</h3>
+      <p className="muted">{(list[out]?.nickname||list[out]?.species)+' fainted.'}{side==='foe'?' Pick who you think comes next.':''}</p>
+      <div className="turn-detail-switch nodrag">{list.map((m,i)=>i!==out&&<button key={i} disabled={readOnly||m.hp<=0} title={m.hp<=0?m.species+' has fainted':'Send in '+m.species}
+        onClick={()=>onSendIn?.(side,i)}><Sprite name={m.species} size={30}/></button>)}</div>
+    </section>;};
+  if(!own||!foe)return null;
+  return <div className="turn-detail">
+    {battle.emptyPlayer?chooser('player'):column('player',own,battle.emptyFoe?[]:ours,[])}
+    {battle.emptyFoe?chooser('foe'):column('foe',foe,battle.emptyPlayer?[]:theirs,battle.emptyPlayer?[]:odds)}
+    <datalist id="lyne-items">{choices.items.map(i=><option key={i} value={i}/>)}</datalist>
+    <datalist id="lyne-abilities">{choices.abilities.map(i=><option key={i} value={i}/>)}</datalist>
+    {[own,foe].map(m=>abilitiesFor(m.species).length>0&&<datalist key={m.species} id={'lyne-abilities-'+m.species.replace(/\W/g,'')}>{abilitiesFor(m.species).map(i=><option key={i} value={i}/>)}</datalist>)}
+  </div>;
+}
+export {MonSheet};

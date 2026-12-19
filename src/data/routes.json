@@ -10707,6 +10707,43 @@
               "weight": 10
             }
           ]
+        },
+        {
+          "id": "underwater",
+          "name": "Underwater",
+          "complete": true,
+          "slots": [
+            {
+              "species": "Armaldo",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 30
+            },
+            {
+              "species": "Armaldo",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 30
+            },
+            {
+              "species": "Cradily",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 20
+            },
+            {
+              "species": "Kabutops",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 10
+            },
+            {
+              "species": "Dhelmise",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 10
+            }
+          ]
         }
       ],
       "specials": [],
@@ -11689,6 +11726,43 @@
             },
             {
               "species": "Corviknight",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 10
+            }
+          ]
+        },
+        {
+          "id": "underwater",
+          "name": "Underwater",
+          "complete": true,
+          "slots": [
+            {
+              "species": "Cradily",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 30
+            },
+            {
+              "species": "Cradily",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 30
+            },
+            {
+              "species": "Armaldo",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 20
+            },
+            {
+              "species": "Omastar",
+              "minLevel": 75,
+              "maxLevel": 75,
+              "weight": 10
+            },
+            {
+              "species": "Dhelmise",
               "minLevel": 75,
               "maxLevel": 75,
               "weight": 10
@@ -15232,6 +15306,10 @@
     {
       "text": "All items except for the Everstone are also sold at the Lilycove Department Store.",
       "source": "evolution-items"
+    },
+    {
+      "text": "Underwater (Dive) tables from the R&B Pokémon Locations workbook, sheet \"Underwater Encounter Tables\".",
+      "source": "pokemon-locations"
     }
   ]
 }

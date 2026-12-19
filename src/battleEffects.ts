@@ -1,4 +1,7 @@
-import { Battle, Mon, clone, generation, pokemon, statTable } from './engine';
+import { Battle, Mon, clone, generation, lifted, pokemon, statTable } from './engine';
+import { ESCAPE_BIT, healingWishEntry } from './faintMoves';
+import { restoreAbility } from './changeMoves';
+import { restoreTransform } from './transform';
 
 export type EffectReport = { events: string[]; warnings: string[] };
 const keyFor = (side: 'player' | 'foe') => (side === 'player' ? 'playerSide' : 'foeSide');
@@ -6,9 +9,36 @@ export const fieldUnknown = (b: Battle, key: string) => !!b.liveInfo?.unknown.in
 const held = (m: Mon, name: string) =>
   m.item === name && m.ability !== 'Klutz' && !m.itemSuppressed;
 
+const CURE_BERRY: Record<string, string> = {
+  par: 'Cheri Berry',
+  slp: 'Chesto Berry',
+  psn: 'Pecha Berry',
+  tox: 'Pecha Berry',
+  brn: 'Rawst Berry',
+  frz: 'Aspear Berry',
+};
+/**
+ * A held berry made for the status (or a Lum Berry) is eaten as soon as the status lands.
+ * Unnerve on the opposing Pokémon keeps it from being eaten. Returns the event text, or ''.
+ */
+export function statusBerry(m: Mon, opponent?: Mon): string {
+  const berry = m.item;
+  if (!m.status || (berry !== 'Lum Berry' && CURE_BERRY[m.status] !== berry)) return '';
+  if (!held(m, berry) || opponent?.ability === 'Unnerve') return '';
+  m.status = '';
+  delete m.toxicCounter;
+  delete m.sleepTurnsElapsed;
+  delete m.sleepTurnsRemaining;
+  m.previousItem = berry;
+  m.item = '';
+  m.ateBerry = true;
+  return `${berry} cures it`;
+}
+
 export function grounded(b: Battle, m: Mon): boolean {
-  if (b.gravity || held(m, 'Iron Ball')) return true;
+  if (b.gravity || held(m, 'Iron Ball') || m.smackedDown) return true;
   return (
+    !lifted(b, m) &&
     !pokemon(m, b.mode).types.includes('Flying') &&
     m.ability !== 'Levitate' &&
     !held(m, 'Air Balloon')
@@ -23,6 +53,9 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     throw new Error('Choose a Pokémon from this roster.');
   const m = roster[index],
     report: EffectReport = { events: [], warnings: [] };
+  // Meloetta goes back to its Aria Forme when it leaves the field.
+  const leaving = side === 'player' ? next.team[next.active] : next.foes[next.opponent];
+  if (leaving && leaving !== m && leaving.species === 'Meloetta-Pirouette') leaving.species = 'Meloetta';
   const before = pokemon(m, b.mode).originalCurHP;
   if (before <= 0) throw new Error('A fainted Pokémon cannot enter.');
   delete m.currentTypes;
@@ -30,25 +63,77 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   delete m.itemSuppressed;
   m.boosts = statTable(0);
   m.abilityOn = false;
+  // Run & Bun (Mechanic Changes): a Pokémon that enters asleep starts its sleep count again, as on its first sleep turn.
+  if (m.status === 'slp' && (m.sleepTurnsElapsed !== undefined || m.sleepTurnsRemaining !== undefined)) {
+    m.sleepTurnsElapsed = 0;
+    delete m.sleepTurnsRemaining;
+  }
+  restoreAbility(m);
+  restoreTransform(m);
   for (const key of [
     'accuracy',
     'evasion',
     'volatileStatus',
     'confusionTurnsRemaining',
+    'confusionTurnsElapsed',
     'trappingTurnsRemaining',
     'trappingMove',
+    'trappedBy',
+    'trappingUnsure',
     'encoreTurnsRemaining',
     'encoreMove',
     'disableTurnsRemaining',
     'disabledMove',
     'tauntTurnsRemaining',
+    'throatChopTurns',
+    'usedMoves',
+    'bide',
+    'statsRose',
+    'tormented',
+    'healBlockTurnsRemaining',
+    'yawnTurnsRemaining',
+    'aquaRing',
+    'perishCount',
+    'ingrained',
+    'noRetreat',
+    'laserFocusTurns',
+    'rollout',
+    'rampage',
+    'lastMoveFailed',
+    'defenseCurl',
+    'grudge',
+    'magnetRiseTurnsRemaining',
+    'telekinesisTurnsRemaining',
+    'embargoTurnsRemaining',
+    'tarShot',
+    'miracleEyed',
+    'electrified',
+    'powdered',
+    'addedType',
+    'octolocked',
+    'substituteHp',
+    'stockpile',
+    'roost',
     'choiceMove',
+    'chargingMove',
+    'imprisoning',
     'previousMove',
+    'sameMoveTurns',
+    'gulp',
+    'smackedDown',
+    'calledBy',
     'protectPreviousTwo',
+    'protectStreak',
   ] as const)
     delete m[key];
   m.firstTurn = true;
+  m.usedMoves = [];
   if (m.status === 'tox') m.toxicCounter = 0;
+  // Infatuation is toward the Pokémon that leaves; it ends when that Pokémon switches out.
+  const other = side === 'player' ? next.foes[next.opponent] : next.team[next.active];
+  // The same goes for Mean Look and Block: the trapped Pokémon is free once its trapper leaves.
+  if (other?.volatileStatus) other.volatileStatus = (other.volatileStatus & ~(0xf0000 | ESCAPE_BIT)) >>> 0;
+  if (other) delete other.octolocked;
   if (side === 'player') next.active = index;
   else next.opponent = index;
   const slot = side === 'player' ? 'emptyPlayer' : 'emptyFoe';
@@ -60,13 +145,20 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     p = pokemon(m, b.mode),
     max = p.maxHP();
   effects.isSeeded = false;
+  effects.isForesight = false;
   effects.isProtected = false;
   effects.isHelpingHand = false;
+  effects.isSubstitute = false;
+  delete effects.isMagicCoat;
+  delete effects.isSnatch;
   if (next.liveInfo)
     next.liveInfo.unknown = next.liveInfo.unknown.filter(
       (k) => !['isSeeded', 'isProtected', 'isHelpingHand'].some((name) => k === key + '.' + name),
     );
   let hp = before;
+  const wish = healingWishEntry(next, side, m, max, hp);
+  hp = wish.hp;
+  if (wish.text) report.events.push(wish.text);
   const unknown = (name: string) => {
     if (fieldUnknown(b, key + '.' + name)) {
       report.warnings.push(name + ' unknown');
@@ -101,6 +193,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
       } else if (
         !boots &&
         !m.status &&
+        !effects.isSafeguard &&
         !p.types.includes('Steel') &&
         !['Immunity', 'Pastel Veil'].includes(m.ability) &&
         !(m.ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) &&
@@ -111,7 +204,9 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
         else {
           m.status = effects.toxicSpikes >= 2 ? 'tox' : 'psn';
           if (m.status === 'tox') m.toxicCounter = 0;
-          report.events.push(m.status === 'tox' ? 'Badly poisoned' : 'Poisoned');
+          const poisoned = m.status === 'tox' ? 'Badly poisoned' : 'Poisoned';
+          const cured = statusBerry(m, other);
+          report.events.push(cured ? `${poisoned} · ${cured}` : poisoned);
         }
       }
     }
@@ -193,10 +288,15 @@ export function residualDamage(b: Battle, side: 'player' | 'foe', m?: Mon) {
     )
       add('Hail', maxHP / 16);
   }
-  if (m.trappingTurnsRemaining && m.trappingTurnsRemaining > 1)
-    add(`${m.trappingMove || 'Trapping'} (Binding Band unknown)`, maxHP / 8, maxHP / 6);
+  if (m.trappingTurnsRemaining && m.trappingTurnsRemaining > 1) {
+    if (m.trappedBy) add(m.trappingMove || 'Trapping', maxHP / (m.trappedBy.band ? 6 : 8));
+    else add(`${m.trappingMove || 'Trapping'} (Binding Band unknown)`, maxHP / 8, maxHP / 6);
+  }
   const key = keyFor(side);
   if (!fieldUnknown(b, key + '.isSeeded') && b[key].isSeeded) add('Leech Seed', maxHP / 8);
+  const bits = m.volatileStatus ?? 0;
+  if (bits & (1 << 27) && (m.status === 'slp' || m.ability === 'Comatose')) add('Nightmare', maxHP / 4);
+  if (bits & (1 << 28)) add('Curse', maxHP / 4);
   if (held(m, 'Sticky Barb')) add('Sticky Barb', maxHP / 8);
   if (held(m, 'Black Sludge') && !p.types.includes('Poison')) add('Black Sludge', maxHP / 8);
   return {

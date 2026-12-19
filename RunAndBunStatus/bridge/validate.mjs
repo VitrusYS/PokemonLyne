@@ -128,6 +128,8 @@ export function validateSnapshot(s) {
       throw new Error('Invalid capture species flag');
     if (m.itemSuppressed != null && typeof m.itemSuppressed !== 'boolean')
       fail('Invalid item suppression');
+    if (m.laserFocus != null && typeof m.laserFocus !== 'boolean')
+      fail('Invalid Laser Focus flag');
     for (const key of ['firstTurn', 'protectPreviousTwo'])
       if (m[key] != null && typeof m[key] !== 'boolean') fail('Invalid AI history');
     if (

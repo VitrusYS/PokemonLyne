@@ -236,13 +236,17 @@ export function calculateSMSSSV(
     type = attacker.teraType;
   }
 
+  // Local R&B adaptation: Struggle is typeless in Gen 5+ (expansion skips type effectiveness, STAB and
+  // Wonder Guard for MOVE_STRUGGLE), so it hits Ghost types and Wonder Guard.
+  if (move.named('Struggle')) type = '???';
+
   move.type = type;
 
   // FIXME: this is incorrect, should be move.flags.heal, not move.drain
   if ((attacker.hasAbility('Triage') && move.drain) ||
+      // Local R&B adaptation: Gale Wings works at any HP (Run & Bun Mechanic Changes).
       (attacker.hasAbility('Gale Wings') &&
-       move.hasType('Flying') &&
-       attacker.curHP() === attacker.maxHP())) {
+       move.hasType('Flying'))) {
     move.priority = 1;
     desc.attackerAbility = attacker.ability;
   }
@@ -321,7 +325,7 @@ export function calculateSMSSSV(
     desc.weather = field.weather;
   }
 
-  if ((defender.hasAbility('Wonder Guard') && typeEffectiveness <= 1) ||
+  if ((defender.hasAbility('Wonder Guard') && typeEffectiveness <= 1 && !move.named('Struggle')) ||
       (move.hasType('Grass') && defender.hasAbility('Sap Sipper')) ||
       (move.hasType('Fire') && defender.hasAbility('Flash Fire', 'Well-Baked Body')) ||
       (move.hasType('Water') && defender.hasAbility('Dry Skin', 'Storm Drain', 'Water Absorb')) ||
@@ -412,7 +416,8 @@ export function calculateSMSSSV(
     desc.hits = move.hits;
   }
 
-  const turnOrder = attacker.stats.spe > defender.stats.spe ? 'first' : 'last';
+  // Local adaptation: planned turns pass the real action order (Payback, Bolt Beak, Analytic).
+  const turnOrder = (move.overrides as any)?.turnOrder ?? (attacker.stats.spe > defender.stats.spe ? 'first' : 'last');
 
   // #endregion
   // #region Base Power
@@ -624,7 +629,8 @@ export function calculateBasePowerSMSSSV(
   hasAteAbilityTypeChange: boolean,
   desc: RawDesc
 ) {
-  const turnOrder = attacker.stats.spe > defender.stats.spe ? 'first' : 'last';
+  // Local adaptation: planned turns pass the real action order (Payback, Bolt Beak, Analytic).
+  const turnOrder = (move.overrides as any)?.turnOrder ?? (attacker.stats.spe > defender.stats.spe ? 'first' : 'last');
 
   let basePower: number;
 
@@ -1055,7 +1061,8 @@ export function calculateBPModsSMSSSV(
   // Items
 
   if (attacker.hasItem(`${move.type} Gem`)) {
-    bpMods.push(6144);
+    // Gen 6+ Gems: ×1.3 (Run & Bun follows Gen 8 where Mechanic Changes says nothing).
+    bpMods.push(5325);
     desc.attackerItem = attacker.item;
   } else if (
     ((attacker.hasItem('Adamant Crystal') && attacker.named('Dialga-Origin')) ||
@@ -1266,8 +1273,7 @@ export function calculateAtModsSMSSSV(
     // Choice Band/Scarf/Specs move lock and stat boosts are ignored during Dynamax (Anubis)
   } else if (!move.isZ && !move.isMax &&
     ((attacker.hasItem('Choice Band') && move.category === 'Physical') ||
-      (attacker.hasItem('Choice Specs') && move.category === 'Special') ||
-      attacker.hasItem("Soul Dew") && move.category === 'Special' && attacker.named('Latios', 'Latias', 'Latios-Mega', 'Latias-Mega'))
+      (attacker.hasItem('Choice Specs') && move.category === 'Special'))
   ) {
     atMods.push(6144);
     desc.attackerItem = attacker.item;
@@ -1401,8 +1407,7 @@ export function calculateDfModsSMSSSV(
   }
 
   if ((defender.hasItem('Eviolite') && gen.species.get(toID(defender.name))?.nfe) ||
-      (!hitsPhysical && defender.hasItem('Assault Vest') )||
-      (defender.hasItem("Soul Dew") && move.category === 'Special' && defender.named('Latios', 'Latias', 'Latios-Mega', 'Latias-Mega'))) {
+      (!hitsPhysical && defender.hasItem('Assault Vest') )) {
     dfMods.push(6144);
     desc.defenderItem = defender.item;
   } else if (

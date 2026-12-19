@@ -52,12 +52,21 @@ export class LiveObservationQueue {
   private session = '';
   private sequence = 0;
   private pending: LiveState[] = [];
+  /** Observations that could not be read and were left out. */
+  skipped = 0;
   push(snapshot: any) {
     const items = observationItems(snapshot);
     const last = snapshot.sessionId === this.session ? this.sequence : 0;
     const fresh = items.filter((item) => item.sequence > last);
-    const states = fresh.map((item) => importLiveSnapshot(item));
-    this.pending.push(...states);
+    // A record the app can't read is skipped (a gap) instead of refusing the whole buffer: it stays
+    // in the reader's buffer for many updates and would otherwise drop every observation around it.
+    for (const item of fresh) {
+      try {
+        this.pending.push(importLiveSnapshot(item));
+      } catch {
+        this.skipped++;
+      }
+    }
     this.session = snapshot.sessionId;
     this.sequence = fresh.length ? fresh.at(-1).sequence : last;
     // A suspended tab cannot accumulate unbounded memory. Turn gaps remain explicit.

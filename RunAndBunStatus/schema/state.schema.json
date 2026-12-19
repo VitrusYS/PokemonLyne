@@ -276,6 +276,9 @@
         "itemSuppressed": {
           "type": ["boolean", "null"]
         },
+        "laserFocus": {
+          "type": ["boolean", "null"]
+        },
         "catchRate": {
           "type": ["integer", "null"],
           "minimum": 0,
@@ -824,6 +827,9 @@
           "type": ["string", "null"]
         },
         "itemSuppressed": {
+          "type": ["boolean", "null"]
+        },
+        "laserFocus": {
           "type": ["boolean", "null"]
         },
         "catchRate": {
