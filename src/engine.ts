@@ -401,6 +401,8 @@ export type Damage = {
   max: number;
   /** The middle (8th of 16) roll; multi-hit: the middle roll of each hit added up. */
   mid?: number;
+  /** Each possible damage with its chance (sums to 1): the 16 rolls, or a multi-hit move's totals. */
+  rollOdds?: [damage: number, chance: number][];
   minPercent: number;
   maxPercent: number;
   rolls: number[];
@@ -538,6 +540,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
     let rolls: number[] = [];
     const middle = (list: number[]) => list[Math.floor((list.length - 1) / 2)];
     let mid: number | undefined;
+    let weighted: Map<number, number> | undefined;
     if (typeof result.damage === 'number') rolls = [scale(result.damage) * multiplier];
     else if (Array.isArray(result.damage) && typeof result.damage[0] === 'number')
       rolls = result.damage.map((n: number) => scale(n) * multiplier);
@@ -552,6 +555,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
         dist = next;
       }
       rolls = [...dist.keys()].sort((a, b) => a - b);
+      weighted = new Map([...dist].map(([n, w]) => [n * multiplier, w]));
       mid = (result.damage as number[][]).reduce((sum, hit) => sum + scale(middle([...hit].sort((x, y) => x - y))), 0) * multiplier;
     }
     // Psywave: the calculator deals exactly the user's level, but the game rolls level × (50–150)% —
@@ -562,6 +566,11 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       [min, max] = [rolls[0], rolls[100]];
     }
     if (mid === undefined) mid = rolls.length ? middle(rolls) : Math.floor((min + max) / 2);
+    const rollOdds: [number, number][] = weighted
+      ? [...weighted].sort((x, y) => x[0] - y[0])
+      : rolls.length
+        ? rolls.map((n) => [n, 1 / rolls.length] as [number, number])
+        : [[max, 1]];
     let ko = '';
     try {
       // The calculator's KO chance doesn't include the extra multiplier.
@@ -580,6 +589,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       min,
       max,
       mid,
+      rollOdds,
       minPercent: (min / d.maxHP()) * 100,
       maxPercent: (max / d.maxHP()) * 100,
       rolls,

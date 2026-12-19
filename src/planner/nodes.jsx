@@ -32,7 +32,7 @@ function useVerdict(battle) {
 const speedText={fast:'You move first',slow:'They move first',tie:'Speed tie'};
 function Matchup({battle,children}) {
   const found=useVerdict(battle), verdict=battle.emptyPlayer||battle.emptyFoe?null:found;
-  const aiNext=useMemo(()=>{if(!battle.emptyFoe)return null;try{const p=switchInPrediction(battle);return p?.sure?battle.foes[p.index].species:null;}catch{return null;}},[battle]);
+  const aiNext=useMemo(()=>{if(!battle.emptyFoe)return null;try{const p=switchInPrediction(battle);return p?.sure!==undefined?battle.foes[p.sure].species:null;}catch{return null;}},[battle]);
   return <div className="lyne-matchup" style={markerStyle(verdict)} data-marked={verdict?'':undefined}>
     <Side mon={battle.team[battle.active]} empty={battle.emptyPlayer}/>
     {verdict?<span className="lyne-vs" data-speed={verdict?.speed} title={verdict?speedText[verdict.speed]:''}>{verdict?.speed==='fast'?'▶':verdict?.speed==='slow'?'◀':'='}</span>:<span/>}

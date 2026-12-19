@@ -1,4 +1,4 @@
-import { switchInPrediction } from './switchInAi';
+import { chanceText, switchInPrediction } from './switchInAi';
 import { type DamageMode, hitsForRoll, rollFor } from './damageMode';
 import { failsBefore, FUTURE_MOVES, hitChoices, MULTI_HIT_ODDS, scheduleFuture } from './moveExtras';
 import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './statusActions';
@@ -400,7 +400,9 @@ export function resolveTurn(
         if (target === 'foe') {
           try {
             const p = switchInPrediction(b, b.opponent);
-            if (p?.sure) pick = ` · the switch-in AI sends ${b.foes[p.index].species}`;
+            const likely = p?.chances.filter((c) => c.max > 0).map((c) => `${c.species} ${chanceText(c)}`);
+            if (p?.sure !== undefined) pick = ` · the switch-in AI sends ${b.foes[p.sure].species}`;
+            else if (likely?.length) pick = ` · switch-in AI: ${likely.join(', ')}`;
           } catch {}
         }
         event('note', `${out}'s Eject Button switches it out${pick} · choose who comes in to plan the rest.`);
