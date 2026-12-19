@@ -1,6 +1,7 @@
 import {rollFor} from './damageMode';
 import {nextPlannedMove} from './readiness';
 import {holdSettled} from './liveHold';
+import {applyMemo,newMemo,observe} from './liveInference';
 import {sleepText,sleepTalkMoves} from './sleep';
 import {mayFailInARow,protectStreak} from './protect';
 import {acupressureStats} from './statusActions';
@@ -12,7 +13,7 @@ import {residualDamage,switchEntry} from './battleEffects';
 import {planLanes,planOutcome} from './battleLine';
 import {describeAction} from './lines';
 import {benchOf,forcesSwitch,pursuitOnSwitch,selfSwitches} from './switchMoves';
-import {useRef,useState} from 'react';
+import {useMemo,useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
 import {activeMon,aiOdds,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark,Result,safePokemon,SpeedOrderLine} from './calculator';
@@ -302,7 +303,10 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
   const settled=useRef(null);
   const held=holdSettled(settled.current,feed.state);
   settled.current=held.settled;
-  const battle=held.battle;
+  // What Live can't read (Safeguard, Mist, Yawn, Flash Fire, eaten berries), worked out from the turns it saw.
+  const memo=useRef(newMemo());
+  memo.current=observe(memo.current,held.battle||{});
+  const battle=useMemo(()=>held.battle&&applyMemo(memo.current,held.battle),[held.battle,memo.current]);
   const area=areaFor(battle?.liveInfo?.location?.areaName || battle?.liveInfo?.observedArea||'');
   const live=feed.state?.phase==='active'&&!battle?.emptyFoe&&!battle?.emptyPlayer;
   const next=nextTrainer(run);

@@ -167,6 +167,8 @@ export type Battle = {
     sequence: number;
     phase: string;
     unknown: string[];
+    /** Live followed this fight from its first turn, so a Pokémon not marked as having eaten a berry hasn't. */
+    berriesTracked?: boolean;
     warnings: string[];
     trainerCandidates?: string[];
     battleType?: 'wild' | 'trainer' | 'unknown';
