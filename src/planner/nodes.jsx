@@ -1,6 +1,7 @@
 import {createContext,memo,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {Handle,NodeResizer,Position} from '@xyflow/react';
 import {matchup} from '../engine';
+import {switchInPrediction} from '../switchInAi';
 import {trainers} from '../catalog';
 import {ItemArt,Sprite,TrainerArt} from '../shared';
 import {TurnDetail} from './TurnDetail';
@@ -16,8 +17,8 @@ function Hp({value}) {
   return <span className="lyne-hp" title={v+'% HP'}><span style={{width:v+'%'}} data-tone={v>50?'high':v>20?'mid':'low'}/></span>;
 }
 const STATUS_TAG={par:'PAR',brn:'BRN',psn:'PSN',tox:'TOX',slp:'SLP',frz:'FRZ'};
-function Side({mon,foe,empty}) {
-  if(empty)return <div className={'lyne-side lyne-side-empty'+(foe?' foe':'')}><span className="lyne-empty-ball" aria-hidden>?</span><div><b>Choose next</b><span className="muted">{monName(mon)} fainted</span></div></div>;
+function Side({mon,foe,empty,next}) {
+  if(empty)return <div className={'lyne-side lyne-side-empty'+(foe?' foe':'')}><span className="lyne-empty-ball" aria-hidden>?</span><div><b>{next?'AI sends '+next:'Choose next'}</b><span className="muted">{monName(mon)} fainted</span></div></div>;
   return <div className={'lyne-side'+(foe?' foe':'')}>
     <span className="lyne-sprite"><Sprite name={mon?.species||'?'} size={34}/>
       {mon?.item && <span className="lyne-item" title={mon.item}><ItemArt name={mon.item}/></span>}</span>
@@ -31,10 +32,11 @@ function useVerdict(battle) {
 const speedText={fast:'You move first',slow:'They move first',tie:'Speed tie'};
 function Matchup({battle,children}) {
   const found=useVerdict(battle), verdict=battle.emptyPlayer||battle.emptyFoe?null:found;
+  const aiNext=useMemo(()=>{if(!battle.emptyFoe)return null;try{const p=switchInPrediction(battle);return p?.sure?battle.foes[p.index].species:null;}catch{return null;}},[battle]);
   return <div className="lyne-matchup" style={markerStyle(verdict)} data-marked={verdict?'':undefined}>
     <Side mon={battle.team[battle.active]} empty={battle.emptyPlayer}/>
     {verdict?<span className="lyne-vs" data-speed={verdict?.speed} title={verdict?speedText[verdict.speed]:''}>{verdict?.speed==='fast'?'▶':verdict?.speed==='slow'?'◀':'='}</span>:<span/>}
-    <Side mon={battle.foes[battle.opponent]} foe empty={battle.emptyFoe}/>
+    <Side mon={battle.foes[battle.opponent]} foe empty={battle.emptyFoe} next={aiNext}/>
     {verdict && <span className="lyne-verdict">{verdict.label}</span>}
     {children}
   </div>;
