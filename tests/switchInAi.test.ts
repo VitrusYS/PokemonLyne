@@ -78,3 +78,11 @@ test('Trick Room makes speed uncertain to the AI', () => {
   const p = switchInPrediction(b, 0)!;
   assert.ok(p.scores[0].min < p.scores[0].max);
 });
+
+test('after the AI’s Eject Button, the turn names the switch-in AI’s pick when it’s certain', async () => {
+  const { resolveTurn } = await import('../src/turns');
+  const act = (move: string) => ({ move, outcome: 'min' as const, critical: false, manualDamage: 0, note: '' });
+  const b = battle(mon('Pikachu', 30, ['Tackle']), [mon('Snorlax', 30, ['Splash'], { item: 'Eject Button' }), mon('Magikarp', 10, ['Splash']), mon('Garchomp', 80, ['Earthquake'])]);
+  const r = resolveTurn(b, { player: act('Tackle'), foe: act('Splash'), first: 'player', remaining: {} });
+  assert.match(r.events.map((e) => e.text).join('\n'), /Eject Button switches it out · the switch-in AI sends Garchomp/);
+});

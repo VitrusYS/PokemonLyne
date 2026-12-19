@@ -1,3 +1,4 @@
+import { switchInPrediction } from './switchInAi';
 import { type DamageMode, hitsForRoll, rollFor } from './damageMode';
 import { failsBefore, FUTURE_MOVES, hitChoices, MULTI_HIT_ODDS, scheduleFuture } from './moveExtras';
 import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './statusActions';
@@ -394,7 +395,15 @@ export function resolveTurn(
       holder.item = '';
       ejected.set(target, out);
       if (a.ejectIndex === undefined || !benchOf(b, target).includes(a.ejectIndex)) {
-        event('note', `${out}'s Eject Button switches it out · choose who comes in to plan the rest.`);
+        // The AI's replacement follows R&B's switch-in AI; named only when it's certain.
+        let pick = '';
+        if (target === 'foe') {
+          try {
+            const p = switchInPrediction(b, b.opponent);
+            if (p?.sure) pick = ` · the switch-in AI sends ${b.foes[p.index].species}`;
+          } catch {}
+        }
+        event('note', `${out}'s Eject Button switches it out${pick} · choose who comes in to plan the rest.`);
         return true;
       }
       event('action', `${out}'s Eject Button switches it out.`);
