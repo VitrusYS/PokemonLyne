@@ -36,12 +36,11 @@ const speedText={fast:'You move first',slow:'They move first',tie:'Speed tie'};
 function DoublesMatchup({battle,children}) {
   const own=[battle.active,battle.active2], theirs=[battle.opponent,battle.opponent2];
   const empty=(side,slot)=>side==='player'?(slot?battle.emptyPlayer2:battle.emptyPlayer):(slot?battle.emptyFoe2:battle.emptyFoe);
+  // Your two on the left, theirs on the right (like the side columns), so a row never reads as a team.
   return <div className="lyne-matchup lyne-matchup-doubles">
-    {[0,1].map(slot=>(own[slot]!==undefined||theirs[slot]!==undefined)&&<div className="lyne-pair" key={slot}>
-      {own[slot]!==undefined?<Side mon={battle.team[own[slot]]} empty={empty('player',slot)}/>:<span/>}
-      <span className="lyne-vs muted">·</span>
-      {theirs[slot]!==undefined?<Side mon={battle.foes[theirs[slot]]} foe empty={empty('foe',slot)}/>:<span/>}
-    </div>)}
+    <div className="lyne-team" aria-label="Your Pokémon">{[0,1].map(slot=>own[slot]!==undefined&&<Side key={slot} mon={battle.team[own[slot]]} empty={empty('player',slot)}/>)}</div>
+    <span className="lyne-vs muted">vs</span>
+    <div className="lyne-team" aria-label="Opponent's Pokémon">{[0,1].map(slot=>theirs[slot]!==undefined&&<Side key={slot} mon={battle.foes[theirs[slot]]} foe empty={empty('foe',slot)}/>)}</div>
     {children}
   </div>;
 }

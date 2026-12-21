@@ -70,7 +70,10 @@ export function DoublesDetail({battle,readOnly,picks={},onPick,onSendIn,onAssume
     </section>;
   };
   return <div className="turn-detail-doubles-wrap">
-    <div className="turn-detail turn-detail-doubles">{panel('player',0)}{panel('foe',0)}{panel('player',1)}{panel('foe',1)}</div>
+    <div className="turn-detail turn-detail-doubles">
+      <div className="doubles-team" data-side="player"><h4>You</h4>{panel('player',0)}{panel('player',1)}</div>
+      <div className="doubles-team" data-side="foe"><h4>Opponent</h4>{panel('foe',0)}{panel('foe',1)}</div>
+    </div>
     {odds.error&&<p className="muted doubles-note">AI odds: {odds.error}</p>}
     {board.length>0&&<details className="doubles-board nodrag" open>
       <summary>All four · fastest first</summary>
