@@ -94,7 +94,9 @@ const actionOptions = (battle,side,action,crit,mode) => actionChoices(battle,sid
   if(!a.move)return [a];
   const own=benchOf(battle,side), other=benchOf(battle,side==='player'?'foe':'player');
   const target=activeMon(battle,side==='player'?'foe':'player');
-  const eject=target?.item==='Eject Button'&&moveEffects(a.move)?.category!=='Status'&&!forcesSwitch(a.move)&&other.length?other:null;
+  // Eject Button, Emergency Exit and Wimp Out switch the Pokémon hit out: a branch for each one that can come in.
+  const leaves=target?.item==='Eject Button'||['Emergency Exit','Wimp Out'].includes(target?.ability);
+  const eject=leaves&&moveEffects(a.move)?.category!=='Status'&&!forcesSwitch(a.move)&&other.length?other:null;
   if(selfSwitches(a.move)&&own.length)return own.flatMap(switchIndex=>eject?eject.map(ejectIndex=>({...a,switchIndex,ejectIndex})):[{...a,switchIndex}]);
   if(forcesSwitch(a.move)&&other.length)return other.map(forcedIndex=>({...a,forcedIndex}));
   if(eject)return eject.map(ejectIndex=>({...a,ejectIndex}));
@@ -187,7 +189,7 @@ export function planTurn(battle,actions,crit,mode) {
         // A speed tie can go either way: plan both orders as separate branches.
         if(/speed tie/i.test(turns[0].error||''))turns=['player','foe'].map(first=>resolveTurn(clean,{player,foe,first,remaining:clean.effectTurns||{},damageMode:mode}));
         // The Eject Button branch label only when the button went off (not when the hit never landed).
-        const describe=(turn,side,action)=>describeAction(clean,side,turn.events.some(e=>/Eject Button switches it out/.test(e.text))?action:{...action,ejectIndex:undefined},
+        const describe=(turn,side,action)=>describeAction(clean,side,turn.events.some(e=>/(Eject Button|Emergency Exit|Wimp Out) switches it out/.test(e.text))?action:{...action,ejectIndex:undefined},
           matchMoves(clean,side,crit)[actions[side].slot]?.rolls?.length);
         for(const turn of turns){
           if(turn.error){errors.push(turn.error);continue;}

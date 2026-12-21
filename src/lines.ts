@@ -40,10 +40,15 @@ export function describeAction(battle: Battle, side: 'player' | 'foe', action: T
       ? `${action.move} → ${statName(action.raisedStat).replace(/^./, (c) => c.toUpperCase())}`
       : action.move;
   const own = (side === 'player' ? battle.team : battle.foes)[action.switchIndex ?? -1];
+  /** What switched the Pokémon hit out: its Eject Button, or Emergency Exit / Wimp Out. */
+  const ejectReason = (b: typeof battle, s: typeof side) => {
+    const hit = s === 'player' ? b.foes[b.opponent] : b.team[b.active];
+    return hit?.item === 'Eject Button' ? 'Eject Button' : ['Emergency Exit', 'Wimp Out'].includes(hit?.ability ?? '') ? hit!.ability : 'Eject Button';
+  };
   const dragged = (side === 'player' ? battle.foes : battle.team)[action.forcedIndex ?? -1];
   const ejectedIn = (side === 'player' ? battle.foes : battle.team)[action.ejectIndex ?? -1];
   const then = (own ? `, then ${own.nickname || own.species}` : dragged ? `, drags in ${dragged.nickname || dragged.species}` : '')
-    + (ejectedIn ? `, Eject Button brings in ${ejectedIn.nickname || ejectedIn.species}` : '');
+    + (ejectedIn ? `, ${ejectReason(battle, side)} brings in ${ejectedIn.nickname || ejectedIn.species}` : '');
   return `${move}${details.length ? ` (${details.join(', ')})` : ''}${then}`;
 }
 

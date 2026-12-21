@@ -25,7 +25,7 @@ import { chargeBoost, chargeText, chargingOf, endCharge, isChargeMove, reachChec
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
 import { benchOf, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
-import { endBond, faintMoveFailed } from './faintMoves';
+import { endBond, escapeBlocked, faintMoveFailed, trappingAbility } from './faintMoves';
 import {
   battleSpeeds,
   clone,
@@ -412,6 +412,7 @@ export function resolveTurn(
     };
     /** Pokémon an Eject Button took out this turn, by side; a Pokémon that leaves before it moved doesn't move. */
     const ejected = new Map<string, string>();
+    const ejectedBy = new Map<string, string>();
     /**
      * Eject Button (expansion MOVEEND_EJECT_BUTTON): after a damaging hit that reached it, the holder
      * switches out if it is still standing and has a Pokémon to send in; the button is used up. Not after
@@ -424,10 +425,37 @@ export function resolveTurn(
       if (!hp(side) || !hp(target) || holder.item !== 'Eject Button' || holder.itemSuppressed || holder.ability === 'Klutz' || holder.embargoTurnsRemaining) return false;
       if (forcesSwitch(a.move) || (mon(side).ability === 'Sheer Force' && secondaryEffects(moveEffects(a.move)).length > 0)) return false;
       if (!benchOf(b, target).length) return false;
-      const out = name(target);
       holder.previousItem = holder.item;
       holder.item = '';
+      return leaveAfterHit(target, a, 'Eject Button');
+    };
+    /**
+     * Emergency Exit / Wimp Out (expansion ABILITYEFFECT_MOVE_END + MOVEEND_EMERGENCY_EXIT): a damaging hit that
+     * takes the holder from more than half its max HP to below half switches it out, if it has someone to send in
+     * and can switch (not trapped). Not on a Sheer Force-boosted move, Dragon Tail / Circle Throw, or into a
+     * substitute; after Eject Button. The game only checks the last hit of a multi-hit move, so that is a note.
+     */
+    const emergencyExit = (side: TurnSide, a: TurnAction, hpBefore: number, hpAfter: number, hits: number): boolean => {
+      const target: TurnSide = side === 'player' ? 'foe' : 'player';
+      const holder = mon(target);
+      if (!['Emergency Exit', 'Wimp Out'].includes(holder?.ability) || !hp(target) || ejected.has(K(target))) return false;
+      const half = Math.floor(maxHP(target) / 2);
+      if (!(hpBefore > half && hpAfter < half)) return false;
+      if (forcesSwitch(a.move) || (mon(side).ability === 'Sheer Force' && secondaryEffects(moveEffects(a.move)).length > 0)) return false;
+      if (!benchOf(b, target).length) return false;
+      const ghost = (pokemon(holder, b.mode).types as string[]).includes('Ghost');
+      if (escapeBlocked(b, holder) || trappingAbility(b, holder, mon(side)) || (holder.trappedBy && !ghost) || holder.ingrained || holder.noRetreat) return false;
+      if (hits > 1) {
+        event('note', `${name(target)}'s ${holder.ability} switches it out if the last of the ${hits} hits takes it below half HP · not assumed.`);
+        return false;
+      }
+      return leaveAfterHit(target, a, holder.ability);
+    };
+    /** The Pokémon hit leaves right after the move (Eject Button, Emergency Exit): `a.ejectIndex` says who comes in. */
+    const leaveAfterHit = (target: TurnSide, a: TurnAction, reason: string): boolean => {
+      const out = name(target);
       ejected.set(K(target), out);
+      ejectedBy.set(K(target), reason);
       if (a.ejectIndex === undefined || !benchOf(b, target).includes(a.ejectIndex)) {
         // The AI's replacement follows R&B's switch-in AI; named only when it's certain.
         let pick = '';
@@ -439,10 +467,10 @@ export function resolveTurn(
             else if (likely?.length) pick = ` · switch-in AI: ${likely.join(', ')}`;
           } catch {}
         }
-        event('note', `${out}'s Eject Button switches it out${pick} · choose who comes in to plan the rest.`);
+        event('note', `${out}'s ${reason} switches it out${pick} · choose who comes in to plan the rest.`);
         return true;
       }
-      event('action', `${out}'s Eject Button switches it out.`);
+      event('action', `${out}'s ${reason} switches it out.`);
       b = switchOut(b, tools, warnings, target, { ...a, switchIndex: a.ejectIndex }, (next) => (b = next));
       pinchBerry(target);
       return true;
@@ -460,7 +488,8 @@ export function resolveTurn(
         return;
       }
       if (ejected.has(K(side))) {
-        event('action', `${ejected.get(K(side))} left with its Eject Button before it could move.`);
+        const why = ejectedBy.get(K(side));
+        event('action', `${ejected.get(K(side))} left ${why === 'Eject Button' ? 'with its Eject Button' : `through ${why}`} before it could move.`);
         return;
       }
       // Bide locks its user in until it unleashes (expansion STATUS2_BIDE).
@@ -1051,7 +1080,7 @@ export function resolveTurn(
         afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed , moveType });
         selfKO(side, a.move, landed.dealt > 0);
         destinyBond(side, before, a.move);
-        if (landed.dealt > 0) ejectButton(side, a);
+        if (landed.dealt > 0 && !ejectButton(side, a)) emergencyExit(side, a, hp(target) + landed.dealt, hp(target), landed.landed);
         return;
       }
       if (
@@ -1104,7 +1133,7 @@ export function resolveTurn(
       afterHit(b, tools, warnings, { side, a, actual, first, flinched , moveType });
       selfKO(side, a.move, amount > 0);
       destinyBond(side, before, a.move);
-      const ejectedNow = actual > 0 && ejectButton(side, a);
+      const ejectedNow = actual > 0 && (ejectButton(side, a) || emergencyExit(side, a, before, before - actual, 1));
       if (amount > 0 && selfSwitches(a.move) && !ejectedNow) pivot(side, a);
       if (actual > 0 && forcesSwitch(a.move)) drag(side, a);
     };

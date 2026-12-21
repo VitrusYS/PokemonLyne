@@ -103,3 +103,28 @@ test('Steadfast: +1 Speed when it flinches', () => {
   assert.match(texts(r), /flinched/);
   assert.equal(r.battle.team[0].boosts.spe, 1);
 });
+
+test('Emergency Exit: switches out when a hit takes it from above half to below half HP', () => {
+  const holder = mon('Golisopod', 50, ['Splash'], { ability: 'Emergency Exit' });
+  holder.hp = 51;
+  const b = battle(mon('Zigzagoon', 20, ['Tackle']), holder);
+  // No replacement chosen: the turn notes it and asks who comes in.
+  const asked = turn(b, act('Tackle', { outcome: 'min' }), act('Splash'));
+  assert.match(texts(asked), /Golisopod's Emergency Exit switches it out .*choose who comes in/);
+  // With the replacement chosen, it comes in and the holder doesn't move.
+  const r = turn(b, act('Tackle', { outcome: 'min', ejectIndex: 1 }), act('Splash'));
+  assert.equal(r.battle.opponent, 1);
+  assert.match(texts(r), /left through Emergency Exit before it could move|Emergency Exit switches it out/);
+});
+
+test('Wimp Out: not when it was at half HP or less already, nor when it is trapped', () => {
+  const low = mon('Wimpod', 50, ['Splash'], { ability: 'Wimp Out' });
+  low.hp = 45;
+  const r1 = turn(battle(mon('Zigzagoon', 20, ['Tackle']), low), act('Tackle', { outcome: 'min', ejectIndex: 1 }), act('Splash'));
+  assert.equal(r1.battle.opponent, 0);
+  const trapped = mon('Wimpod', 50, ['Splash'], { ability: 'Wimp Out' });
+  trapped.hp = 52;
+  const r2 = turn(battle(mon('Dugtrio', 20, ['Scratch'], { ability: 'Arena Trap' }), trapped), act('Scratch', { outcome: 'max', ejectIndex: 1 }), act('Splash'));
+  assert.ok(r2.battle.foes[0].hp < 50);
+  assert.equal(r2.battle.opponent, 0);
+});
