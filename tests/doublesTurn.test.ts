@@ -212,3 +212,34 @@ test('Wish lands on the slot of the Pokémon that used it', () => {
   assert.equal(t2.battle.team[0].hp, 40);
   assert.ok(t2.battle.team[1].hp > 40);
 });
+
+test('partner moves: Coaching, Aromatic Mist, Pollen Puff heals the partner, Howl and Life Dew reach it', () => {
+  const pair = (move: string) => battle([mon('Ribombee', 50, [move]), { ...mon('Machamp', 40, ['Bulk Up']), hp: 50 }], [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const coach = turn(pair('Coaching'), act('Coaching'), skip(), skip(), skip());
+  assert.deepEqual([coach.battle.team[1].boosts.atk, coach.battle.team[1].boosts.def], [1, 1]);
+  assert.equal(turn(pair('Aromatic Mist'), act('Aromatic Mist'), skip(), skip(), skip()).battle.team[1].boosts.spd, 1);
+  const puff = turn(pair('Pollen Puff'), act('Pollen Puff', ['player', 1]), skip(), skip(), skip());
+  assert.equal(puff.battle.team[1].hp, 100);
+  assert.equal(turn(pair('Howl'), act('Howl'), skip(), skip(), skip()).battle.team[1].boosts.atk, 1);
+  assert.ok(turn(pair('Life Dew'), act('Life Dew'), skip(), skip(), skip()).battle.team[1].hp > 50);
+});
+
+test('After You makes the target move next; Quash makes it move last', () => {
+  const b = battle([mon('Ribombee', 50, ['After You', 'Quash']), mon('Snorlax', 30, ['Body Slam'])], [mon('Starmie', 50, ['Tackle']), mon('Blissey', 50, ['Splash'])]);
+  const after = turn(b, act('After You', ['player', 1]), act('Body Slam', ['foe', 0]), act('Tackle', ['player', 0]), skip());
+  const lines = after.events.filter((e) => e.phase === 'action').map((e) => e.text);
+  assert.ok(lines.findIndex((t) => /Snorlax uses Body Slam/.test(t)) < lines.findIndex((t) => /Starmie uses Tackle/.test(t)), lines.join('\n'));
+  const quash = turn(b, act('Quash', ['foe', 0]), skip(), act('Tackle', ['player', 1]), skip());
+  const q = quash.events.filter((e) => e.phase === 'action').map((e) => e.text);
+  assert.match(q[q.length - 1], /Starmie uses Tackle/);
+});
+
+test('Ally Switch swaps the two places; Instruct on the partner repeats its move at the opponent', () => {
+  const b = battle([mon('Ribombee', 50, ['Ally Switch', 'Instruct']), { ...mon('Machamp', 40, ['Cross Chop']), previousMove: 'Cross Chop' }],
+    [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])], { turn: 2 } as Partial<Battle>);
+  const sw = turn(b, act('Ally Switch'), skip(), skip(), skip());
+  assert.deepEqual([sw.battle.active, sw.battle.active2], [1, 0]);
+  const ins = turn(b, act('Instruct', ['player', 1]), skip(), skip(), skip());
+  assert.match(texts(ins), /Machamp uses Cross Chop .* to Blissey/);
+  assert.equal(ins.battle.team[0].hp, 100);
+});

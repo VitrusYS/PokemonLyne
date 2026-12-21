@@ -1195,10 +1195,11 @@ export function resolveTurn(
       const wideGuard = new Set<TurnSide>(), quickGuard = new Set<TurnSide>();
       const spotlight: Partial<Record<TurnSide, { seat: Seat; move: string }>> = {};
       const helped = new Set<string>();
+      const afterYou = new Set<string>(), quashed = new Set<string>();
       const faintedDuringActions = new Set<TurnSide>();
 
       /** Runs the user's move on one target; `extraHit`: a spread move's next target. */
-      const hit = (user: Seat, target: Seat, a: TurnAction, extraHit: boolean, oneTarget: boolean): TurnResult | undefined => {
+      const hit = (user: Seat, target: Seat, a: TurnAction, extraHit: boolean, oneTarget: boolean, instructed = false): TurnResult | undefined => {
         const ally = user.side === target.side;
         const userSide = user.side, targetSide: TurnSide = otherSide(user.side);
         const saved = { team: b.team, foes: b.foes, playerSide: b.playerSide, foeSide: b.foeSide };
@@ -1239,7 +1240,7 @@ export function resolveTurn(
         }
         for (const side of Object.keys(flags) as TurnSide[]) b[sideKey(side)] = { ...b[sideKey(side)], ...flags[side] };
         b.oneTarget = oneTarget || undefined;
-        const result = act(userSide, a, extraHit, extraHit);
+        const result = act(userSide, a, extraHit || instructed, extraHit);
         delete b.oneTarget;
         if (!ally) {
           // A new seed on the target is now its own, with the user's slot; Rapid Spin cleared the user's.
@@ -1282,6 +1283,9 @@ export function resolveTurn(
           // by their Speed now, within the same priority (a Tailwind or Icy Wind this turn already counts).
           const rest = queue.slice(turnIndex);
           const was = rest.map(keyOf).join();
+          if (rest.some((s) => afterYou.has(keyOf(s)) || quashed.has(keyOf(s)))) {
+            // After You and Quash fix the order for the rest of the turn (expansion: no recalculation then).
+          } else {
           for (const s of rest) speed.set(keyOf(s), speedNow(s));
           rest.sort((x, y) => {
             const p = prio.get(keyOf(y))! - prio.get(keyOf(x))!;
@@ -1294,6 +1298,7 @@ export function resolveTurn(
             event('order', `New order after the Speed change: ${rest.map((s) => `${label(s)} (${speed.get(keyOf(s))})`).join(' → ')}.`);
             turnIndex--;
             continue;
+          }
           }
         }
         if (!at(user) || !alive(user)) {
@@ -1326,6 +1331,97 @@ export function resolveTurn(
             event('action', `${label(user)} uses Helping Hand · ${label(partner)}'s move this turn is 1.5× stronger.`);
           } else event('action', `${label(user)} uses Helping Hand · it fails: ${alive(partner) ? `${label(partner)} already moved` : 'no partner'}.`);
           acted.add(keyOf(user));
+          continue;
+        }
+        /** The user's own move bookkeeping for moves handled here instead of through a hit. */
+        const spend = () => {
+          const m = at(user)!, slot = m.moves.indexOf(a.move);
+          if (m.pp && slot >= 0) m.pp[slot] = Math.max(0, m.pp[slot] - 1);
+          m.previousMove = a.move;
+          m.firstTurn = false;
+          usedMove[K(user.side)] = a.move;
+          acted.add(keyOf(user));
+        };
+        const partnerOn = alive(partner) ? at(partner)! : undefined;
+        const chosenSeat: Seat | undefined = a.target ? { side: a.target.side, slot: a.target.slot } : undefined;
+        const queuedAfter = (s: Seat) => queue.findIndex((q, k) => k > turnIndex && q.side === s.side && q.slot === s.slot);
+        if (a.move === 'Coaching' || a.move === 'Aromatic Mist') {
+          // Coaching: the partner's Attack and Defense +1; Aromatic Mist: the partner's Sp. Def +1.
+          spend();
+          if (!partnerOn) { event('action', `${label(user)} uses ${a.move} · it fails: no partner.`); continue; }
+          const boost = a.move === 'Coaching' ? { atk: 1, def: 1 } : { spd: 1 };
+          const texts = applyBoosts(b, partnerOn, at(user)!, boost, false, sideKey(user.side));
+          event('action', `${label(user)} uses ${a.move} · ${texts.length ? texts.join(' · ') : 'it fails'}.`);
+          continue;
+        }
+        if (a.move === 'After You' || a.move === 'Quash') {
+          // After You: the target moves right after the user; Quash: the target moves last.
+          const target = chosenSeat && !(chosenSeat.side === user.side && chosenSeat.slot === user.slot) ? chosenSeat : a.move === 'After You' ? partner : facing;
+          spend();
+          const k = queuedAfter(target);
+          if (k < 0 || !alive(target)) { event('action', `${label(user)} uses ${a.move} · it fails: ${label(target)} already moved.`); continue; }
+          const [moved] = queue.splice(k, 1);
+          if (a.move === 'After You') queue.splice(turnIndex + 1, 0, moved);
+          else queue.push(moved);
+          (a.move === 'After You' ? afterYou : quashed).add(keyOf(moved));
+          event('action', `${label(user)} uses ${a.move} · ${label(target)} ${a.move === 'After You' ? 'moves next' : 'moves last'}.`);
+          continue;
+        }
+        if (a.move === 'Ally Switch') {
+          // Gen 8: always works (+2 priority); the two swap places.
+          spend();
+          if (!partnerOn) { event('action', `${label(user)} uses Ally Switch · it fails: no partner.`); continue; }
+          const who = label(user), withWhom = label(partner);
+          const [x, y] = [seat[user.side][0], seat[user.side][1]];
+          seat[user.side] = [y, x];
+          const swapKeys = (o: Record<string, string>) => { const k0 = user.side + '0', k1 = user.side + '1'; [o[k0], o[k1]] = [o[k1], o[k0]]; };
+          swapKeys(startIds);
+          for (const s of queue) if (s.side === user.side) s.slot = (1 - s.slot) as 0 | 1;
+          [actions[user.side + '0'], actions[user.side + '1']] = [actions[user.side + '1'], actions[user.side + '0']];
+          for (const set of [acted, helped, afterYou, quashed]) {
+            const k0 = user.side + '0', k1 = user.side + '1', h0 = set.has(k0), h1 = set.has(k1);
+            set.delete(k0); set.delete(k1);
+            if (h0) set.add(k1);
+            if (h1) set.add(k0);
+          }
+          event('action', `${who} uses Ally Switch · it swaps places with ${withWhom}.`);
+          continue;
+        }
+        if (a.move === 'Spotlight') {
+          const target = chosenSeat && chosenSeat.side !== user.side ? chosenSeat : facing;
+          spend();
+          if (!alive(target)) { event('action', `${label(user)} uses Spotlight · it fails.`); continue; }
+          spotlight[target.side] = { seat: target, move: 'Spotlight' };
+          event('action', `${label(user)} uses Spotlight · ${label(target)} becomes the center of attention: its side's opponents' single-target moves go to it this turn.`);
+          continue;
+        }
+        if (a.move === 'Instruct' && chosenSeat && chosenSeat.side === user.side && chosenSeat.slot !== user.slot) {
+          // Instruct on the partner: it repeats its last move at the Pokémon opposite (or the one it chose this turn).
+          spend();
+          const ally = at(partner);
+          const repeat = ally?.previousMove;
+          const why = !ally || !alive(partner) ? 'no partner' : instructFails(ally, !!((ally.volatileStatus ?? 0) & MUST_RECHARGE)) ?? (repeat ? undefined : 'it has no move to repeat');
+          if (why) { event('action', `${label(user)} uses Instruct · it fails: ${why}.`); continue; }
+          event('action', `${label(user)} uses Instruct · ${label(partner)} uses ${repeat} again.`);
+          const own = actionOf(partner);
+          const same = own && own.move === repeat && !['switch', 'skip', 'manual', 'miss'].includes(own.outcome);
+          const aimed = same && own!.target && own!.target.side !== partner.side ? { side: own!.target.side, slot: own!.target.slot } as Seat : opposite(partner);
+          if (!aimed) continue;
+          const r = hit(partner, alive(aimed) ? aimed : (opposite(partner) ?? aimed), {
+            move: repeat!, outcome: same ? own!.outcome : rollFor(input.damageMode, partner.side), critical: false, manualDamage: 0, note: '',
+          }, false, true, true);
+          if (r) return r;
+          continue;
+        }
+        if (a.move === 'Pollen Puff' && chosenSeat && chosenSeat.side === user.side && chosenSeat.slot !== user.slot) {
+          // Pollen Puff on the partner heals half its HP instead of hurting it.
+          spend();
+          if (!partnerOn) { event('action', `${label(user)} uses Pollen Puff · it fails: no partner.`); continue; }
+          view(partner, opposite(partner) ?? facing);
+          if (partnerOn.healBlockTurnsRemaining) { event('action', `${label(user)} uses Pollen Puff · ${label(partner)} can't heal (Heal Block).`); continue; }
+          const before = hp(partner.side), heal = Math.floor(maxHP(partner.side) / 2);
+          setHP(partner.side, Math.min(maxHP(partner.side), before + heal));
+          event('action', `${label(user)} uses Pollen Puff on ${label(partner)} · ${hpText(partner.side, before, hp(partner.side))}.`);
           continue;
         }
         let targets: Seat[] = [];
@@ -1410,6 +1506,20 @@ export function resolveTurn(
             m.perishCount = 3;
             event('action', `${label(s)} hears Perish Song: it faints in 3 turns unless it switches out.`);
           }
+        if (['Howl', 'Life Dew', 'Jungle Healing'].includes(used ?? '') && !failedNow(mark, user) && alive(partner)) {
+          // Gen 8: they also reach the partner (Howl: Attack +1 unless Soundproof; Life Dew / Jungle Healing: 1/4 HP).
+          const ally = at(partner)!;
+          view(partner, opposite(partner) ?? facing);
+          if (used === 'Howl') {
+            if (ally.ability === 'Soundproof') event('action', `${label(partner)}'s Soundproof blocks Howl.`);
+            else applyBoosts(b, ally, at(user)!, { atk: 1 }, false, sideKey(partner.side)).forEach((text) => event('action', `Howl · ${text}.`));
+          } else if (!ally.healBlockTurnsRemaining) {
+            const before = hp(partner.side);
+            setHP(partner.side, Math.min(maxHP(partner.side), before + Math.floor(maxHP(partner.side) / 4)));
+            if (used === 'Jungle Healing' && ally.status) ally.status = '';
+            event('action', `${used} · ${label(partner)}: ${hpText(partner.side, before, hp(partner.side))}.`);
+          }
+        }
         if (used === 'Wish' && !failedNow(mark, user)) b[sideKey(user.side)] = { ...b[sideKey(user.side)], wishSlot: user.slot };
         if (FUTURE_MOVES.includes(used ?? '') && !failedNow(mark, user)) {
           const aimed = a.target && a.target.side !== user.side ? a.target.slot : (opposite(user)?.slot ?? 0);
