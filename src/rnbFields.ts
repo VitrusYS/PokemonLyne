@@ -4,6 +4,7 @@
 // Rainy routes apply to every trainer on them (owner, 2026-12-14: Routes 120 and 123). Left out until
 // confirmed: Route 130's optional Swimmer Santiago, Trainer Chelle at Mt. Pyre, and which Sootopolis
 // Gym trainers stand in its underground snow.
+import { doublesBoard } from './doubles';
 import { battleSpeeds, type Battle } from './engine';
 import { entryFieldAbility } from './turnSteps';
 
@@ -95,6 +96,18 @@ export function startOfBattle(start: Battle, trainerId?: string): { battle: Batt
     if (field.foeSide?.isTailwind) events.push('Opponent Tailwind for good (this area).');
     if (field.foeSide?.isAuroraVeil) events.push('Opponent Aurora Veil, until broken or cleared (this area).');
     if (field.notes?.length) b.fieldNotes = [...field.notes];
+  }
+  if (b.mode === 'rnb' && b.doubles && !b.emptyPlayer && !b.emptyFoe) {
+    // Doubles: all four leads, fastest first (the slowest setter's weather or terrain stays).
+    const leads = doublesBoard(b).map((r) => ({ mon: r.attacker.mon, speed: r.speed }));
+    const setters = leads.filter(({ mon }) => entryFieldAbility(structuredClone(b), mon.ability, mon.item));
+    if (setters.length > 1 && new Set(setters.map((x) => x.speed)).size < setters.length)
+      b.fieldNotes = [...(b.fieldNotes ?? []), 'Leads that change the field have the same Speed: which one goes last (and wins) is random · the order shown assumes yours first.'];
+    for (const { mon } of leads) {
+      const text = entryFieldAbility(b, mon.ability, mon.item);
+      if (text) events.push(`${mon.nickname || mon.species} · ${text}`);
+    }
+    return { battle: b, events };
   }
   const leads = [b.team[b.active], b.foes[b.opponent]];
   if (b.mode === 'rnb' && leads.every(Boolean) && !b.emptyPlayer && !b.emptyFoe) {

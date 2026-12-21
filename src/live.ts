@@ -394,7 +394,7 @@ export function importLiveSnapshot(s: any): LiveState {
   }
   if (battle.doubles)
     notices.push(
-      'Double battles: all Pokémon are imported, but this calculator shows one matchup. Partner effects are not modeled.',
+      'Double battles: damage and Speed of all four are shown; partner effects (Helping Hand, Friend Guard …) are not counted yet.',
     );
   for (const [records, mons] of [
     [own, team],
@@ -445,6 +445,10 @@ export function importLiveSnapshot(s: any): LiveState {
   const partners = battle.doubles
     ? { player: partner('player', own), foe: partner('enemy', foes) }
     : undefined;
+  if (partners) {
+    battle.active2 = partners.player;
+    battle.opponent2 = partners.foe;
+  }
   battle.liveInfo = {
     session: s.sessionId,
     saveKey: saveIdentity?.key,

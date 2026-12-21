@@ -196,6 +196,9 @@ export type Battle = {
   fieldNotes?: string[];
   active: number;
   opponent: number;
+  /** Double battles: team / foes index of the second Pokémon out on each side (none when it fainted with no one left). */
+  active2?: number;
+  opponent2?: number;
   weather: string;
   terrain: string;
   doubles: boolean;

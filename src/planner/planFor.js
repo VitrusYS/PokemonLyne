@@ -1,3 +1,4 @@
+import {withDefaultLeads} from '../doubles';
 import {rosterFor,rosterMon} from '../catalog';
 import {makeMon} from '../engine';
 import {startOfBattle} from '../rnbFields';
@@ -7,7 +8,7 @@ import {startOfBattle} from '../rnbFields';
  * stands at the start: the area's permanent field and the leads' weather/terrain abilities.
  */
 export function planFor(trainer,party,box=[]) {
-  return startOfBattle(fresh(trainer,party,box),trainer?.id).battle;
+  return startOfBattle(withDefaultLeads(fresh(trainer,party,box)),trainer?.id).battle;
 }
 function fresh(trainer,party,box) {
   return {mode:'rnb',team:party.length?structuredClone(party):[makeMon('Treecko','rnb',{level:5,moves:['Pound','Leer','','']})],box:structuredClone(box),
