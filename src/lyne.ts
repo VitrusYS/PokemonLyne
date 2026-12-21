@@ -5,6 +5,8 @@
 import type { Battle } from './engine';
 import { branchIds, importLine, type PlanNode } from './lines';
 import { switchEntry } from './battleEffects';
+import { enterField, turnTools } from './turnSteps';
+import type { TurnEvent } from './turns';
 
 export type Pos = { x: number; y: number };
 export type Annotation = {
@@ -256,6 +258,12 @@ export function recordedToLyne(
  * after a faint, the newcomer enters properly (entry hazards and effects); otherwise this just
  * changes who is out, like picking the lead on a start node.
  */
+/** The replacement's switch-in abilities (Intimidate, weather, Trace, …) on the battle where it is the one out. */
+function entered(next: Battle, side: 'player' | 'foe'): Battle {
+  const events: TurnEvent[] = [];
+  enterField(next, turnTools(() => next, events), [], side);
+  return next;
+}
 export function sendIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0 | 1 = 0): Battle {
   const list = side === 'player' ? b.team : b.foes;
   const mon = list[index];
@@ -267,7 +275,7 @@ export function sendIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0
     if (index === b[key] && !b[empty]) return b;
     if (!b[empty2]) return { ...b, [key2]: index };
     const view = { ...b, [key]: b[key2] ?? b[key], [empty]: true, [key2]: b[key] } as Battle;
-    const after = switchEntry(view, side, index).battle;
+    const after = entered(switchEntry(view, side, index).battle, side);
     const out = { ...after, [key]: b[key], [key2]: after[key], [empty]: b[empty] } as Battle;
     delete (out as Record<string, unknown>)[empty2];
     if (!out[empty]) delete (out as Record<string, unknown>)[empty];
@@ -275,7 +283,7 @@ export function sendIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0
   }
   if (b.doubles && index === (side === 'player' ? b.active2 : b.opponent2)) return b;
   const empty = side === 'player' ? b.emptyPlayer : b.emptyFoe;
-  if (empty) return switchEntry(b, side, index).battle;
+  if (empty) return entered(switchEntry(b, side, index).battle, side);
   return side === 'player' ? { ...b, active: index } : { ...b, opponent: index };
 }
 /** True when that side's slot waits for a replacement. */

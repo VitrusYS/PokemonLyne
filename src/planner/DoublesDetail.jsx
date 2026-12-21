@@ -43,7 +43,7 @@ export function DoublesDetail({battle,readOnly,picks={},onPick,onSendIn,onAssume
     const enemyOdds=side==='foe'&&!odds.error?odds.enemies.find(e=>e.slot===slot)?.moves:undefined;
     const bench=(side==='player'?battle.team:battle.foes).map((m,i)=>[m,i]).filter(([m,i])=>m.hp>0&&!out(side).includes(i));
     return <section key={side+slot} className="turn-detail-side" aria-label={label}>
-      <h3 className="turn-detail-head"><Sprite name={seat.mon.species} size={40}/><span>{name(seat.mon)} <span className="muted">Lv {seat.mon.level} · {label.toLowerCase()}</span></span></h3>
+      <h3 className="turn-detail-head"><Sprite name={seat.mon.species} size={40}/><span>{name(seat.mon)} <span className="muted">Lv {seat.mon.level} · {label.toLowerCase()}{seat.mon.illusion&&<> · looks like {seat.mon.illusion} (Illusion)</>}</span></span></h3>
       <DamageBar hp={seat.mon.hp}/>
       <ul className="turn-detail-moves nodrag">{Array.from({length:4},(_,i)=>{
         const move=seat.mon.moves[i]||'', row=rows[i], second=otherRows[i];

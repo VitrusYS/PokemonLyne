@@ -97,6 +97,10 @@ export type Mon = {
   /** Double battles: Leech Seed on this Pokémon, and the slot (0/1) on the other side its HP goes to. Planned turns only. */
   seededBy?: 0 | 1;
   ingrained?: boolean;
+  /** Neutralizing Gas is out: the ability this Pokémon had before it stopped working (it returns when the gas is gone). */
+  gasAbility?: string;
+  /** Illusion: the species it looks like until a damaging hit breaks it. */
+  illusion?: string;
   /** No Retreat: it can't switch out until it faints. Planned turns only. */
   noRetreat?: boolean;
   /** Laser Focus: turns left (2 when used) in which its moves are critical hits. Planned turns only. */

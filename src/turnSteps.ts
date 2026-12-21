@@ -6,6 +6,7 @@ import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
 import { incinerate, itemStaysOn, itemsAfterHit, knockOff } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { hitExtras } from './moveExtras';
+import { breakIllusion, illusion, imposter, neutralizingGas, pokemonOut, screenCleaner, trace } from './entryAbilities';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
 import { generation, pokemon, type Battle, type Mon } from './engine';
 import type { TurnAction, TurnEvent, TurnSide } from './turns';
@@ -145,7 +146,23 @@ export function switchOut(
   warnings.push(
     ...entry.report.warnings.filter((text) => !text.startsWith('Entry abilities')),
   );
+  enterField(b, t, warnings, side);
+  return b;
+}
+
+/**
+ * The switch-in abilities of the Pokémon that just came in on `side` (a switch, a replacement after a faint):
+ * Neutralizing Gas first, then Illusion and Trace, then Intimidate, Download and weather/terrain, then Imposter and
+ * Screen Cleaner. Mutates `b`.
+ */
+export function enterField(b: Battle, t: TurnTools, warnings: string[], side: TurnSide) {
+  const { mon, name, event, hp } = t;
+  const target: TurnSide = side === 'player' ? 'foe' : 'player';
+  const say = (text: string) => event('action', text + '.');
+  neutralizingGas(b, pokemonOut(b), say);
   if (hp(side) > 0 && b.mode === 'rnb') {
+    illusion(b, side, say);
+    trace(b, side, say);
     const source = pokemon(mon(side), b.mode),
       opponent = pokemon(mon(target), b.mode);
     source.abilityOn = true;
@@ -170,8 +187,16 @@ export function switchOut(
     mon(side).abilityOn = false;
     const fieldText = entryFieldAbility(b, source.ability, source.item);
     if (fieldText) event('action', fieldText);
+    imposter(b, side, say);
+    screenCleaner(b, side, say);
     if (
       ![
+        'Neutralizing Gas',
+        '(No Ability)',
+        'Illusion',
+        'Trace',
+        'Imposter',
+        'Screen Cleaner',
         'Intimidate',
         'Download',
         ...Object.keys(WEATHER_ABILITIES),
@@ -193,7 +218,6 @@ export function switchOut(
     )
       warnings.push(`${source.ability}: any additional entry effect is not modeled.`);
   }
-  return b;
 }
 
 /**
@@ -555,6 +579,7 @@ export function afterHit(
   if (contact && ['Gooey', 'Tangling Hair'].includes(mon(target).ability))
     for (let i = 1; i <= landed && hp(side) > 0; i++)
       applyBoosts(b, source, mon(target), { spe: -1 }, true, side === 'player' ? 'playerSide' : 'foeSide').forEach((text) => event('action', `${text} (${mon(target).ability}).`));
+  if (actual > 0 && !hit.intoSubstitute) breakIllusion(mon(target), (text) => event('action', text + '.'));
   onHitTargetAbilities(b, t, { side, a, actual, landed, intoSubstitute: !!hit.intoSubstitute, contact: !!contact, moveType: hit.moveType, power: data?.basePower ?? 0, hpAfterHit: targetHpAfterHit, gemmed });
   // Gulp Missile: a damaging hit on a Cramorant holding its prey (and still standing) makes it spit it out.
   const prey = mon(target).gulp;

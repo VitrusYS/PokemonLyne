@@ -55,6 +55,8 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     report: EffectReport = { events: [], warnings: [] };
   // Meloetta goes back to its Aria Forme when it leaves the field.
   const leaving = side === 'player' ? next.team[next.active] : next.foes[next.opponent];
+  // An ability Neutralizing Gas stopped works again once its Pokémon is off the field (the gas is checked again on entry).
+  for (const x of [leaving, m]) if (x && x.gasAbility !== undefined) { x.ability = x.gasAbility; delete x.gasAbility; }
   if (leaving && leaving !== m && leaving.species === 'Meloetta-Pirouette') leaving.species = 'Meloetta';
   const before = pokemon(m, b.mode).originalCurHP;
   if (before <= 0) throw new Error('A fainted Pokémon cannot enter.');
@@ -95,6 +97,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'aquaRing',
     'perishCount',
     'seededBy',
+    'illusion',
     'ingrained',
     'noRetreat',
     'laserFocusTurns',

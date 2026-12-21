@@ -5,7 +5,8 @@
 // confirmed: Route 130's optional Swimmer Santiago, Trainer Chelle at Mt. Pyre, and which Sootopolis
 // Gym trainers stand in its underground snow.
 import { doublesBoard } from './doubles';
-import { battleSpeeds, type Battle } from './engine';
+import { battleSpeeds, type Battle, type Mon } from './engine';
+import { illusion, imposter, neutralizingGas, pokemonOut, screenCleaner, trace } from './entryAbilities';
 import { entryFieldAbility } from './turnSteps';
 
 export type BattleField = {
@@ -107,6 +108,7 @@ export function startOfBattle(start: Battle, trainerId?: string): { battle: Batt
       const text = entryFieldAbility(b, mon.ability, mon.item);
       if (text) events.push(`${mon.nickname || mon.species} · ${text}`);
     }
+    leadAbilities(b, leads.map(({ mon }) => mon), events);
     return { battle: b, events };
   }
   const leads = [b.team[b.active], b.foes[b.opponent]];
@@ -120,6 +122,32 @@ export function startOfBattle(start: Battle, trainerId?: string): { battle: Batt
       const text = entryFieldAbility(b, m.ability, m.item);
       if (text) events.push(`${m.nickname || m.species} · ${text}`);
     }
+    leadAbilities(b, order, events);
   }
   return { battle: b, events };
+}
+
+/**
+ * The leads' other switch-in abilities, fastest first: Neutralizing Gas (before everything), Illusion, Trace,
+ * Imposter, Screen Cleaner. Each runs on a view of the battle where that lead is the one out on its side.
+ */
+function leadAbilities(b: Battle, order: Mon[], events: string[]) {
+  const say = (text: string) => events.push(text + '.');
+  neutralizingGas(b, pokemonOut(b), say);
+  for (const m of order) {
+    const side = b.team.includes(m) ? 'player' : 'foe';
+    const key = side === 'player' ? 'active' : 'opponent', key2 = side === 'player' ? 'active2' : 'opponent2';
+    const roster = side === 'player' ? b.team : b.foes;
+    const second = b.doubles && roster[b[key2] ?? -1] === m;
+    const view = (second ? { ...b, [key]: b[key2], [key2]: b[key] } : b) as Battle;
+    illusion(view, side, say);
+    trace(view, side, say);
+    imposter(view, side, say);
+    screenCleaner(view, side, say);
+    if (second) {
+      b.playerSide = view.playerSide;
+      b.foeSide = view.foeSide;
+      b.effectTurns = view.effectTurns;
+    }
+  }
 }

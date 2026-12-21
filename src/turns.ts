@@ -26,6 +26,7 @@ import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard 
 import { endRoost } from './recovery';
 import { benchOf, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
 import { endBond, escapeBlocked, faintMoveFailed, trappingAbility } from './faintMoves';
+import { neutralizingGas, pokemonOut } from './entryAbilities';
 import {
   battleSpeeds,
   clone,
@@ -1598,6 +1599,7 @@ export function resolveTurn(
         entries(before);
         receivers();
         soulHeart(seats.map((s) => [at(s), sideKey(s.side)]));
+        neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
         for (const s of seats) if (at(s) && !alive(s)) faintedDuringActions.add(s.side);
       }
       /** Receiver / Power of Alchemy: the partner of a Pokémon that just fainted takes its ability. */
@@ -1735,6 +1737,7 @@ export function resolveTurn(
         pinchBerry(s.side);
       }
       soulHeart(seats.map((s) => [at(s), sideKey(s.side)]));
+      neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
       unburden(tools, heldAtStart);
 
       // Fainted Pokémon: a slot with someone left on the bench waits for a choice; otherwise it stays empty.
@@ -1794,6 +1797,7 @@ export function resolveTurn(
       const stop = act(side, input[side]);
       if (stop) return stop;
       soulHeart([[mon('player'), 'playerSide'], [mon('foe'), 'foeSide']]);
+      neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
       {
         // Bide stores the damage its user takes from moves while it waits (expansion gTakenDmg).
         const other: TurnSide = side === 'player' ? 'foe' : 'player';
@@ -1850,6 +1854,7 @@ export function resolveTurn(
     b = residual.battle;
     for (const side of ['player', 'foe'] as TurnSide[]) if (aliveBeforeResidual[side] && !hp(side)) b[sideKey(side)] = { ...b[sideKey(side)], retaliateTimer: 2 };
     soulHeart([[mon('player'), 'playerSide'], [mon('foe'), 'foeSide']]);
+    neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
     unburden(tools, heldAtStart);
     // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.

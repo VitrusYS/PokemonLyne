@@ -90,7 +90,7 @@ export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn,on
   };
   const abilityList=mon=>{const own=abilitiesFor(mon.species);return own.length?'lyne-abilities-'+(mon.species.replace(/\W/g,'')):'lyne-abilities';};
   const column=(side,mon,rows,o)=><section className="turn-detail-side" aria-label={side==='player'?'Your Pokémon':'Their Pokémon'}>
-    <h3 className="turn-detail-head"><Sprite name={mon.species} size={40}/><span>{mon.nickname||mon.species} <span className="muted">Lv {mon.level}</span></span></h3>
+    <h3 className="turn-detail-head"><Sprite name={mon.species} size={40}/><span>{mon.nickname||mon.species} <span className="muted">Lv {mon.level}{mon.illusion&&<> · looks like {mon.illusion} (Illusion)</>}</span></span></h3>
     <DamageBar hp={mon.hp} row={hit&&hit.side!==side?hit.row:null}/>
     <div className="turn-detail-fields nodrag">
       <label>Ability<input list={abilityList(mon)} value={mon.ability||''} readOnly={readOnly} onChange={e=>patch(side,{ability:e.target.value})}/></label>
