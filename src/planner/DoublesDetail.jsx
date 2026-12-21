@@ -43,7 +43,7 @@ export function DoublesDetail({battle,readOnly,picks={},onPick,onSendIn,onAssume
     const enemyOdds=side==='foe'&&!odds.error?odds.enemies.find(e=>e.slot===slot)?.moves:undefined;
     const bench=(side==='player'?battle.team:battle.foes).map((m,i)=>[m,i]).filter(([m,i])=>m.hp>0&&!out(side).includes(i));
     return <section key={side+slot} className="turn-detail-side" aria-label={label}>
-      <h3>{name(seat.mon)} <span className="muted">Lv {seat.mon.level} · {label.toLowerCase()}</span></h3>
+      <h3 className="turn-detail-head"><Sprite name={seat.mon.species} size={40}/><span>{name(seat.mon)} <span className="muted">Lv {seat.mon.level} · {label.toLowerCase()}</span></span></h3>
       <DamageBar hp={seat.mon.hp}/>
       <ul className="turn-detail-moves nodrag">{Array.from({length:4},(_,i)=>{
         const move=seat.mon.moves[i]||'', row=rows[i], second=otherRows[i];
@@ -53,7 +53,7 @@ export function DoublesDetail({battle,readOnly,picks={},onPick,onSendIn,onAssume
         return <li key={i} style={colorStyle(typeOf(move))} data-pickable={onPick&&move?'':undefined} data-picked={picked||undefined}
           onClick={()=>onPick&&move&&onPick(seat.key,picked?null:{kind:'move',slot:i,...(single&&defaultTarget?{target:aim(defaultTarget)}:{})})}
           title={onPick&&move?(picked?'Picked for this turn (click to unpick)':'Use this move this turn'):undefined}>
-          <span className="move-name">{move||'—'}{second&&!second.error&&second.maxPercent>0&&other&&<small className="muted doubles-second">{name(other.mon)} {second.minPercent.toFixed(0)}–{second.maxPercent.toFixed(0)}%</small>}</span>
+          <span className="move-name">{move||'—'}{second&&!second.error&&second.maxPercent>0&&other&&<small className="muted doubles-second"><Sprite name={other.mon.species} size={18}/>{name(other.mon)} {second.minPercent.toFixed(0)}–{second.maxPercent.toFixed(0)}%</small>}</span>
           <Result row={row}/>
           {side==='foe'&&<span className="odds" title={chance?.targets?Object.entries(chance.targets).map(([k,p])=>`${name(battle.team[slotIndex(battle,'player',+k)])}: ${pct(p)}`).join(' · '):'Chance the AI picks this move'}>{chance?pct(chance.probability):''}</span>}
         </li>;})}</ul>
@@ -79,7 +79,7 @@ export function DoublesDetail({battle,readOnly,picks={},onPick,onSendIn,onAssume
       <summary>All four · fastest first</summary>
       <table><tbody>{board.map(r=><tr key={r.attacker.side+r.attacker.slot} data-side={r.attacker.side}>
         <th scope="row"><Sprite name={r.attacker.mon.species} size={22}/>{name(r.attacker.mon)} <small className="muted">{Number.isFinite(r.speed)?r.speed:'—'}</small></th>
-        {r.cells.map(c=><td key={c.target.side+c.target.slot}>{c.best?<><span>{c.best.name}</span> <b>{c.best.minPercent.toFixed(0)}–{c.best.maxPercent.toFixed(0)}%</b> <small className="muted">{name(c.target.mon)}{c.ko?' · '+c.ko:''}</small></>:<span className="muted">no damage on {name(c.target.mon)}</span>}</td>)}
+        {r.cells.map(c=><td key={c.target.side+c.target.slot}>{c.best?<><span>{c.best.name}</span> <b>{c.best.minPercent.toFixed(0)}–{c.best.maxPercent.toFixed(0)}%</b> <small className="muted"><Sprite name={c.target.mon.species} size={18}/>{name(c.target.mon)}{c.ko?' · '+c.ko:''}</small></>:<span className="muted">no damage on {name(c.target.mon)}</span>}</td>)}
       </tr>)}</tbody></table>
     </details>}
   </div>;

@@ -149,6 +149,8 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .lyne-expand-inner{overflow:hidden;min-height:0}
 .turn-detail{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:4px}
 .turn-detail-side h3{margin:0 0 4px;font-size:13px}
+.turn-detail-head{display:flex;align-items:center;gap:8px}
+.turn-detail-head img{flex:none;image-rendering:pixelated}
 .turn-detail-fields{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .turn-detail-fields label{display:grid;font-size:11px;color:var(--muted);gap:1px}
 .turn-detail-fields input,.turn-detail-fields select{min-height:26px;font-size:12px;color:var(--text);min-width:0;width:100%}
@@ -318,7 +320,8 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .enemy-ai-tag{margin-left:6px;padding:0 5px;border-radius:6px;background:var(--focus);color:var(--bg,#111);font-size:.7rem;font-weight:600}
 .enemy-slots button[data-ai=maybe] .enemy-ai-tag{background:transparent;color:inherit;border:1px solid var(--line)}
 .turn-detail-doubles .turn-detail-side{min-width:0}
-.doubles-second{display:block;font-size:10px;line-height:1.1}
+.doubles-second{display:flex;align-items:center;gap:2px;font-size:10px;line-height:1.1}
+.doubles-second img,.doubles-board td small img{vertical-align:middle;margin:-3px 2px -3px 0}
 .doubles-targets button small{font-size:9px;margin-left:2px}
 .doubles-board{margin-top:8px;font-size:12px}
 .doubles-board summary{cursor:pointer;color:var(--muted)}
