@@ -1120,6 +1120,9 @@ export function resolveTurn(
         const p = a.side === 'player' ? a : t, f = a.side === 'foe' ? a : t;
         b.active = seat.player[p.slot] ?? b.active;
         b.opponent = seat.foe[f.slot] ?? b.opponent;
+        // The partners out, so the bench (switches, Eject Button, Roar …) leaves them out.
+        b.active2 = seat.player[1 - p.slot];
+        b.opponent2 = seat.foe[1 - f.slot];
         b.emptyPlayer = false;
         b.emptyFoe = false;
         idsAtStart.player = startIds['player' + p.slot];

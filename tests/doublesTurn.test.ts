@@ -140,3 +140,14 @@ test('the end of the turn reaches all four: sandstorm hurts each non-immune Pok�
   assert.equal((texts(r).match(/Sand ?storm|Sand:/g) || []).length >= 3, true);
   assert.equal(r.battle.effectTurns?.weather, 4, 'the weather counts down once');
 });
+
+test('switching out: the partner already out can’t come in; a benched Pokémon can', () => {
+  const b = battle([mon('Pikachu', 30, ['Growl']), mon('Eevee', 30, ['Growl']), mon('Torchic', 30, ['Ember'])],
+    [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const bad = turn(b, { ...skip(), outcome: 'switch', switchIndex: 1 }, skip(), skip(), skip());
+  assert.ok(bad.error, 'Eevee is already out');
+  const ok = turn(b, { ...skip(), outcome: 'switch', switchIndex: 2 }, skip(), skip(), skip());
+  assert.equal(ok.error, undefined, ok.error);
+  assert.equal(ok.battle.active, 2);
+  assert.equal(ok.battle.active2, 1);
+});

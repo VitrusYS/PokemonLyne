@@ -21,7 +21,9 @@ export const forcesSwitch = (move: string) => !!moveEffects(move)?.forceSwitch;
 export function benchOf(b: Battle, side: Side): number[] {
   const roster = side === 'player' ? b.team : b.foes;
   const active = side === 'player' ? b.active : b.opponent;
-  return roster.flatMap((m, i) => (i !== active && m && m.hp > 0 ? [i] : []));
+  // Double battles: the partner out isn't on the bench either.
+  const partner = b.doubles ? (side === 'player' ? b.active2 : b.opponent2) : undefined;
+  return roster.flatMap((m, i) => (i !== active && i !== partner && m && m.hp > 0 ? [i] : []));
 }
 
 /** Only Live knows a battle is wild; elsewhere a lone foe is treated as a trainer's last Pokémon. */
