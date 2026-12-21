@@ -117,3 +117,15 @@ test('after the AI’s Eject Button, the turn names the switch-in AI’s pick wh
   const r = resolveTurn(b, { player: act('Tackle'), foe: act('Splash'), first: 'player', remaining: {} });
   assert.match(r.events.map((e) => e.text).join('\n'), /Eject Button switches it out · the switch-in AI sends Garchomp/);
 });
+
+test('double battles: each AI slot looks at your Pokémon in the same slot; the partner out is never picked', () => {
+  // Your slot 1 is Pikachu (OHKO'd by Garchomp), slot 2 a bulky Snorlax. The AI's slot 2 fainted.
+  const team = [mon('Pikachu', 30, ['Thunderbolt']), mon('Snorlax', 60, ['Body Slam'])];
+  const foes = [mon('Ditto', 30, ['Transform']), fainted(mon('Zigzagoon', 30, ['Tackle'])), mon('Garchomp', 50, ['Earthquake']), mon('Magikarp', 10, ['Splash'])];
+  const b = battle(team[0], foes, { doubles: true, team, active: 0, active2: 1, opponent: 0, opponent2: 1, emptyFoe2: true } as Partial<Battle>);
+  const p = switchInPrediction(b, 1)!;
+  assert.ok(!p.chances.some((c) => c.index === 0), 'Ditto (out in slot 1) isn’t a choice');
+  // Looking at Snorlax (same slot), not Pikachu.
+  const chomp = p.scores.find((s) => s.index === 2)!;
+  assert.ok(!/OHKOs you/.test(chomp.why), chomp.why);
+});

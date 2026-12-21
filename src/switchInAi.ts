@@ -126,8 +126,18 @@ function winOdds(dists: Map<number, number>[]): number[] {
  * `leaving`: the Pokémon going out (it can't be picked); defaults to the one out now.
  */
 export function switchInPrediction(b: Battle, leaving: number = b.opponent): SwitchInPrediction | null {
-  if (b.doubles) return null;
-  const options = b.foes.map((m, i) => (m && m.hp > 0 && i !== leaving ? i : -1)).filter((i) => i >= 0);
+  // Double battles (sheet, Double Battles tab): the AI's first slot looks at your first slot, the second at your
+  // second; the partner already out can't be sent in. If your Pokémon in that slot is gone, it looks at the other.
+  let partner: number | undefined;
+  if (b.doubles) {
+    const aiSlot = leaving === b.opponent2 ? 1 : 0;
+    partner = aiSlot === 0 ? b.opponent2 : (b.emptyFoe ? undefined : b.opponent);
+    const own = [b.emptyPlayer ? undefined : b.active, b.emptyPlayer2 ? undefined : b.active2];
+    const facing = [own[aiSlot], own[1 - aiSlot]].find((i) => i !== undefined && b.team[i] && b.team[i].hp > 0);
+    if (facing === undefined) return null;
+    b = { ...b, active: facing, emptyPlayer: false, opponent: leaving };
+  }
+  const options = b.foes.map((m, i) => (m && m.hp > 0 && i !== leaving && i !== partner ? i : -1)).filter((i) => i >= 0);
   if (!options.length) return null;
   const blank = (reason: string): SwitchInPrediction => ({ chances: [], scores: [], reason });
   if (!b.team[b.active] || b.team[b.active].hp <= 0) return blank('Your Pokémon isn’t chosen yet.');
