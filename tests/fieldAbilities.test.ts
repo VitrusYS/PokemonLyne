@@ -63,3 +63,23 @@ test('Dark Aura: Dark moves 1.33× (5448/4096) for either side', () => {
   const plain = damage(b('Pressure'), 'player', 'Dark Pulse').max, aura = damage(b('Dark Aura'), 'player', 'Dark Pulse').max;
   assert.ok(aura / plain > 1.3 && aura / plain < 1.36, `${aura} vs ${plain}`);
 });
+
+test('Disguise: the first damaging hit breaks it with no damage (Run & Bun); the next one hits', () => {
+  // Mimikyu is Ghost/Fairy: a Dark move.
+  const b = battle([mon('Zigzagoon', 50, ['Crunch'])], [mon('Mimikyu', 50, ['Swords Dance'], { ability: 'Disguise' })]);
+  const r1 = turn(b, act('Crunch'), act('Swords Dance'));
+  assert.equal(r1.battle.foes[0].hp, 100);
+  assert.equal(r1.battle.foes[0].species, 'Mimikyu-Busted');
+  assert.match(texts(r1), /Disguise takes the hit and breaks/);
+  const r2 = turn(r1.battle, act('Crunch'), act('Swords Dance'));
+  assert.ok(r2.battle.foes[0].hp < 100);
+});
+
+test('Disguise: a multi-hit move loses only its first hit; Mold Breaker ignores it', () => {
+  const multi = turn(battle([mon('Cinccino', 50, ['Bullet Seed'], { ability: 'Skill Link' })], [mon('Mimikyu', 50, ['Swords Dance'], { ability: 'Disguise' })]), act('Bullet Seed'), act('Swords Dance'));
+  assert.ok(multi.battle.foes[0].hp < 100);
+  assert.match(texts(multi), /Disguise takes the first hit/);
+  const mold = turn(battle([mon('Pinsir', 50, ['Crunch'], { ability: 'Mold Breaker' })], [mon('Mimikyu', 50, ['Swords Dance'], { ability: 'Disguise' })]), act('Crunch'), act('Swords Dance'));
+  assert.ok(mold.battle.foes[0].hp < 100);
+  assert.equal(mold.battle.foes[0].species, 'Mimikyu');
+});

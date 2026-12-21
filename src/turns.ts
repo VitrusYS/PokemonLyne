@@ -1089,6 +1089,23 @@ export function resolveTurn(
         if (selfSwitches(a.move)) pivot(side, a);
         return;
       }
+      // Disguise (expansion DoesDisguiseBlockMove): Mimikyu's first damaging hit breaks the disguise instead
+      // (Mimikyu-Busted for the rest of the battle). Run & Bun: no damage when it breaks. Mold Breaker ignores it;
+      // a multi-hit move's later hits land.
+      if (a.outcome !== 'manual' && amount > 0 && mon(target).species === 'Mimikyu' && mon(target).ability === 'Disguise' &&
+        !mon(target).transformed && !MOLD_BREAKERS.includes(mon(side).ability)) {
+        mon(target).species = 'Mimikyu-Busted';
+        const perHit = moveData?.multihit && hits > 1 ? splitHits(amount, hits) : [amount];
+        event('action', `${name(side)} uses ${a.move} · ${name(target)}'s Disguise takes ${perHit.length > 1 ? 'the first hit' : 'the hit'} and breaks: no damage (Run & Bun).`);
+        if (perHit.length > 1) {
+          amount = perHit.slice(1).reduce((x, y) => x + y, 0);
+          hits = perHit.length - 1;
+        } else {
+          selfKO(side, a.move, true);
+          if (selfSwitches(a.move)) pivot(side, a);
+          return;
+        }
+      }
       if (moveData?.multihit && hits > 1 && a.outcome !== 'manual') {
         const landed = multiHit(side, target, a, amount, hits, minimumHP, moveData.name);
         struck[K(side)] = landed.dealt > 0;
