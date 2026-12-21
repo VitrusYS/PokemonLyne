@@ -243,3 +243,18 @@ test('Ally Switch swaps the two places; Instruct on the partner repeats its move
   assert.match(texts(ins), /Machamp uses Cross Chop .* to Blissey/);
   assert.equal(ins.battle.team[0].hp, 100);
 });
+
+test('Receiver takes the fainted partner’s ability; Telepathy dodges the partner’s Earthquake; Healer is only noted', () => {
+  const b = battle([mon('Garchomp', 80, ['Dragon Claw']), mon('Pikachu', 30, ['Growl'])],
+    [{ ...mon('Hariyama', 20, ['Splash']), ability: 'Thick Fat' }, mon('Passimian', 50, ['Splash'], { ability: 'Receiver' })]);
+  const r = turn(b, act('Dragon Claw', ['foe', 0]), skip(), skip(), skip());
+  assert.equal(r.battle.foes[1].ability, 'Thick Fat');
+  const tele = battle([mon('Garchomp', 50, ['Earthquake']), mon('Medicham', 50, ['Growl'], { ability: 'Telepathy' })], [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const t = turn(tele, act('Earthquake'), skip(), skip(), skip());
+  assert.equal(t.battle.team[1].hp, 100);
+  assert.match(texts(t), /Telepathy/);
+  const heal = battle([mon('Audino', 50, ['Growl'], { ability: 'Healer' }), mon('Pikachu', 30, ['Growl'], { status: 'par' })], [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const h = turn(heal, skip(), skip(), skip(), skip());
+  assert.match(texts(h), /Healer: 30% chance to cure Pikachu/);
+  assert.equal(h.battle.team[1].status, 'par');
+});

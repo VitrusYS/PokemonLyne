@@ -1196,12 +1196,18 @@ export function resolveTurn(
       const spotlight: Partial<Record<TurnSide, { seat: Seat; move: string }>> = {};
       const helped = new Set<string>();
       const afterYou = new Set<string>(), quashed = new Set<string>();
+      const handedOver = new Set<string>();
       const faintedDuringActions = new Set<TurnSide>();
 
       /** Runs the user's move on one target; `extraHit`: a spread move's next target. */
       const hit = (user: Seat, target: Seat, a: TurnAction, extraHit: boolean, oneTarget: boolean, instructed = false): TurnResult | undefined => {
         const ally = user.side === target.side;
         const userSide = user.side, targetSide: TurnSide = otherSide(user.side);
+        // Telepathy: the partner's damaging moves don't hit it.
+        if (ally && at(target)?.ability === 'Telepathy' && moveInfo(a.move)?.category !== 'Status') {
+          event('action', `${label(target)}'s Telepathy: ${label(user)}'s ${a.move} doesn't hit it.`);
+          return;
+        }
         const saved = { team: b.team, foes: b.foes, playerSide: b.playerSide, foeSide: b.foeSide };
         if (ally) {
           // The partner is put on the other side of the view: same Pokémon object, its own side's effects.
@@ -1536,7 +1542,22 @@ export function resolveTurn(
         afterAction(user, mark);
         acted.add(keyOf(user));
         entries(before);
+        receivers();
         for (const s of seats) if (at(s) && !alive(s)) faintedDuringActions.add(s.side);
+      }
+      /** Receiver / Power of Alchemy: the partner of a Pokémon that just fainted takes its ability. */
+      function receivers() {
+        const NOT_COPIED = ['Receiver', 'Power of Alchemy', 'Trace', 'Forecast', 'Flower Gift', 'Multitype', 'Illusion', 'Wonder Guard', 'Zen Mode', 'Imposter', 'Stance Change', 'Power Construct', 'Schooling', 'Comatose', 'Shields Down', 'Disguise', 'RKS System', 'Battle Bond', 'Ice Face', 'Gulp Missile', 'Neutralizing Gas', 'Hunger Switch'];
+        for (const s of seats) {
+          const m = at(s);
+          if (!m || alive(s) || handedOver.has(m.id)) continue;
+          handedOver.add(m.id);
+          const p: Seat = { side: s.side, slot: (1 - s.slot) as 0 | 1 };
+          const heir = at(p);
+          if (!heir || !alive(p) || !['Receiver', 'Power of Alchemy'].includes(heir.ability) || NOT_COPIED.includes(m.ability)) continue;
+          event('action', `${label(p)}'s ${heir.ability}: it takes ${label(s)}'s ${m.ability}.`);
+          heir.ability = m.ability;
+        }
       }
       function seatIds(): Record<string, string | undefined> {
         return Object.fromEntries(seats.map((s) => [keyOf(s), at(s)?.id]));
@@ -1619,6 +1640,11 @@ export function resolveTurn(
         if (b[sideKey(side)]?.retaliateTimer > 0) b[sideKey(side)] = { ...b[sideKey(side)], retaliateTimer: b[sideKey(side)].retaliateTimer - 1 };
       // End of the turn: each Pokémon still in, fastest first; field timers count down once (advanceTurn).
       const residualOrder = [...seats].filter((s) => at(s) && alive(s)).sort((x, y) => (speed.get(keyOf(y)) ?? 0) - (speed.get(keyOf(x)) ?? 0));
+      for (const s of residualOrder) {
+        const p: Seat = { side: s.side, slot: (1 - s.slot) as 0 | 1 };
+        if (at(s)!.ability === 'Healer' && alive(p) && at(p)!.status)
+          event('note', `${label(s)}'s Healer: 30% chance to cure ${label(p)}'s status at the end of the turn · not assumed.`);
+      }
       for (const s of residualOrder) {
         const t = opposite(s);
         if (!t) continue;
