@@ -1,0 +1,105 @@
+// Leftover list C, "When hit / when fainting" (pokeemerald-expansion 1.6.0, ABILITYEFFECT_MOVE_END,
+// MOVEEND_MAGICIAN, MOVEEND_PICKPOCKET, Steadfast in the flinch script).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeMon, type Battle, type Mon } from '../src/engine';
+import { resolveTurn, type TurnAction } from '../src/turns';
+
+const act = (move: string, extra: Partial<TurnAction> = {}): TurnAction => ({ move, outcome: 'max', critical: false, manualDamage: 0, note: '', ...extra } as TurnAction);
+const mon = (species: string, level: number, moves: string[], extra: Record<string, unknown> = {}) =>
+  makeMon(species, 'rnb', { level, moves, pp: moves.map(() => 10), ...extra });
+const battle = (player: Mon, foe: Mon, field: Partial<Battle> = {}): Battle => ({
+  mode: 'rnb', turn: 1, team: [player, mon('Zigzagoon', 20, ['Tackle'])], foes: [foe, mon('Wurmple', 20, ['Tackle'])],
+  box: [], active: 0, opponent: 0, weather: '', terrain: '', doubles: false, trickRoom: false, gravity: false, playerSide: {}, foeSide: {}, ...field,
+} as unknown as Battle);
+const turn = (b: Battle, p: TurnAction, f: TurnAction, first: 'player' | 'foe' | 'auto' = 'player') => {
+  const r = resolveTurn(b, { player: p, foe: f, first, remaining: {} });
+  assert.equal(r.error, undefined, r.error);
+  return r;
+};
+const texts = (r: { events: { text: string }[] }) => r.events.map((e) => e.text).join('\n');
+
+test('Aftermath: a contact KO costs the attacker 1/4 of its max HP', () => {
+  const b = battle(mon('Machamp', 80, ['Close Combat']), mon('Skuntank', 20, ['Splash'], { ability: 'Aftermath' }));
+  const r = turn(b, act('Close Combat'), act('Splash'));
+  assert.equal(r.battle.foes[0].hp, 0);
+  assert.ok(Math.abs(r.battle.team[0].hp - 75) < 1, `hp ${r.battle.team[0].hp}`);
+  assert.match(texts(r), /Aftermath: −/);
+});
+
+test('Aftermath: not for a move without contact, and Damp stops it', () => {
+  const noContact = turn(battle(mon('Machamp', 80, ['Earthquake']), mon('Skuntank', 20, ['Splash'], { ability: 'Aftermath' })), act('Earthquake'), act('Splash'));
+  assert.equal(noContact.battle.team[0].hp, 100);
+  const damp = turn(battle(mon('Quagsire', 80, ['Body Slam'], { ability: 'Damp' }), mon('Skuntank', 20, ['Splash'], { ability: 'Aftermath' })), act('Body Slam'), act('Splash'));
+  assert.equal(damp.battle.team[0].hp, 100);
+  assert.match(texts(damp), /stopped by Quagsire's Damp/);
+});
+
+test('Innards Out: the attacker loses as much HP as the holder had left', () => {
+  const b = battle(mon('Snorlax', 80, ['Body Slam']), mon('Pyukumuku', 30, ['Splash'], { ability: 'Innards Out' }));
+  const r = turn(b, act('Body Slam'), act('Splash'));
+  assert.equal(r.battle.foes[0].hp, 0);
+  assert.ok(r.battle.team[0].hp < 100);
+  assert.match(texts(r), /Innards Out: −/);
+});
+
+test('Cotton Down: the attacker loses 1 Speed, also when the holder survives', () => {
+  const b = battle(mon('Zigzagoon', 20, ['Tackle']), mon('Eldegoss', 50, ['Splash'], { ability: 'Cotton Down' }));
+  const r = turn(b, act('Tackle'), act('Splash'));
+  assert.equal(r.battle.team[0].boosts.spe, -1);
+});
+
+test('Color Change: the holder takes the type of the move that hit it', () => {
+  const b = battle(mon('Pikachu', 30, ['Thunder Shock']), mon('Kecleon', 50, ['Splash'], { ability: 'Color Change' }));
+  const r = turn(b, act('Thunder Shock'), act('Splash'));
+  assert.deepEqual(r.battle.foes[0].currentTypes, ['Electric']);
+});
+
+test('Sand Spit: a hit starts a sandstorm (permanent in Run & Bun)', () => {
+  const b = battle(mon('Zigzagoon', 20, ['Tackle']), mon('Sandaconda', 50, ['Splash'], { ability: 'Sand Spit' }));
+  const r = turn(b, act('Tackle'), act('Splash'));
+  assert.equal(r.battle.weather, 'Sand');
+  assert.equal(r.battle.effectTurns?.weather, undefined);
+  assert.match(texts(r), /Sand Spit: Sand for good/);
+});
+
+test('Perish Body: a contact hit gives both a perish count', () => {
+  // Cursola is a Ghost: a Dark contact move.
+  const b = battle(mon('Zigzagoon', 20, ['Bite']), mon('Cursola', 50, ['Splash'], { ability: 'Perish Body' }));
+  const r = turn(b, act('Bite'), act('Splash'));
+  // Set to 3, counted down at the end of the turn.
+  assert.equal(r.battle.team[0].perishCount, 2);
+  assert.equal(r.battle.foes[0].perishCount, 2);
+});
+
+test('Mummy passes on its ability; Wandering Spirit swaps', () => {
+  const mummy = turn(battle(mon('Zigzagoon', 20, ['Bite'], { ability: 'Pickup' }), mon('Cofagrigus', 50, ['Splash'], { ability: 'Mummy' })), act('Bite'), act('Splash'));
+  assert.equal(mummy.battle.team[0].ability, 'Mummy');
+  const spirit = turn(battle(mon('Zigzagoon', 20, ['Bite'], { ability: 'Pickup' }), mon('Runerigus', 50, ['Splash'], { ability: 'Wandering Spirit' })), act('Bite'), act('Splash'));
+  assert.equal(spirit.battle.team[0].ability, 'Wandering Spirit');
+  assert.equal(spirit.battle.foes[0].ability, 'Pickup');
+});
+
+test('Berserk: +1 Sp. Atk when a hit takes it below half HP', () => {
+  const holder = mon('Drampa', 50, ['Splash'], { ability: 'Berserk' });
+  holder.hp = 51;
+  const r = turn(battle(mon('Zigzagoon', 20, ['Tackle']), holder), act('Tackle', { outcome: 'min' }), act('Splash'));
+  assert.ok(r.battle.foes[0].hp > 0 && r.battle.foes[0].hp < 50, `hp ${r.battle.foes[0].hp}\n${texts(r)}`);
+  assert.equal(r.battle.foes[0].boosts.spa, 1);
+});
+
+test('Pickpocket takes the attacker\'s item on contact; Magician takes the target\'s', () => {
+  const pick = turn(battle(mon('Zigzagoon', 20, ['Tackle'], { item: 'Leftovers' }), mon('Weavile', 50, ['Splash'], { ability: 'Pickpocket', item: '' })), act('Tackle'), act('Splash'));
+  assert.equal(pick.battle.foes[0].item, 'Leftovers');
+  assert.equal(pick.battle.team[0].item, '');
+  const magic = turn(battle(mon('Delphox', 50, ['Flamethrower'], { ability: 'Magician', item: '' }), mon('Snorlax', 50, ['Splash'], { item: 'Leftovers' })), act('Flamethrower'), act('Splash'));
+  assert.equal(magic.battle.team[0].item, 'Leftovers');
+  assert.equal(magic.battle.foes[0].item, '');
+});
+
+test('Steadfast: +1 Speed when it flinches', () => {
+  const b = battle(mon('Lucario', 30, ['Aura Sphere'], { ability: 'Steadfast' }), mon('Ambipom', 50, ['Fake Out']));
+  const r = turn(b, act('Aura Sphere'), act('Fake Out'), 'foe');
+  assert.match(texts(r), /flinched/);
+  assert.equal(r.battle.team[0].boosts.spe, 1);
+});

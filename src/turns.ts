@@ -528,6 +528,9 @@ export function resolveTurn(
         const bits = mon(side).volatileStatus ?? 0;
         if (bits & MUST_RECHARGE) mon(side).volatileStatus = (bits & ~MUST_RECHARGE) >>> 0;
         event('action', `${name(side)} flinched and couldn't use ${a.move}.`);
+        // Steadfast: +1 Speed each time it flinches.
+        if (mon(side).ability === 'Steadfast')
+          applyBoosts(b, mon(side), mon(side), { spe: 1 }, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((text) => event('action', `${name(side)}'s Steadfast: ${text}.`));
         stopped[K(side)] = 'unable';
         return;
       }

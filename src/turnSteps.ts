@@ -3,7 +3,7 @@ import { grounded, switchEntry } from './battleEffects';
 import { eatBerry, isBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
 import { absorbMove, MOLD_BREAKERS, onHitAbility } from './abilityTriggers';
 import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
-import { incinerate, itemsAfterHit, knockOff } from './heldItems';
+import { incinerate, itemStaysOn, itemsAfterHit, knockOff } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { hitExtras } from './moveExtras';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
@@ -244,6 +244,129 @@ export function catchPrey(t: TurnTools, side: TurnSide) {
   t.event('action', `${t.name(side)} caught ${m.gulp === 'Gulping' ? 'an Arrokuda' : 'a Pikachu'} (Gulp Missile): the next Pokémon that hits it takes 1/4 of its HP and ${m.gulp === 'Gulping' ? 'loses 1 Defense' : 'is paralyzed'}.`);
 }
 
+/** The Pokémon out in a double battle besides the two in view (the partners); none in singles. */
+function partnersOut(b: Battle): Mon[] {
+  if (!b.doubles) return [];
+  const out: Mon[] = [];
+  if (b.active2 !== undefined && !b.emptyPlayer2 && b.team[b.active2]?.hp > 0) out.push(b.team[b.active2]);
+  if (b.opponent2 !== undefined && !b.emptyFoe2 && b.foes[b.opponent2]?.hp > 0) out.push(b.foes[b.opponent2]);
+  return out;
+}
+const typesOf = (b: Battle, m: Mon): string[] => m.currentTypes ?? (pokemon(m, b.mode).types as string[]);
+
+/**
+ * The target's abilities that react to a hit (expansion ABILITYEFFECT_MOVE_END, MOVEEND_MAGICIAN, MOVEEND_PICKPOCKET):
+ * Color Change, Berserk, Aftermath, Innards Out, Cotton Down, Sand Spit, Perish Body, Mummy / Lingering Aroma,
+ * Wandering Spirit, Pickpocket, and the attacker's Magician.
+ */
+export function onHitTargetAbilities(
+  b: Battle,
+  t: TurnTools,
+  hit: { side: TurnSide; a: TurnAction; actual: number; landed: number; intoSubstitute: boolean; contact: boolean; moveType?: string; power: number; hpAfterHit: number; gemmed: boolean },
+) {
+  const { mon, hp, maxHP, name, setHP, hpText, event } = t;
+  const { side, a, actual, landed, intoSubstitute, contact } = hit;
+  const target: TurnSide = side === 'player' ? 'foe' : 'player';
+  const source = mon(side), holder = mon(target);
+  if (actual <= 0 || intoSubstitute || !source || !holder) return;
+  const sideKey = (s: TurnSide) => (s === 'player' ? 'playerSide' : 'foeSide') as 'playerSide' | 'foeSide';
+  const sheerBoosted = source.ability === 'Sheer Force' && secondaryEffects(moveEffects(a.move)).length > 0;
+  const hurt = (s: TurnSide, n: number, reason: string) => {
+    const before = hp(s), loss = Math.min(before, Math.max(1, Math.floor(n)));
+    if (!before) return;
+    setHP(s, before - loss);
+    event('action', `${name(s)} · ${reason}: −${loss} HP. ${hpText(s, before, hp(s))}${hp(s) === 0 ? ' · fainted' : ''}.`);
+  };
+  const ability = holder.ability;
+  // Color Change: the holder becomes the move's type (not Struggle, not if it already has that type).
+  if (ability === 'Color Change' && hp(target) > 0 && hit.moveType && hit.power > 0 && a.move !== 'Struggle' && !typesOf(b, holder).includes(hit.moveType)) {
+    holder.currentTypes = [hit.moveType];
+    event('action', `${name(target)}'s Color Change: it becomes ${hit.moveType}-type.`);
+  }
+  // Berserk: +1 Sp. Atk when the hit takes it from half HP or more to below half (not on a Sheer Force-boosted move).
+  if (ability === 'Berserk' && hit.hpAfterHit > 0 && !sheerBoosted) {
+    const half = Math.floor(maxHP(target) / 2), before = hit.hpAfterHit + actual;
+    if (before >= half && hit.hpAfterHit < half) {
+      // The game checks only the last hit of a multi-hit move against the HP before that hit.
+      if (landed > 1) event('note', `${name(target)}'s Berserk: +1 Sp. Atk if the last of the ${landed} hits takes it below half HP · not assumed.`);
+      else applyBoosts(b, holder, holder, { spa: 1 }, false, sideKey(target)).forEach((text) => event('action', `${name(target)}'s Berserk: ${text}.`));
+    }
+  }
+  // Aftermath: a contact move that knocks the holder out costs the attacker 1/4 of its max HP, unless a Pokémon with Damp is out.
+  if (ability === 'Aftermath' && hp(target) === 0 && hp(side) > 0 && contact) {
+    const damp = [source, holder, ...partnersOut(b)].find((m) => m.ability === 'Damp');
+    if (damp) event('action', `${name(target)}'s Aftermath is stopped by ${damp.nickname || damp.species}'s Damp.`);
+    else hurt(side, Math.max(1, Math.floor(maxHP(side) / 4)), `${name(target)}'s Aftermath`);
+  }
+  // Innards Out: when the holder is knocked out, the attacker loses as much HP as the holder had left.
+  if (ability === 'Innards Out' && hp(target) === 0 && hp(side) > 0) {
+    // The game uses the damage of the first hit of the move.
+    if (landed > 1) event('note', `${name(target)}'s Innards Out: ${name(side)} loses as much HP as the first of the ${landed} hits dealt · not simulated.`);
+    else hurt(side, actual, `${name(target)}'s Innards Out`);
+  }
+  // Cotton Down: every other Pokémon out loses 1 Speed (the holder may have fainted; the attacker must still stand).
+  if (ability === 'Cotton Down' && hp(side) > 0) {
+    for (const m of [source, ...partnersOut(b)]) {
+      if (m === holder || m.hp <= 0) continue;
+      const key: 'playerSide' | 'foeSide' = b.team.includes(m) ? 'playerSide' : 'foeSide';
+      applyBoosts(b, m, holder, { spe: -1 }, true, key).forEach((text) => event('action', `${name(target)}'s Cotton Down: ${text}.`));
+    }
+  }
+  // Sand Spit: a sandstorm starts (not during one already, nor in primal weather). Weather abilities set
+  // permanent weather in Run & Bun.
+  if (ability === 'Sand Spit' && b.weather !== 'Sand') {
+    if (['Harsh Sunshine', 'Heavy Rain', 'Strong Winds'].includes(b.weather)) event('action', `${name(target)}'s Sand Spit: the ${b.weather} stops the sandstorm.`);
+    else event('action', entryFieldAbility(b, 'Sand Stream', holder.item ?? '')!.replace('Sand Stream', `${name(target)}'s Sand Spit`));
+  }
+  // Perish Body: a contact hit gives both Pokémon a perish count of 3 (not if the attacker already has one).
+  if (ability === 'Perish Body' && hp(target) > 0 && contact && source.perishCount === undefined) {
+    if (holder.perishCount === undefined) holder.perishCount = 3;
+    source.perishCount = 3;
+    event('action', `${name(target)}'s Perish Body: ${name(side)}${holder.perishCount === 3 ? ` and ${name(target)}` : ''} faint in 3 turns unless they switch out.`);
+  }
+  // Mummy / Lingering Aroma: a contact hit passes the ability on to the attacker.
+  if (['Mummy', 'Lingering Aroma'].includes(ability) && hp(side) > 0 && contact && source.ability !== ability &&
+    !['Mummy', 'Battle Bond', 'Comatose', 'Disguise', 'Multitype', 'Power Construct', 'RKS System', 'Schooling', 'Shields Down', 'Stance Change'].includes(source.ability)) {
+    if (source.item === 'Ability Shield') event('action', `${name(side)}'s Ability Shield keeps its ${source.ability}.`);
+    else {
+      event('action', `${name(target)}'s ${ability}: ${name(side)}'s ${source.ability} becomes ${ability}.`);
+      source.ability = ability;
+    }
+  }
+  // Wandering Spirit: a contact hit swaps the two abilities.
+  if (ability === 'Wandering Spirit' && hp(side) > 0 && contact &&
+    !['Disguise', 'Flower Gift', 'Gulp Missile', 'Hunger Switch', 'Ice Face', 'Illusion', 'Imposter', 'Receiver', 'RKS System', 'Schooling', 'Stance Change', 'Wonder Guard', 'Zen Mode'].includes(source.ability)) {
+    if (source.item === 'Ability Shield') event('action', `${name(side)}'s Ability Shield keeps its ${source.ability}.`);
+    else {
+      event('action', `${name(target)}'s Wandering Spirit: it swaps abilities with ${name(side)} (${source.ability} ↔ Wandering Spirit).`);
+      holder.ability = source.ability;
+      source.ability = 'Wandering Spirit';
+    }
+  }
+  // Magician: the attacker without an item takes the target's (not Fling / Natural Gift; Sticky Hold keeps it while standing).
+  if (source.ability === 'Magician' && !source.item && holder.item && hp(side) > 0 && !hit.gemmed && !['Fling', 'Natural Gift'].includes(a.move) &&
+    !itemStaysOn(b, holder) && !itemStaysOn(b, { ...source, item: holder.item } as Mon)) {
+    if (holder.ability === 'Sticky Hold' && hp(target) > 0) event('action', `${name(target)}'s Sticky Hold keeps its ${holder.item}.`);
+    else {
+      source.item = holder.item;
+      holder.item = '';
+      if (holder.ability !== 'Gorilla Tactics') delete holder.choiceMove;
+      event('action', `${name(side)}'s Magician takes ${name(target)}'s ${source.item}.`);
+    }
+  }
+  // Pickpocket: a contact hit lets the holder without an item take the attacker's (not on a Sheer Force-boosted move).
+  if (ability === 'Pickpocket' && hp(target) > 0 && hp(side) > 0 && contact && !holder.item && source.item && !sheerBoosted &&
+    !itemStaysOn(b, source) && !itemStaysOn(b, { ...holder, item: source.item } as Mon)) {
+    if (source.ability === 'Sticky Hold') event('action', `${name(side)}'s Sticky Hold keeps its ${source.item}.`);
+    else {
+      holder.item = source.item;
+      source.item = '';
+      if (source.ability !== 'Gorilla Tactics') delete source.choiceMove;
+      event('action', `${name(target)}'s Pickpocket takes ${name(side)}'s ${holder.item}.`);
+    }
+  }
+}
+
 const KO_BOOSTS: Record<string, 'atk' | 'spa' | 'best'> = {
   Moxie: 'atk', 'Chilling Neigh': 'atk', 'As One (Glastrier)': 'atk', 'Grim Neigh': 'spa', 'As One (Spectrier)': 'spa', 'Beast Boost': 'best',
 };
@@ -278,6 +401,10 @@ export function afterHit(
   const landed = hit.landed ?? 1;
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
   const source = mon(side);
+  // HP right after the hit, before berries heal (Berserk compares this with the HP before the move).
+  const targetHpAfterHit = hp(target);
+  // A Gem used by this move blocks Magician (expansion: the Gem is used up after Magician would take an item).
+  const gemmed = !!hit.moveType && source.item === `${hit.moveType} Gem`;
   const data = generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''));
   // Mold Breaker and its variants ignore the target's Inner Focus and Shield Dust.
   const breaks = MOLD_BREAKERS.includes(source.ability);
@@ -428,6 +555,7 @@ export function afterHit(
   if (contact && ['Gooey', 'Tangling Hair'].includes(mon(target).ability))
     for (let i = 1; i <= landed && hp(side) > 0; i++)
       applyBoosts(b, source, mon(target), { spe: -1 }, true, side === 'player' ? 'playerSide' : 'foeSide').forEach((text) => event('action', `${text} (${mon(target).ability}).`));
+  onHitTargetAbilities(b, t, { side, a, actual, landed, intoSubstitute: !!hit.intoSubstitute, contact: !!contact, moveType: hit.moveType, power: data?.basePower ?? 0, hpAfterHit: targetHpAfterHit, gemmed });
   // Gulp Missile: a damaging hit on a Cramorant holding its prey (and still standing) makes it spit it out.
   const prey = mon(target).gulp;
   if (prey && actual > 0 && !hit.intoSubstitute && hp(target) > 0) {
