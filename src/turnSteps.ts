@@ -244,6 +244,17 @@ export function catchPrey(t: TurnTools, side: TurnSide) {
   t.event('action', `${t.name(side)} caught ${m.gulp === 'Gulping' ? 'an Arrokuda' : 'a Pikachu'} (Gulp Missile): the next Pokémon that hits it takes 1/4 of its HP and ${m.gulp === 'Gulping' ? 'loses 1 Defense' : 'is paralyzed'}.`);
 }
 
+const KO_BOOSTS: Record<string, 'atk' | 'spa' | 'best'> = {
+  Moxie: 'atk', 'Chilling Neigh': 'atk', 'As One (Glastrier)': 'atk', 'Grim Neigh': 'spa', 'As One (Spectrier)': 'spa', 'Beast Boost': 'best',
+};
+/** Beast Boost's stat: the highest stat without stages; a tie goes to the first in the game's order Atk, Def, Spe, SpA, SpD. */
+export function highestStat(b: Battle, m: Mon): 'atk' | 'def' | 'spe' | 'spa' | 'spd' {
+  const stats = { ...(m.battleStats ?? pokemon(m, b.mode).rawStats) };
+  let best: 'atk' | 'def' | 'spe' | 'spa' | 'spd' = 'atk';
+  for (const s of ['def', 'spe', 'spa', 'spd'] as const) if (stats[s] > stats[best]) best = s;
+  return best;
+}
+
 export function afterHit(
   b: Battle,
   t: TurnTools,
@@ -292,6 +303,13 @@ export function afterHit(
   // Fell Stinger: +3 Attack when it knocks the target out (expansion, Gen 7+), not through a substitute.
   if (a.move === 'Fell Stinger' && actual > 0 && hp(target) === 0 && hp(side) > 0 && !hit.intoSubstitute)
     applyBoosts(b, source, source, { atk: 3 }, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+  // Moxie and friends: a stat stage when the user's move knocks the target out (expansion: on the attacker's KO,
+  // once per Pokémon knocked out). Beast Boost raises the highest stat; ties go in the game's stat order.
+  const koBoost = KO_BOOSTS[source.ability];
+  if (koBoost && actual > 0 && hp(target) === 0 && hp(side) > 0 && !hit.intoSubstitute) {
+    const stat = koBoost === 'best' ? highestStat(b, source) : koBoost;
+    applyBoosts(b, source, source, { [stat]: 1 }, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', `${source.ability}: ${t}.`));
+  }
   if (actual > 0) {
     const fx = moveEffects(a.move);
     const sheer = source.ability === 'Sheer Force';

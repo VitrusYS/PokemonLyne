@@ -307,6 +307,21 @@ export function resolveTurn(
   const { mon, hp, maxHP, name, setHP, hpText, event, pinchBerry } = tools;
   const { multiHit, selfKO, destinyBond, pivot, drag, dragged } = turnMoveSteps(() => b, (next) => (b = next), tools, warnings);
   /**
+   * Soul-Heart: +1 SpA for every Pokémon that faints while it's out, on either side and from any cause
+   * (expansion ABILITY_SOUL_HEART after each faint). `out` lists the Pokémon out with their side's field key.
+   */
+  const faintSeen = new Set<string>([...b.team, ...b.foes].filter((m) => m.hp <= 0).map((m) => m.id));
+  const soulHeart = (out: [Mon | undefined, 'playerSide' | 'foeSide'][]) => {
+    const present = out.filter((o): o is [Mon, 'playerSide' | 'foeSide'] => !!o[0]);
+    for (const [gone] of present) {
+      if (gone.hp > 0 || faintSeen.has(gone.id)) continue;
+      faintSeen.add(gone.id);
+      for (const [m, key] of present)
+        if (m.hp > 0 && m.ability === 'Soul-Heart')
+          applyBoosts(b, m, m, { spa: 1 }, false, key).forEach((text) => event('action', `Soul-Heart (${gone.nickname || gone.species} fainted): ${text}.`));
+    }
+  };
+  /**
    * Key of a side's Pokémon for this turn's records. Singles: the side. Doubles: the Pokémon itself, since each
    * action runs with its user and target as the two Pokémon "out" and two Pokémon share a side.
    */
@@ -1550,6 +1565,7 @@ export function resolveTurn(
         acted.add(keyOf(user));
         entries(before);
         receivers();
+        soulHeart(seats.map((s) => [at(s), sideKey(s.side)]));
         for (const s of seats) if (at(s) && !alive(s)) faintedDuringActions.add(s.side);
       }
       /** Receiver / Power of Alchemy: the partner of a Pokémon that just fainted takes its ability. */
@@ -1686,6 +1702,7 @@ export function resolveTurn(
         if (before && !hp(s.side)) b[sideKey(s.side)] = { ...b[sideKey(s.side)], retaliateTimer: 2 };
         pinchBerry(s.side);
       }
+      soulHeart(seats.map((s) => [at(s), sideKey(s.side)]));
       unburden(tools, heldAtStart);
 
       // Fainted Pokémon: a slot with someone left on the bench waits for a choice; otherwise it stays empty.
@@ -1744,6 +1761,7 @@ export function resolveTurn(
       const hitBefore = taken[K(side === 'player' ? 'foe' : 'player')];
       const stop = act(side, input[side]);
       if (stop) return stop;
+      soulHeart([[mon('player'), 'playerSide'], [mon('foe'), 'foeSide']]);
       {
         // Bide stores the damage its user takes from moves while it waits (expansion gTakenDmg).
         const other: TurnSide = side === 'player' ? 'foe' : 'player';
@@ -1799,6 +1817,7 @@ export function resolveTurn(
     warnings.push(...residual.warnings);
     b = residual.battle;
     for (const side of ['player', 'foe'] as TurnSide[]) if (aliveBeforeResidual[side] && !hp(side)) b[sideKey(side)] = { ...b[sideKey(side)], retaliateTimer: 2 };
+    soulHeart([[mon('player'), 'playerSide'], [mon('foe'), 'foeSide']]);
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
     unburden(tools, heldAtStart);
     // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.
