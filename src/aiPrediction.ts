@@ -187,11 +187,11 @@ export function predictionKey(b: Battle) {
   });
 }
 
-export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Prediction {
+/** The inputs of the AI model for the Pokémon out (the enemy's moves against your Pokémon and back). */
+export function aiInputs(b: Battle, settings: PredictionSettings, gameType: 'Singles' | 'Doubles' = 'Singles') {
   if (b.mode !== 'rnb') throw new Error('Enemy AI estimates are only available for Run & Bun.');
   if (b.liveInfo?.battleType === 'wild')
     throw new Error('Trainer AI predictions do not apply to wild encounters.');
-  if (b.doubles) throw new Error('The upstream AI predictor does not support doubles.');
   if (b.emptyPlayer || b.emptyFoe || !b.team[b.active] || !b.foes[b.opponent])
     throw new Error('Select both active Pokémon.');
   if (b.liveInfo?.warnings.length) throw new Error(b.liveInfo.warnings.join(' '));
@@ -243,7 +243,7 @@ export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Pred
         species: attacker.name,
       });
       const field = new lib.Field({
-        gameType: 'Singles',
+        gameType,
         weather: b.weather || undefined,
         terrain: b.terrain || undefined,
         isTrickRoom: b.trickRoom,
@@ -261,20 +261,19 @@ export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Pred
     });
   if (!own.moves.some(Boolean))
     throw new Error('Add your Pokémon’s moves so the AI can evaluate its threats.');
-  const dist = generateMoveDist(
-    [
-      results('player', own.moves.filter(Boolean)),
-      results(
-        'foe',
-        available.map((m) => m.name),
-      ),
-    ],
-    {
-      ...settings.options,
-      ...automaticAIOptions(b),
-      ...repeatEffectOptions(b),
-    },
-  );
+  return {
+    unknown,
+    slots,
+    available,
+    damageResults: [results('player', own.moves.filter(Boolean)), results('foe', available.map((m) => m.name))],
+    options: { ...settings.options, ...automaticAIOptions(b), ...repeatEffectOptions(b) } as Record<string, any>,
+  };
+}
+
+export function predictEnemyMoves(b: Battle, settings: PredictionSettings): Prediction {
+  if (b.doubles) throw new Error('This is a double battle: doubles odds come from predictDoublesEnemyMoves.');
+  const { unknown, slots, available, damageResults, options } = aiInputs(b, settings);
+  const dist = generateMoveDist(damageResults, options);
   const sum = dist.reduce((a, n) => a + n, 0);
   // Some unsupported upstream cases lose probability mass. Do not disguise this by normalizing.
   if (

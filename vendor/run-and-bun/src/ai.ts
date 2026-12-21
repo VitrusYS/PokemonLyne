@@ -876,7 +876,15 @@ function calculateHighestDamage(moves: any[]): KVP[] {
  * @param {any[]} damageResults - damageResults of current calc state
  * @returns {number[]} The move distribution.
  */
-export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]: boolean }): number[] {
+/**
+ * Pokémon Lyne: the joint score table behind generateMoveDist — each entry is one combination of all moves'
+ * scores (in move order) with its chance. Double battles combine these tables across targets.
+ */
+export function generateMoveScores(damageResults: any[], aiOptions: {[key: string]: any }): { scores: number[]; p: number }[] {
+    const kvps = generateMoveDist(damageResults, { ...aiOptions, lyneReturnScores: true }) as unknown as { key: string; value: number }[];
+    return kvps.map((kvp) => ({ scores: kvp.key.split('/').map((x) => Number(x.split(':')[1])), p: kvp.value }));
+}
+export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]: any }): number[] {
     // DEBUG
     // console.log(damageResults);
     // console.log(aiOptions);
@@ -987,6 +995,14 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
 
     // ai options
     const firstTurnOut = aiOptions["firstTurnOutAiOpt"];
+    // Pokémon Lyne, double battles (AI Document 1.07): set by src/aiPrediction.ts.
+    const doubles = !!aiOptions["doublesAiOpt"];
+    const doublesSlower = !!aiOptions["doublesSlowerAiOpt"]; // AI mon or its partner is slower than any player mon
+    const partnerUsesStatus = !!aiOptions["partnerStatusMoveAiOpt"];
+    const partnerHasHex = !!aiOptions["partnerHexAiOpt"];
+    const eqPartnerScore: number = aiOptions["eqPartnerScore"] ?? 0;
+    const coachingScore: number | undefined = aiOptions["coachingScore"];
+    const spreadMove = (name: string): boolean => (aiOptions["spreadMoves"] ?? []).includes(name);
     const suckerPunchUsedLastTurn = aiOptions["suckerPunchAiOpt"];
     const aiLastMonOut = aiOptions["lastMonAiOpt"];
     const playerLastMonOut = aiOptions["playerLastMonAiOpt"];
@@ -1108,12 +1124,15 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                         rate: 1
                     });
                 }
-                // TODO: double battle +1 to Icy Wind and Electroweb
+                if (doubles && (moveName == "Icy Wind" || moveName == "Electroweb"))
+                    moveStringsToAdd.push({ move: moveName, score: 1, rate: 1 });
             }
 
             // Damaging Atk/SpAtk reduction moves w/ guaranteed effect
             // TODO: there are probably more
             // scores are additive, so these should stack with kill bonuses
+            if (doubles && spreadMove(moveName) && isNamed(moveName, "Skitter Smack", "Trop Kick", "Snarl", "Mystical Fire", "Breaking Swipe") && moveScore == 0)
+                moveStringsToAdd.push({ move: moveName, score: 1, rate: 1 });
             if (isNamed(moveName, "Skitter Smack", "Trop Kick", "Snarl", "Mystical Fire", "Breaking Swipe") && moveScore == 0) {
                 const affectedMoveType = moveName == "Trop Kick" || moveName == "Breaking Swipe" ? "Physical" : "Special";
                 const playerHasAnyOfCorrespondingSplit = playerMoves.some(x => x.move.category == affectedMoveType &&
@@ -1398,8 +1417,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                         protectScore++;
                     }
 
-                    // TODO: doubles update
-                    if (firstTurnOut) {
+                    if (firstTurnOut && !doubles) {
                         protectScore--;
                     }
 
@@ -1467,9 +1485,8 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
 
             // Tailwind
             if (moveName == "Tailwind") {
-                // TODO: update for doubles if needed
                 if (!aiHasTailwind) {
-                    if (!aiFaster) {
+                    if (doubles ? doublesSlower : !aiFaster) {
                         moveStringsToAdd.push({
                             move: moveName,
                             score: 9,
@@ -1500,8 +1517,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                         rate: 1
                     });
                 } else {
-                    // TODO: doubles update
-                    if (!aiFaster) {
+                    if (doubles ? doublesSlower : !aiFaster) {
                         moveStringsToAdd.push({
                             move: moveName,
                             score: 10,
@@ -1534,15 +1550,19 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                 }
             }
 
-            // Helping Hand, Follow Me (just make it -6 since no doubles)
-            // TODO: doubles update
+            // Helping Hand, Follow Me: +6 in doubles, unless the partner uses a status move (or the same move);
+            // useless in singles.
             if (isNamed(moveName, "Helping Hand", "Follow Me")) {
                 moveStringsToAdd.push({
                     move: moveName,
-                    score: -6,
+                    score: doubles ? (partnerUsesStatus ? -20 : 6) : -6,
                     rate: 1
                 });
             }
+            // Earthquake, Magnitude in doubles: +2 if the partner won't be hit, −10 if it will and is Fire,
+            // Poison, Electric or Rock, −3 if it will otherwise.
+            if (doubles && isNamed(moveName, "Earthquake", "Magnitude") && eqPartnerScore)
+                moveStringsToAdd.push({ move: moveName, score: eqPartnerScore, rate: 1 });
 
             // Final Gambit
             if (moveName == "Final Gambit") {
@@ -1818,7 +1838,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                     });
 
                     let willOWispScore = 0;
-                    const hexIndex = moves.findIndex(x => x.move.name === "Hex"); // hehe inHEX more like
+                    const hexIndex = partnerHasHex ? 0 : moves.findIndex(x => x.move.name === "Hex"); // hehe inHEX more like
                     const physicalIndex = damageResults[0].findIndex((x: { move: { category: string; bp: number }; }) => x.move.category === "Physical" && x.move.bp > 0);
                     if (hexIndex !== -1) { willOWispScore++; }
                     if (physicalIndex !== -1) { willOWispScore++; }
@@ -1889,8 +1909,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
 
                         if ((dreamEaterIndex != -1 || nightmareIndex != -1) && (snoreIndex == -1 && sleepTalkIndex == -1)) { sleepScore++; }
 
-                        // TODO: needs update for doubles one day
-                        const hexIndex = moves.findIndex(x => x.move.name === "Hex"); // hehe inHEX more like
+                        const hexIndex = partnerHasHex ? 0 : moves.findIndex(x => x.move.name === "Hex"); // hehe inHEX more like
                         if (hexIndex != -1) { sleepScore++; }
 
                         moveStringsToAdd.push({
@@ -2213,9 +2232,12 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                 }
             }
 
-            // Coaching
-            // TODO: doubles update
+            // Coaching: doubles with a partner without Contrary: 6 + raises for Atk/Def below +2, +1 ~80%.
             if (moveName == "Coaching") {
+                if (doubles && coachingScore !== undefined) {
+                    moveStringsToAdd.push({ move: moveName, score: coachingScore, rate: 1 });
+                    moveStringsToAdd.push({ move: moveName, score: 1, rate: 0.8 });
+                } else
                 moveStringsToAdd.push({
                     move: moveName,
                     score: -20,
@@ -2733,6 +2755,8 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
             }
         });
     }
+
+    if (aiOptions["lyneReturnScores"]) return postBoostsMoveDist as any;
 
     // actually measure score and calculate probability of each move
     for (const dist of postBoostsMoveDist) {
