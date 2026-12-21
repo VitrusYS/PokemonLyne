@@ -334,7 +334,9 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .lyne-matchup-doubles{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
 .lyne-matchup-doubles .lyne-team{display:grid;gap:4px;min-width:0}
 .lyne-matchup-doubles > :not(.lyne-team):not(.lyne-vs){grid-column:1/-1}
-.doubles-team{display:grid;gap:8px;align-content:start;min-width:0;padding:6px;border-radius:8px;border:1px solid var(--line)}
+/* Both sides share the rows (label, left slot, right slot), so the two right-hand Pokémon always start at the same height. */
+.turn-detail-doubles{grid-template-rows:auto auto auto;row-gap:0}
+.doubles-team{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:8px;align-content:start;min-width:0;padding:6px;border-radius:8px;border:1px solid var(--line)}
 .doubles-team[data-side=player]{background:rgba(110,160,255,.06)}
 .doubles-team[data-side=foe]{background:rgba(241,185,168,.07)}
 .doubles-team > h4{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
