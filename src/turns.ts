@@ -9,7 +9,7 @@ import { ASSUME_KEYS, critOdds, confusionOdds, CONFUSION_SELF_HIT, FULL_PARA_CHA
 import { INFATUATION_BITS } from './actionChance';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
-import { turnTools, switchOut, afterHit, catchPrey } from './turnSteps';
+import { turnTools, switchOut, afterHit, catchPrey, primalWeather } from './turnSteps';
 import { absorbMove, aimsAtFoe, DANCE_MOVES, MOLD_BREAKERS, unburden } from './abilityTriggers';
 import { priorityFor, turnOrder } from './turnOrder';
 import { checkIntimidate } from '../vendor/run-and-bun/src/mechanics/util';
@@ -27,6 +27,7 @@ import { endRoost } from './recovery';
 import { benchOf, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
 import { endBond, escapeBlocked, faintMoveFailed, trappingAbility } from './faintMoves';
 import { neutralizingGas, pokemonOut } from './entryAbilities';
+import { grounded } from './battleEffects';
 import {
   battleSpeeds,
   clone,
@@ -887,6 +888,21 @@ export function resolveTurn(
         event('action', `${name(side)} uses ${a.move} · it fails: Damp stops it.`);
         return;
       }
+      // A priority move aimed at the other side: Dazzling, Queenly Majesty and Armor Tail (the target's or its
+      // partner's; Mold Breaker ignores them) and Psychic Terrain (a grounded target) stop it (expansion
+      // ABILITYEFFECT_MOVES_BLOCK, CANCELLER_PSYCHIC_TERRAIN). Prankster, Gale Wings and Triage count.
+      if (aimsAtFoe(a.move) && priorityFor(b, mon(side), a.move) > 0) {
+        const partner = b.doubles ? (target === 'player' ? (b.emptyPlayer2 ? undefined : b.team[b.active2!]) : (b.emptyFoe2 ? undefined : b.foes[b.opponent2!])) : undefined;
+        const queen = MOLD_BREAKERS.includes(mon(side).ability) ? undefined
+          : [mon(target), partner].find((m) => m && m.hp > 0 && ['Dazzling', 'Queenly Majesty', 'Armor Tail'].includes(m.ability));
+        const why = queen ? `${queen.nickname || queen.species}'s ${queen.ability} blocks priority moves`
+          : b.terrain === 'Psychic' && grounded(b, mon(target)) ? `Psychic Terrain protects ${name(target)} from priority moves` : '';
+        if (why) {
+          event('action', `${name(side)} uses ${a.move} · it fails: ${why}.`);
+          failed[K(side)] = true;
+          return;
+        }
+      }
       if (a.outcome !== 'manual' && guardBlocks(b, guards[K(target)], mon(side), a.move, priorities[side])) {
         blockedMove(b, tools, side, a.move, guards[K(target)]!).forEach((text) => event('action', text + '.'));
         selfKO(side, a.move, false);
@@ -1600,6 +1616,7 @@ export function resolveTurn(
         receivers();
         soulHeart(seats.map((s) => [at(s), sideKey(s.side)]));
         neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
+        primalWeather(b, pokemonOut(b), (text) => event('action', text + '.'));
         for (const s of seats) if (at(s) && !alive(s)) faintedDuringActions.add(s.side);
       }
       /** Receiver / Power of Alchemy: the partner of a Pokémon that just fainted takes its ability. */
@@ -1738,6 +1755,7 @@ export function resolveTurn(
       }
       soulHeart(seats.map((s) => [at(s), sideKey(s.side)]));
       neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
+      primalWeather(b, pokemonOut(b), (text) => event('action', text + '.'));
       unburden(tools, heldAtStart);
 
       // Fainted Pokémon: a slot with someone left on the bench waits for a choice; otherwise it stays empty.
@@ -1798,6 +1816,7 @@ export function resolveTurn(
       if (stop) return stop;
       soulHeart([[mon('player'), 'playerSide'], [mon('foe'), 'foeSide']]);
       neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
+      primalWeather(b, pokemonOut(b), (text) => event('action', text + '.'));
       {
         // Bide stores the damage its user takes from moves while it waits (expansion gTakenDmg).
         const other: TurnSide = side === 'player' ? 'foe' : 'player';
@@ -1855,6 +1874,7 @@ export function resolveTurn(
     for (const side of ['player', 'foe'] as TurnSide[]) if (aliveBeforeResidual[side] && !hp(side)) b[sideKey(side)] = { ...b[sideKey(side)], retaliateTimer: 2 };
     soulHeart([[mon('player'), 'playerSide'], [mon('foe'), 'foeSide']]);
     neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
+    primalWeather(b, pokemonOut(b), (text) => event('action', text + '.'));
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
     unburden(tools, heldAtStart);
     // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.

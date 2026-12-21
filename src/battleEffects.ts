@@ -300,6 +300,11 @@ export function residualDamage(b: Battle, side: 'player' | 'foe', m?: Mon) {
   if (!fieldUnknown(b, key + '.isSeeded') && b[key].isSeeded) add('Leech Seed', maxHP / 8);
   const bits = m.volatileStatus ?? 0;
   if (bits & (1 << 27) && (m.status === 'slp' || m.ability === 'Comatose')) add('Nightmare', maxHP / 4);
+  // Bad Dreams: each opposing Pokémon out with it costs a sleeping Pokémon (or one with Comatose) 1/8 of its max HP.
+  if (m.status === 'slp' || m.ability === 'Comatose') {
+    const partner = b.doubles ? (side === 'player' ? (b.emptyFoe2 ? undefined : b.foes[b.opponent2!]) : (b.emptyPlayer2 ? undefined : b.team[b.active2!])) : undefined;
+    for (const f of [opponent, partner]) if (f && f.hp > 0 && f.ability === 'Bad Dreams') add('Bad Dreams', maxHP / 8);
+  }
   if (bits & (1 << 28)) add('Curse', maxHP / 4);
   if (held(m, 'Sticky Barb')) add('Sticky Barb', maxHP / 8);
   if (held(m, 'Black Sludge') && !p.types.includes('Poison')) add('Black Sludge', maxHP / 8);

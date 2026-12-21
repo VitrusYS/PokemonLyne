@@ -83,14 +83,35 @@ const WEATHER_ABILITIES: Record<string, [string, string]> = {
   Drought: ['Sun', 'Heat Rock'],
   'Sand Stream': ['Sand', 'Smooth Rock'],
   'Snow Warning': ['Hail', 'Icy Rock'],
+  // Primal weather lasts while its Pokémon is out (see primalWeather); no rock extends it.
+  'Primordial Sea': ['Heavy Rain', ''],
+  'Desolate Land': ['Harsh Sunshine', ''],
+  'Delta Stream': ['Strong Winds', ''],
 };
+const PRIMAL: Record<string, string> = { 'Heavy Rain': 'Primordial Sea', 'Harsh Sunshine': 'Desolate Land', 'Strong Winds': 'Delta Stream' };
 
 /**
  * A weather or terrain ability coming into play (on a switch-in or at the start of the battle):
  * sets the weather/terrain on `b` and returns the event text, or undefined for other abilities.
  */
+/** Primal weather ends once no Pokémon with its ability is out (it left or fainted). */
+export function primalWeather(b: Battle, out: Mon[], say: (text: string) => void) {
+  const holder = PRIMAL[b.weather];
+  if (!holder || out.some((m) => m.hp > 0 && m.ability === holder)) return;
+  say(`The ${b.weather} ends: no Pokémon with ${holder} is out`);
+  b.weather = '';
+}
+
 export function entryFieldAbility(b: Battle, ability: string, item: string): string | undefined {
-  if (WEATHER_ABILITIES[ability] && !['Harsh Sunshine', 'Heavy Rain', 'Strong Winds'].includes(b.weather)) {
+  if (WEATHER_ABILITIES[ability] && PRIMAL[WEATHER_ABILITIES[ability][0]] && b.weather !== WEATHER_ABILITIES[ability][0]) {
+    // Primal weather replaces any weather (another primal one too) and lasts while its Pokémon is out.
+    const [kind] = WEATHER_ABILITIES[ability];
+    b.weather = kind;
+    const { weather: _, ...rest } = b.effectTurns ?? {};
+    b.effectTurns = rest;
+    return `${ability}: ${kind} while it stays in (normal weather can't replace it).`;
+  }
+  if (WEATHER_ABILITIES[ability] && !PRIMAL[WEATHER_ABILITIES[ability][0]] && !['Harsh Sunshine', 'Heavy Rain', 'Strong Winds'].includes(b.weather)) {
     const [kind, rock] = WEATHER_ABILITIES[ability];
     b.weather = kind;
     if (RNB_RULES.permanentAbilityWeather) {
@@ -159,6 +180,7 @@ export function enterField(b: Battle, t: TurnTools, warnings: string[], side: Tu
   const { mon, name, event, hp } = t;
   const target: TurnSide = side === 'player' ? 'foe' : 'player';
   const say = (text: string) => event('action', text + '.');
+  primalWeather(b, pokemonOut(b), say);
   neutralizingGas(b, pokemonOut(b), say);
   if (hp(side) > 0 && b.mode === 'rnb') {
     illusion(b, side, say);
