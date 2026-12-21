@@ -94,6 +94,8 @@ export type Mon = {
   aquaRing?: boolean;
   /** Perish Song: the game's perish count (3, 2, 1, 0); it faints at the end of the turn it is 0. Planned turns only. */
   perishCount?: number;
+  /** Double battles: Leech Seed on this Pokémon, and the slot (0/1) on the other side its HP goes to. Planned turns only. */
+  seededBy?: 0 | 1;
   ingrained?: boolean;
   /** No Retreat: it can't switch out until it faints. Planned turns only. */
   noRetreat?: boolean;

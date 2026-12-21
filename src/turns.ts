@@ -12,6 +12,7 @@ import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit, catchPrey } from './turnSteps';
 import { absorbMove, aimsAtFoe, DANCE_MOVES, MOLD_BREAKERS, unburden } from './abilityTriggers';
 import { priorityFor, turnOrder } from './turnOrder';
+import { checkIntimidate } from '../vendor/run-and-bun/src/mechanics/util';
 import MOVE_TARGETS from './data/move-targets.json';
 import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
@@ -1210,17 +1211,48 @@ export function resolveTurn(
         input = { ...input, [userSide]: a, [targetSide]: targetAction && !acted.has(keyOf(target)) ? targetAction : { move: '', outcome: 'skip', critical: false, manualDamage: 0, note: '' } };
         first = acted.has(keyOf(target)) ? targetSide : userSide;
         priorities = { [userSide]: prio.get(keyOf(user)) ?? 0, [targetSide]: prio.get(keyOf(target)) ?? 0 } as Record<TurnSide, number>;
-        // Helping Hand from the partner: 1.5× for this move (the calculator's side flag).
-        const helping = helped.has(keyOf(user));
-        if (helping) b[sideKey(userSide)] = { ...b[sideKey(userSide)], isHelpingHand: true };
+        // The partners' effects for this hit, as the calculator's side flags: Helping Hand (1.5×), Battery
+        // (special 1.3×), Power Spot (1.3×), Flower Gift (Cherrim in sun) on the attacker's side, Friend Guard
+        // (0.75×) and Flower Gift on the target's side; Plus / Minus with a Plus or Minus partner.
+        const flags: Partial<Record<TurnSide, Record<string, boolean>>> = {};
+        const sunny = ['Sun', 'Harsh Sunshine'].includes(b.weather);
+        if (!ally) {
+          const userPartner = at({ side: user.side, slot: (1 - user.slot) as 0 | 1 }), targetPartner = at({ side: target.side, slot: (1 - target.slot) as 0 | 1 });
+          const on = (m?: Mon) => !!m && m.hp > 0;
+          flags[userSide] = {
+            ...(helped.has(keyOf(user)) ? { isHelpingHand: true } : {}),
+            ...(on(userPartner) && userPartner!.ability === 'Battery' ? { isBattery: true } : {}),
+            ...(on(userPartner) && userPartner!.ability === 'Power Spot' ? { isPowerSpot: true } : {}),
+            ...(sunny && [at(user), userPartner].some((m) => on(m) && m!.ability === 'Flower Gift') ? { isFlowerGift: true } : {}),
+          };
+          flags[targetSide] = {
+            ...(on(targetPartner) && targetPartner!.ability === 'Friend Guard' ? { isFriendGuard: true } : {}),
+            ...(sunny && [at(target), targetPartner].some((m) => on(m) && m!.ability === 'Flower Gift') ? { isFlowerGift: true } : {}),
+          };
+          if (['Plus', 'Minus'].includes(at(user)!.ability) && on(userPartner) && ['Plus', 'Minus'].includes(userPartner!.ability)) at(user)!.abilityOn = true;
+        }
+        // Leech Seed is kept per Pokémon in doubles: the side flag shows this target's own seed for the hit.
+        const seededTarget = at(target)?.seededBy !== undefined, seededUser = at(user)?.seededBy !== undefined;
+        if (!ally) {
+          flags[targetSide] = { ...flags[targetSide], isSeeded: seededTarget };
+          flags[userSide] = { ...flags[userSide], isSeeded: seededUser };
+        }
+        for (const side of Object.keys(flags) as TurnSide[]) b[sideKey(side)] = { ...b[sideKey(side)], ...flags[side] };
         b.oneTarget = oneTarget || undefined;
         const result = act(userSide, a, extraHit, extraHit);
         delete b.oneTarget;
-        if (helping) {
-          const { isHelpingHand, ...rest } = b[sideKey(userSide)] as Record<string, unknown>;
-          void isHelpingHand;
-          b[sideKey(userSide)] = rest as Battle['playerSide'];
+        if (!ally) {
+          // A new seed on the target is now its own, with the user's slot; Rapid Spin cleared the user's.
+          const targetNow = at(target), userNow = at(user);
+          if (targetNow && b[sideKey(targetSide)].isSeeded && !seededTarget && targetNow.id === mon(targetSide).id) targetNow.seededBy = user.slot;
+          if (userNow && seededUser && !b[sideKey(userSide)].isSeeded) delete userNow.seededBy;
         }
+        for (const side of Object.keys(flags) as TurnSide[]) {
+          const rest = { ...(b[sideKey(side)] as Record<string, unknown>) };
+          for (const key of Object.keys(flags[side]!)) delete rest[key];
+          b[sideKey(side)] = rest as Battle['playerSide'];
+        }
+        if (!ally && ['Plus', 'Minus'].includes(at(user)?.ability ?? '')) at(user)!.abilityOn = false;
         if (ally) {
           // Back from the mirrored view: the partner's changes live in its own roster and side.
           const after = b;
@@ -1235,7 +1267,35 @@ export function resolveTurn(
         return result;
       };
 
-      for (const user of queue) {
+      /** Current Speed of a Pokémon out (Tailwind, paralysis, boosts …). */
+      const speedNow = (s: Seat): number => {
+        const t = opposite(s);
+        if (!at(s) || !t) return 0;
+        view(s, t);
+        const [ps, fs] = battleSpeeds(b);
+        return s.side === 'player' ? ps : fs;
+      };
+      for (let turnIndex = 0; turnIndex < queue.length; turnIndex++) {
+        const user = queue[turnIndex];
+        if (turnIndex > 0) {
+          // Gen 8 (B_RECALC_TURN_AFTER_ACTIONS): after each action, Pokémon that haven't moved yet are re-sorted
+          // by their Speed now, within the same priority (a Tailwind or Icy Wind this turn already counts).
+          const rest = queue.slice(turnIndex);
+          const was = rest.map(keyOf).join();
+          for (const s of rest) speed.set(keyOf(s), speedNow(s));
+          rest.sort((x, y) => {
+            const p = prio.get(keyOf(y))! - prio.get(keyOf(x))!;
+            if (p) return p;
+            const vx = speed.get(keyOf(x))!, vy = speed.get(keyOf(y))!;
+            return vx === vy ? 0 : b.trickRoom ? vx - vy : vy - vx;
+          });
+          if (rest.map(keyOf).join() !== was) {
+            queue.splice(turnIndex, rest.length, ...rest);
+            event('order', `New order after the Speed change: ${rest.map((s) => `${label(s)} (${speed.get(keyOf(s))})`).join(' → ')}.`);
+            turnIndex--;
+            continue;
+          }
+        }
         if (!at(user) || !alive(user)) {
           if (at(user)) event('action', `${label(user)} cannot act: it fainted earlier this turn.`);
           continue;
@@ -1243,11 +1303,13 @@ export function resolveTurn(
         if (at(user)!.id !== startIds[keyOf(user)]) continue; // it left (Eject Button, dragged out): the newcomer doesn't move
         let a = actionOf(user)!;
         const mark = events.length;
+        const before = seatIds();
         const facing = opposite(user);
         if (a.outcome === 'switch' || a.outcome === 'skip' || !facing) {
           const r = facing ? hit(user, facing, a, false, true) : undefined;
           acted.add(keyOf(user));
           if (r) return r;
+          entries(before, facing);
           continue;
         }
         const kind = targetKind(a.move), data = moveInfo(a.move);
@@ -1337,6 +1399,24 @@ export function resolveTurn(
         }
         // Protecting moves that guard the whole side.
         const used = usedMove['id:' + at(user)?.id];
+        if (used === 'Haze' && !failedNow(mark, user)) {
+          for (const s of seats) if (at(s) && alive(s)) at(s)!.boosts = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 } as Mon['boosts'];
+          event('action', 'Haze: every Pokémon’s stat changes are reset.');
+        }
+        if (used === 'Perish Song' && !failedNow(mark, user))
+          for (const s of seats) {
+            const m = at(s);
+            if (!m || !alive(s) || m.perishCount !== undefined || (m.ability === 'Soundproof' && !(s.side === user.side && s.slot === user.slot))) continue;
+            m.perishCount = 3;
+            event('action', `${label(s)} hears Perish Song: it faints in 3 turns unless it switches out.`);
+          }
+        if (used === 'Wish' && !failedNow(mark, user)) b[sideKey(user.side)] = { ...b[sideKey(user.side)], wishSlot: user.slot };
+        if (FUTURE_MOVES.includes(used ?? '') && !failedNow(mark, user)) {
+          const aimed = a.target && a.target.side !== user.side ? a.target.slot : (opposite(user)?.slot ?? 0);
+          b[sideKey(otherSide(user.side))] = { ...b[sideKey(otherSide(user.side))], futureSlot: aimed };
+        }
+        if ((used === 'Flower Shield' || used === 'Rototiller') && !failedNow(mark, user))
+          event('note', `${used} on the other Pokémon out isn't simulated.`);
         if (used === 'Wide Guard' && !failedNow(mark, user)) wideGuard.add(user.side);
         if (used === 'Quick Guard' && !failedNow(mark, user)) quickGuard.add(user.side);
         if ((used === 'Follow Me' || used === 'Rage Powder') && !failedNow(mark, user)) {
@@ -1345,7 +1425,40 @@ export function resolveTurn(
         }
         afterAction(user, mark);
         acted.add(keyOf(user));
+        entries(before);
         for (const s of seats) if (at(s) && !alive(s)) faintedDuringActions.add(s.side);
+      }
+      function seatIds(): Record<string, string | undefined> {
+        return Object.fromEntries(seats.map((s) => [keyOf(s), at(s)?.id]));
+      }
+      /**
+       * A Pokémon that came in during the action: in doubles its Intimidate reaches both opponents, but the
+       * switch only applied it to the one in view (`faced`, default the one opposite).
+       */
+      function entries(before: Record<string, string | undefined>, faced?: Seat) {
+        for (const s of seats) {
+          const m = at(s);
+          if (!m || m.id === before[keyOf(s)] || !alive(s) || m.ability !== 'Intimidate') continue;
+          const hitAlready = faced && faced.side !== s.side ? faced : opposite(s);
+          for (const o of seats.filter((x) => x.side !== s.side && alive(x) && !(hitAlready && x.slot === hitAlready.slot))) {
+            view(s, o);
+            const source = pokemon(m, b.mode), foe = pokemon(at(o)!, b.mode);
+            source.abilityOn = true;
+            const was = { ...at(o)!.boosts };
+            checkIntimidate(generation(b.mode), source, foe);
+            at(o)!.boosts = { ...at(o)!.boosts, ...foe.boosts };
+            const drop = (at(o)!.boosts.atk || 0) - (was.atk || 0);
+            if (drop) event('action', `Intimidate: ${label(o)}'s Attack ${drop > 0 ? '+' : ''}${drop} (now ${at(o)!.boosts.atk > 0 ? '+' : ''}${at(o)!.boosts.atk}).`);
+            else event('action', `Intimidate: ${label(o)}'s Attack doesn't drop.`);
+            for (const [stat, text] of [['spe', 'Speed'], ['spa', 'Sp. Atk']] as const) {
+              const d = ((at(o)!.boosts as Record<string, number>)[stat] || 0) - ((was as Record<string, number>)[stat] || 0);
+              if (d) event('action', `${label(o)}'s ${text} ${d > 0 ? '+' : ''}${d}.`);
+            }
+            if (at(o)!.ability === 'Rattled' && drop < 0) {
+              applyBoosts(b, at(o)!, at(o)!, { spe: 1 }, false, sideKey(o.side)).forEach((text) => event('action', `Rattled: ${text}.`));
+            }
+          }
+        }
       }
       function failedNow(mark: number, s: Seat): boolean {
         const own = label(s);
@@ -1400,17 +1513,37 @@ export function resolveTurn(
         const t = opposite(s);
         if (!t) continue;
         view(s, t);
+        // Leech Seed: this Pokémon's own seed, drained to the Pokémon now in the seeder's slot.
+        const seed = at(s)!.seededBy;
+        const healer: Seat | undefined = seed !== undefined ? { side: otherSide(s.side), slot: seed } : undefined;
+        view(s, healer && alive(healer) ? healer : t);
+        b[sideKey(s.side)] = { ...b[sideKey(s.side)], isSeeded: seed !== undefined };
+        // Wish and Future Sight land on their own slot: hidden from the other Pokémon of that side.
+        const field = b[sideKey(s.side)] as Record<string, unknown>;
+        const hidden: Record<string, unknown> = {};
+        for (const [key, slotKey] of [['wishTurns', 'wishSlot'], ['wishHp', 'wishSlot'], ['futureSight', 'futureSlot']] as const)
+          if (field[key] !== undefined && field[slotKey] !== undefined && field[slotKey] !== s.slot) hidden[key] = field[key];
+        if (Object.keys(hidden).length) {
+          const rest = { ...field };
+          for (const key of Object.keys(hidden)) delete rest[key];
+          b[sideKey(s.side)] = rest as Battle['playerSide'];
+        }
         const before = hp(s.side) > 0;
         const residual = resolveEndTurn(b, 'max', { [s.side]: actionOf(s)?.assume }, s.side);
         events.push(...residual.events);
         warnings.push(...residual.warnings);
         b = residual.battle;
+        {
+          const after = { ...(b[sideKey(s.side)] as Record<string, unknown>), ...hidden };
+          delete after.isSeeded;
+          if (after.wishTurns === undefined) delete after.wishSlot;
+          if (after.futureSight === undefined) delete after.futureSlot;
+          b[sideKey(s.side)] = after as Battle['playerSide'];
+        }
         if (before && !hp(s.side)) b[sideKey(s.side)] = { ...b[sideKey(s.side)], retaliateTimer: 2 };
         pinchBerry(s.side);
       }
       unburden(tools, heldAtStart);
-      if ((b.playerSide as Record<string, unknown>)?.isSeeded || (b.foeSide as Record<string, unknown>)?.isSeeded)
-        warnings.push('Leech Seed in double battles: it drains for the Pokémon opposite, not tracked per Pokémon yet.');
 
       // Fainted Pokémon: a slot with someone left on the bench waits for a choice; otherwise it stays empty.
       const bench = (side: TurnSide) =>

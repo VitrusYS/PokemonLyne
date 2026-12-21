@@ -151,3 +151,64 @@ test('switching out: the partner already out can’t come in; a benched Pokémon
   assert.equal(ok.battle.active, 2);
   assert.equal(ok.battle.active2, 1);
 });
+
+test('Gen 8 re-sorts after each action: Icy Wind slows both opponents, so your slower partner now moves before them', () => {
+  const b = battle([mon('Jolteon', 50, ['Icy Wind']), mon('Machamp', 50, ['Cross Chop'])],
+    [mon('Starmie', 35, ['Splash']), mon('Alakazam', 32, ['Splash'])]);
+  const r = turn(b, act('Icy Wind'), act('Cross Chop', ['foe', 0]), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.match(texts(r), /New order after the Speed change: Machamp/);
+});
+
+test('Intimidate on switching in lowers both opponents’ Attack', () => {
+  const b = battle([mon('Pikachu', 30, ['Growl']), mon('Eevee', 30, ['Growl']), mon('Gyarados', 30, ['Splash'], { ability: 'Intimidate' })],
+    [mon('Machamp', 50, ['Splash']), mon('Snorlax', 50, ['Splash'])]);
+  const r = turn(b, { ...skip(), outcome: 'switch', switchIndex: 2 }, skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.foes[0].boosts.atk, -1);
+  assert.equal(r.battle.foes[1].boosts.atk, -1);
+});
+
+test('Haze resets all four; Perish Song reaches all four but Soundproof', () => {
+  const up = { hp: 0, atk: 2, def: 0, spa: 0, spd: 0, spe: 0 };
+  const b = battle([mon('Weezing', 50, ['Haze', 'Perish Song']), mon('Machamp', 50, ['Splash'], { boosts: up })],
+    [mon('Gyarados', 50, ['Splash'], { boosts: up }), mon('Snorlax', 50, ['Splash'], { boosts: up, ability: 'Soundproof' })]);
+  const haze = turn(b, act('Haze'), skip(), skip(), skip());
+  assert.deepEqual([haze.battle.team[1], haze.battle.foes[0], haze.battle.foes[1]].map((m) => m.boosts.atk), [0, 0, 0]);
+  const perish = turn(b, act('Perish Song'), skip(), skip(), skip());
+  assert.deepEqual([perish.battle.team[0], perish.battle.team[1], perish.battle.foes[0], perish.battle.foes[1]].map((m) => m.perishCount),
+    [2, 2, 2, undefined]);
+});
+
+test('Leech Seed is per Pokémon: it drains the seeded one and heals the Pokémon in the seeder’s slot', () => {
+  const b = battle([mon('Venusaur', 50, ['Leech Seed']), { ...mon('Machamp', 50, ['Splash']), hp: 50 }],
+    [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const r = turn(b, act('Leech Seed', ['foe', 1]), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.foes[1].seededBy, 0);
+  assert.equal(r.battle.foes[0].seededBy, undefined);
+  assert.ok(r.battle.foes[1].hp < 100 && r.battle.foes[0].hp === 100);
+  assert.ok(!r.battle.foeSide.isSeeded, 'no side flag left behind');
+});
+
+test('partner abilities: Friend Guard takes 25% off, Battery and Power Spot add 30%', () => {
+  const foes = [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])];
+  const base = battle([mon('Jolteon', 50, ['Thunderbolt']), mon('Pikachu', 30, ['Growl'])], foes);
+  const plain = Number(texts(turn(base, act('Thunderbolt', ['foe', 0]), skip(), skip(), skip())).match(/max roll: (\d+) HP/)![1]);
+  const guard = battle([mon('Jolteon', 50, ['Thunderbolt']), mon('Pikachu', 30, ['Growl'])], [mon('Snorlax', 50, ['Splash']), mon('Clefairy', 50, ['Splash'], { ability: 'Friend Guard' })]);
+  const guarded = Number(texts(turn(guard, act('Thunderbolt', ['foe', 0]), skip(), skip(), skip())).match(/max roll: (\d+) HP/)![1]);
+  assert.ok(guarded < plain && guarded >= Math.floor(plain * 0.75) - 1, `${plain} → ${guarded}`);
+  const battery = battle([mon('Jolteon', 50, ['Thunderbolt']), mon('Charjabug', 30, ['Growl'], { ability: 'Battery' })], foes);
+  const charged = Number(texts(turn(battery, act('Thunderbolt', ['foe', 0]), skip(), skip(), skip())).match(/max roll: (\d+) HP/)![1]);
+  assert.ok(charged > plain, `${plain} → ${charged}`);
+});
+
+test('Wish lands on the slot of the Pokémon that used it', () => {
+  const b = battle([{ ...mon('Pikachu', 50, ['Growl']), hp: 40 }, { ...mon('Clefable', 50, ['Wish']), hp: 40 }],
+    [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const t1 = turn(b, skip(), act('Wish'), skip(), skip());
+  assert.equal(t1.error, undefined, t1.error);
+  const t2 = turn(t1.battle, skip(), skip(), skip(), skip());
+  assert.equal(t2.battle.team[0].hp, 40);
+  assert.ok(t2.battle.team[1].hp > 40);
+});

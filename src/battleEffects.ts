@@ -94,6 +94,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
     'yawnTurnsRemaining',
     'aquaRing',
     'perishCount',
+    'seededBy',
     'ingrained',
     'noRetreat',
     'laserFocusTurns',
