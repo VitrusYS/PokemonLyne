@@ -9,6 +9,8 @@ import {Hp,MonSheet,verdict} from './sheets';
 export function EnemyColumn({lyne,battle,readOnly,onPick}) {
   const [hover,setHover]=useState(null);
   const trainer=trainers.find(t=>t.id===lyne?.trainerId);
+  // Hooks before any early return (React needs the same hooks on every render).
+  const ai=useMemo(()=>{if(!battle||(!battle.emptyFoe&&!battle.emptyFoe2))return null;try{return switchInPrediction(battle,battle.emptyFoe?battle.opponent:battle.opponent2);}catch{return null;}},[battle]);
   if(!lyne||!battle)return <aside className="enemy-column"><p className="muted">Select a start node or turn.</p></aside>;
   const own=battle.team[battle.active];
   const slots=Array.from({length:6},(_,i)=>battle.foes[i]);
@@ -17,7 +19,6 @@ export function EnemyColumn({lyne,battle,readOnly,onPick}) {
   const shown=battle.foes[sheetIndex];
   const sheetBattle=shown&&{...battle,opponent:sheetIndex};
   // After a faint (or Eject Button …) the slot is empty: R&B's switch-in AI with the chance from its random rolls.
-  const ai=useMemo(()=>{if(!battle.emptyFoe)return null;try{return switchInPrediction(battle);}catch{return null;}},[battle]);
   const scoreOf=i=>ai?.scores.find(s=>s.index===i);
   const chanceOf=i=>ai?.chances.find(c=>c.index===i);
   const tag=i=>{const c=chanceOf(i);if(!c||c.max<=0)return null;return ai.sure===i?'pick':'maybe';};

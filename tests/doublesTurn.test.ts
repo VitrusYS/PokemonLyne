@@ -258,3 +258,20 @@ test('Receiver takes the fainted partner’s ability; Telepathy dodges the partn
   assert.match(texts(h), /Healer: 30% chance to cure Pikachu/);
   assert.equal(h.battle.team[1].status, 'par');
 });
+
+test('planner: four picks make the planned turn; a replacement goes into the slot that fainted', async () => {
+  const { planTurn } = await import('../src/battle-pages.jsx');
+  const { sendIn } = await import('../src/lyne');
+  const b = battle([mon('Garchomp', 50, ['Earthquake']), mon('Pidgeot', 50, ['Air Slash']), mon('Pikachu', 20, ['Growl'])],
+    [mon('Snorlax', 50, ['Body Slam']), mon('Magikarp', 5, ['Splash']), mon('Blissey', 50, ['Seismic Toss'])]);
+  const missing = planTurn(b, { player: { kind: 'move', slot: 0 }, foe: { kind: 'move', slot: 0 } }, false, 'high');
+  assert.match(missing.error, /Choose an action for Pidgeot/);
+  const r = planTurn(b, { player: { kind: 'move', slot: 0 }, player2: { kind: 'move', slot: 0, target: { side: 'foe', slot: 1 } },
+    foe: { kind: 'move', slot: 0, target: { side: 'player', slot: 1 } }, foe2: { kind: 'move', slot: 0 } }, false, 'high');
+  assert.equal(r.error, '');
+  const after = r.result[0].battle;
+  assert.equal(after.emptyFoe2, true, 'Magikarp fainted');
+  assert.match(r.result[0].plan.player, /Pidgeot: Air Slash .* → Magikarp/);
+  const next = sendIn(after, 'foe', 2, 1);
+  assert.deepEqual([next.opponent, next.opponent2, next.emptyFoe2], [0, 2, undefined]);
+});

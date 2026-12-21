@@ -1,3 +1,6 @@
+import {doublesSeats} from '../battle-pages';
+import {isEmpty} from '../lyne';
+import {predictDoublesEnemyMoves} from '../aiDoubles';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Background,BackgroundVariant,Controls,MiniMap,Panel,ReactFlow,ReactFlowProvider,useNodesState,useReactFlow} from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -100,9 +103,12 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const placeAt=useRef(null);
   const ghostSource=expanded&&lynes.find(l=>l.id===expanded.lyneId);
   const {ghosts,ghostError}=useMemo(()=>{
-    if(!ghostSource||ghostSource.readOnly||!picks.player||!picks.foe)return {ghosts:[],ghostError:''};
-    {const nb=nodeBattle(ghostSource,expanded.nodeId);if(nb?.emptyPlayer||nb?.emptyFoe)return {ghosts:[],ghostError:''};}
-    const turn=planTurn(nodeBattle(ghostSource,expanded.nodeId),picks,false,damageMode);
+    if(!ghostSource||ghostSource.readOnly)return {ghosts:[],ghostError:''};
+    const nb=nodeBattle(ghostSource,expanded.nodeId);
+    if(!nb||isEmpty(nb,'player')||isEmpty(nb,'foe'))return {ghosts:[],ghostError:''};
+    // Doubles: the next turn shows once all four have an action; singles: one per side.
+    if(nb.doubles?doublesSeats(nb).some(s=>!picks[s.key]):!picks.player||!picks.foe)return {ghosts:[],ghostError:''};
+    const turn=planTurn(nb,picks,false,damageMode);
     if(!turn.result.length)return {ghosts:[],ghostError:turn.error};
     const spots=childPos(ghostSource,expanded.nodeId,turn.result.length);
     return {ghostError:'',ghosts:turn.result.map((node,i)=>({lyneId:ghostSource.id,parentId:expanded.nodeId,node,pos:snap(spots[i],GRID,grid)}))};
@@ -127,7 +133,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     saveAnnotation:(lyneId,a)=>updateLyne(lyneId,l=>upsertAnnotation(l,a,now())),
     removeAnnotation:(lyneId,id)=>updateLyne(lyneId,l=>removeAnnotation(l,id,now()),'Note removed'),
     editBattle:(lyneId,nodeId,battle)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,battle,now())),
-    sendIn:(lyneId,nodeId,side,i)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,sendIn(nodeBattle(l,nodeId),side,i),now())),
+    sendIn:(lyneId,nodeId,side,i,slot=0)=>updateLyne(lyneId,l=>setNodeBattle(l,nodeId,sendIn(nodeBattle(l,nodeId),side,i,slot),now())),
     doneEditing:()=>setEditing(null),
     picks,ghostCount:ghosts.length,ghostError,
     ghostEffects:[...new Set(ghosts.flatMap(g=>g.node.events.filter(t=>/flinch|Berry|fails|Focus Sash|Sturdy|chance|paralyzed|burned|poisoned|asleep|frozen|lowered|\(now [+-]|simulated|wakes|Defiant|Competitive/.test(t)).map(t=>t.replace(/\s*\d+ → \d+ \/ \d+ HP \([\d.]+%\)\.?/,''))))],
@@ -137,16 +143,15 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
       if(!ghosts.length)return;
       const {lyneId,parentId}=ghosts[0];
       updateLyne(lyneId,l=>addTurns(l,ghosts.map(g=>({...g.node,id:crypto.randomUUID(),parent:parentId,pos:g.pos})),now()));
-      setPicks(p=>({foe:p.foe}));
+      setPicks(p=>({foe:p.foe,foe2:p.foe2}));
     },
     expand:(lyneId,nodeId)=>{
       const id=lyneId+'|'+(nodeId==='start'?'start':'turn')+'|'+nodeId, m=nodes.find(n=>n.id===id)?.measured;
       base.current=m?{w:m.width,h:m.height}:{w:300,h:200};
       snapshot.current=structuredClone(nodeBattle(lynes.find(l=>l.id===lyneId),nodeId));
       setExpanded({lyneId,nodeId});setFocus({lyneId,nodeId});
-      // Their action starts on the AI's most likely move; yours is up to you.
-      const best=aiOdds(snapshot.current).reduce((top,o)=>!top||o.probability>top.probability?o:top,null);
-      setPicks(best&&best.slot!==undefined?{foe:{kind:'move',slot:best.slot}}:{});
+      // Their action starts on the AI's most likely move (doubles: and target); yours is up to you.
+      setPicks(defaultEnemyPicks(snapshot.current));
       // Bring the grown card fully into view once it has opened.
       setTimeout(()=>rf.fitView({nodes:[{id}],padding:{top:0.25,bottom:0.3,left:0.1,right:0.1},maxZoom:1,duration:400}),320);
     },
@@ -342,7 +347,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
     <div className="planner-layout" data-drawer={drawer||undefined}>
     <div className="planner-canvas" ref={wrapper} data-taking={takeInto||undefined} onPaste={pastePicture} onDragOver={e=>{if([...e.dataTransfer.items].some(i=>i.type.startsWith('image/')))e.preventDefault();}} onDrop={dropPicture} tabIndex={-1}>
       <TeamDrawer open={drawer} setOpen={setDrawer} lyne={focusLyne} battle={focusBattle} isStart={focus?.nodeId==='start'} readOnly={focusLyne?.readOnly}
-        onActive={i=>editFocus(b=>sendIn(b,'player',i))}
+        onActive={i=>editFocus(b=>sendIn(b,'player',i,openSlot(b,'player')))}
         onAdd={mon=>focusBattle.team.length>=6?setMessage('The team is full. Move one Pokémon to the box first (↓).'):editFocus(b=>({...b,team:[...b.team,structuredClone(mon)]}))}
         onRemove={i=>editFocus(b=>{const team=b.team.filter((_,j)=>j!==i);return {...b,team,box:[...(b.box||[]).filter(m=>m.id!==b.team[i].id),b.team[i]],active:Math.min(b.active>i?b.active-1:b.active,team.length-1)};})}
         onGameTeam={()=>actions.useGameTeam(focusLyne.id)}/>
@@ -402,12 +407,31 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
         onChooseFolder={pickFolder} onClose={()=>{setPictures(false);placeAt.current=null;}}/>}
       <LibraryPanel open={library} onClose={()=>setLibrary(false)} lynes={lynes} loaded={loaded} attempt={attempt} onShow={show} onToggle={toggleLoaded} recorded={recorded} onOpenRecorded={openRecorded}/>
     </div>
-    <EnemyColumn lyne={focusLyne} battle={focusBattle} readOnly={focusLyne?.readOnly} onPick={i=>editFocus(b=>sendIn(b,'foe',i))}/>
+    <EnemyColumn lyne={focusLyne} battle={focusBattle} readOnly={focusLyne?.readOnly} onPick={i=>editFocus(b=>sendIn(b,'foe',i,openSlot(b,'foe')))}/>
     </div>
   </PlannerActions.Provider>;
 }
 
 /** The lyne planner: a full-tab canvas of fight plans for the active profile. */
+/** The AI's most likely move for each enemy out (doubles: with its most likely target). */
+/** Doubles: the slot a picked Pokémon goes to — the empty one, else the left. */
+const openSlot=(b,side)=>b?.doubles&&(side==='player'?b.emptyPlayer2&&!b.emptyPlayer:b.emptyFoe2&&!b.emptyFoe)?1:0;
+function defaultEnemyPicks(battle) {
+  if(!battle)return {};
+  if(battle.doubles){
+    let odds;try{odds=predictDoublesEnemyMoves(battle,{options:{},excluded:[],acceptUnknown:true});}catch{return {};}
+    const picks={};
+    for(const e of odds.enemies){
+      const best=e.moves.reduce((top,m)=>!top||m.probability>top.probability?m:top,null);
+      if(!best||!(best.probability>0))continue;
+      const target=best.targets&&Object.entries(best.targets).reduce((t,x)=>!t||x[1]>t[1]?x:t,null);
+      picks[e.slot?'foe2':'foe']={kind:'move',slot:best.slot,...(target?{target:{side:'player',slot:+target[0]}}:{})};
+    }
+    return picks;
+  }
+  const best=aiOdds(battle).reduce((top,o)=>!top||o.probability>top.probability?o:top,null);
+  return best&&best.slot!==undefined?{foe:{kind:'move',slot:best.slot}}:{};
+}
 export function PlannerPage(props) {
   return <ReactFlowProvider><Canvas {...props}/></ReactFlowProvider>;
 }

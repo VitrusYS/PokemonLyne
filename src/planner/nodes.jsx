@@ -1,3 +1,5 @@
+import {DoublesDetail} from './DoublesDetail';
+import {isEmpty} from '../lyne';
 import {createContext,memo,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {Handle,NodeResizer,Position} from '@xyflow/react';
 import {matchup} from '../engine';
@@ -30,7 +32,24 @@ function useVerdict(battle) {
   return useMemo(()=>{try{return matchup(battle);}catch{return null;}},[battle]);
 }
 const speedText={fast:'You move first',slow:'They move first',tie:'Speed tie'};
+/** Double battles: both pairs, left slots on top. */
+function DoublesMatchup({battle,children}) {
+  const own=[battle.active,battle.active2], theirs=[battle.opponent,battle.opponent2];
+  const empty=(side,slot)=>side==='player'?(slot?battle.emptyPlayer2:battle.emptyPlayer):(slot?battle.emptyFoe2:battle.emptyFoe);
+  return <div className="lyne-matchup lyne-matchup-doubles">
+    {[0,1].map(slot=>(own[slot]!==undefined||theirs[slot]!==undefined)&&<div className="lyne-pair" key={slot}>
+      {own[slot]!==undefined?<Side mon={battle.team[own[slot]]} empty={empty('player',slot)}/>:<span/>}
+      <span className="lyne-vs muted">·</span>
+      {theirs[slot]!==undefined?<Side mon={battle.foes[theirs[slot]]} foe empty={empty('foe',slot)}/>:<span/>}
+    </div>)}
+    {children}
+  </div>;
+}
 function Matchup({battle,children}) {
+  if(battle.doubles)return <DoublesMatchup battle={battle}>{children}</DoublesMatchup>;
+  return <SinglesMatchup battle={battle}>{children}</SinglesMatchup>;
+}
+function SinglesMatchup({battle,children}) {
   const found=useVerdict(battle), verdict=battle.emptyPlayer||battle.emptyFoe?null:found;
   const aiNext=useMemo(()=>{if(!battle.emptyFoe)return null;try{const p=switchInPrediction(battle);return p?.sure!==undefined?battle.foes[p.sure].species:null;}catch{return null;}},[battle]);
   return <div className="lyne-matchup" style={markerStyle(verdict)} data-marked={verdict?'':undefined}>
@@ -46,7 +65,10 @@ function Matchup({battle,children}) {
 function Expandable({data,nodeId,battle}) {
   const a=useActions();
   return <div className="lyne-expand" data-open={data.expanded||undefined}>
-    <div className="lyne-expand-inner nodrag nowheel">{data.expanded && <TurnDetail battle={battle} readOnly={data.lyne.readOnly}
+    <div className="lyne-expand-inner nodrag nowheel">{data.expanded && battle.doubles && <DoublesDetail battle={battle} readOnly={data.lyne.readOnly}
+      picks={a.picks} onPick={data.lyne.readOnly||isEmpty(battle,'player')||isEmpty(battle,'foe')?undefined:a.pick}
+      onAssume={data.lyne.readOnly?undefined:a.assume} onSendIn={(side,i,slot)=>a.sendIn(data.lyne.id,nodeId,side,i,slot)}/>}
+      {data.expanded && !battle.doubles && <TurnDetail battle={battle} readOnly={data.lyne.readOnly}
       picks={a.picks} onPick={data.lyne.readOnly||battle.emptyPlayer||battle.emptyFoe?undefined:a.pick} onChange={b=>a.editBattle(data.lyne.id,nodeId,b)}
       onAssume={data.lyne.readOnly?undefined:a.assume} onSendIn={(side,i)=>a.sendIn(data.lyne.id,nodeId,side,i)}/>}</div>
   </div>;
@@ -55,13 +77,13 @@ function Expandable({data,nodeId,battle}) {
 function FocusBar({data,nodeId,battle,children}) {
   const a=useActions();
   if(!data.expanded)return null;
-  const empty=battle?.emptyPlayer||battle?.emptyFoe;
+  const empty=battle&&(isEmpty(battle,'player')||isEmpty(battle,'foe'));
   return <footer className="nodrag lyne-focusbar">
     {a.ghostCount>0 && !empty && <button className="primary" onClick={()=>a.addGhosts()}>{a.ghostCount>1?`Add ${a.ghostCount} turns`:'Add turn'}</button>}
     {a.ghostError && !empty && <span className="lyne-pick-error" role="status">{a.ghostError.replace('Choose Manual and record its effects; they are not guessed.','Set what it does in the Full calculator (Manual).')}</span>}
     {a.ghostEffects?.length>0 && <ul className="lyne-effects" aria-label="What else happens">{a.ghostEffects.map(t=><li key={t}>{t}</li>)}</ul>}
     {empty && <span className="muted lyne-pick-hint">Choose who comes in first (here, on the right, or in Your Pokémon).</span>}
-    {!a.ghostCount && !a.ghostError && !data.lyne.readOnly && !empty && <span className="muted lyne-pick-hint">Pick a move (or switch) for each side to see the next turn.</span>}
+    {!a.ghostCount && !a.ghostError && !data.lyne.readOnly && !empty && <span className="muted lyne-pick-hint">{battle?.doubles?'Pick a move (and target) or a switch for each of the four to see the next turn.':'Pick a move (or switch) for each side to see the next turn.'}</span>}
     {!data.lyne.readOnly && <button title="Edit everything about this state in the calculator (IVs, EVs, moves, boosts, field); changes are saved to the plan" onClick={()=>a.planFrom(data.lyne,nodeId)}>Full calculator</button>}
     {children}
     <button onClick={()=>a.collapse(data.lyne,nodeId)}>Close</button>

@@ -256,13 +256,28 @@ export function recordedToLyne(
  * after a faint, the newcomer enters properly (entry hazards and effects); otherwise this just
  * changes who is out, like picking the lead on a start node.
  */
-export function sendIn(b: Battle, side: 'player' | 'foe', index: number): Battle {
+export function sendIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0 | 1 = 0): Battle {
   const list = side === 'player' ? b.team : b.foes;
   const mon = list[index];
   if (!mon || mon.hp <= 0) return b;
+  if (b.doubles && slot === 1) {
+    // The second slot: the same switch-in, done on a view where that slot is the one "out".
+    const key = side === 'player' ? 'active' : 'opponent', key2 = side === 'player' ? 'active2' : 'opponent2';
+    const empty = side === 'player' ? 'emptyPlayer' : 'emptyFoe', empty2 = side === 'player' ? 'emptyPlayer2' : 'emptyFoe2';
+    if (index === b[key] && !b[empty]) return b;
+    if (!b[empty2]) return { ...b, [key2]: index };
+    const view = { ...b, [key]: b[key2] ?? b[key], [empty]: true, [key2]: b[key] } as Battle;
+    const after = switchEntry(view, side, index).battle;
+    const out = { ...after, [key]: b[key], [key2]: after[key], [empty]: b[empty] } as Battle;
+    delete (out as Record<string, unknown>)[empty2];
+    if (!out[empty]) delete (out as Record<string, unknown>)[empty];
+    return out;
+  }
+  if (b.doubles && index === (side === 'player' ? b.active2 : b.opponent2)) return b;
   const empty = side === 'player' ? b.emptyPlayer : b.emptyFoe;
   if (empty) return switchEntry(b, side, index).battle;
   return side === 'player' ? { ...b, active: index } : { ...b, opponent: index };
 }
 /** True when that side's slot waits for a replacement. */
-export const isEmpty = (b: Battle, side: 'player' | 'foe') => !!(side === 'player' ? b.emptyPlayer : b.emptyFoe);
+export const isEmpty = (b: Battle, side: 'player' | 'foe') =>
+  !!(side === 'player' ? b.emptyPlayer || b.emptyPlayer2 : b.emptyFoe || b.emptyFoe2);

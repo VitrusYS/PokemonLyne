@@ -1393,6 +1393,12 @@ export function resolveTurn(
           event('action', `${who} uses Ally Switch · it swaps places with ${withWhom}.`);
           continue;
         }
+        if (a.move === 'Follow Me' || a.move === 'Rage Powder') {
+          spend();
+          spotlight[user.side] = { seat: user, move: a.move };
+          event('action', `${label(user)} uses ${a.move} · it becomes the center of attention: the opponents' single-target moves go to it this turn.`);
+          continue;
+        }
         if (a.move === 'Spotlight') {
           const target = chosenSeat && chosenSeat.side !== user.side ? chosenSeat : facing;
           spend();
@@ -1484,6 +1490,11 @@ export function resolveTurn(
             blocked = true;
             continue;
           }
+          // A spread move on a target it can't affect (Earthquake on a Flying partner): said, not a 0 HP hit.
+          if (spread && !first_ && data && typeFactor(b, at(user)!, at(target)!, data.type) === 0 && !['Thousand Arrows'].includes(a.move)) {
+            event('action', `${label(user)}'s ${a.move} doesn't affect ${label(target)}.`);
+            continue;
+          }
           const result = hit(user, target, a, !first_, !spread || targets.filter(alive).length < 2);
           if (result) return result;
           if (first_) {
@@ -1535,10 +1546,6 @@ export function resolveTurn(
           event('note', `${used} on the other Pokémon out isn't simulated.`);
         if (used === 'Wide Guard' && !failedNow(mark, user)) wideGuard.add(user.side);
         if (used === 'Quick Guard' && !failedNow(mark, user)) quickGuard.add(user.side);
-        if ((used === 'Follow Me' || used === 'Rage Powder') && !failedNow(mark, user)) {
-          spotlight[user.side] = { seat: user, move: used };
-          event('note', `${label(user)} becomes the center of attention: the opponents' single-target moves go to it this turn.`);
-        }
         afterAction(user, mark);
         acted.add(keyOf(user));
         entries(before);

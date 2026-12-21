@@ -1,3 +1,4 @@
+import {slotIndex} from './doubles';
 import {rollFor} from './damageMode';
 import {nextPlannedMove} from './readiness';
 import {holdSettled} from './liveHold';
@@ -123,7 +124,54 @@ const actionChoices = (battle,side,action,crit,mode) => {
 // Generic engine caveats are not something the player can act on; keep what happened in the turn.
 const readableEvent=text=>!/^(Projected actions|Timer rows|Without recorded action checks|Equal-speed residual order)/.test(text);
 /** `mode`: the damage mode setting (High / Average / Low / Worst case) for moves without a picked roll. */
+/** Double battles: the seats out (picks keys player / player2 / foe / foe2) and the battle seen from each. */
+export function doublesSeats(battle) {
+  const seats=[];
+  for(const side of ['player','foe'])for(const slot of [0,1]){
+    const index=slotIndex(battle,side,slot);
+    const list=side==='player'?battle.team:battle.foes;
+    if(index===undefined||!list[index]||list[index].hp<=0)continue;
+    const key=side+(slot?'2':'');
+    const view=side==='player'?{...battle,active:index,active2:slot?battle.active:battle.active2}:{...battle,opponent:index,opponent2:slot?battle.opponent:battle.opponent2};
+    seats.push({side,slot,key,index,mon:list[index],view});
+  }
+  return seats;
+}
+function planDoublesTurn(battle,actions,crit,mode) {
+  const seats=doublesSeats(battle);
+  const missing=seats.find(s=>!actions[s.key]);
+  if(missing)return {result:[],error:`Choose an action for ${missing.mon.nickname||missing.mon.species}.`};
+  const clean={...battle,liveInfo:undefined};
+  const options=seats.map(s=>{
+    const pick=actions[s.key];
+    const assume=actions.assume?.[s.key];
+    const cleanAssume=assume&&Object.fromEntries(Object.entries(assume).filter(([k,v])=>v===true||(k==='hits'&&Number.isInteger(v))));
+    return actionChoices({...s.view,liveInfo:undefined},s.side,pick,crit,mode).slice(0,4).map(a=>({
+      ...a,...(pick.target?{target:pick.target}:{}),...(cleanAssume&&Object.keys(cleanAssume).length&&a.outcome!=='switch'?{assume:cleanAssume}:{}),
+    }));
+  });
+  if(options.some(o=>!o.length))return {result:[],error:'Pick a current damage roll.'};
+  const plans=new Map(), errors=[];
+  const combos=options.reduce((acc,list)=>acc.flatMap(c=>list.map(a=>[...c,a])),[[]]).slice(0,16);
+  const name=s=>s.mon.nickname||s.mon.species;
+  const targetName=t=>{if(!t)return '';const list=t.side==='player'?battle.team:battle.foes;const i=slotIndex(battle,t.side,t.slot);return i===undefined?'':' → '+(list[i].nickname||list[i].species);};
+  for(const combo of combos){
+    const input={first:'auto',remaining:clean.effectTurns||{},damageMode:mode};
+    seats.forEach((s,i)=>{input[s.key]=combo[i];});
+    for(const k of ['player','foe'])if(!input[k])input[k]={move:'',outcome:'skip',critical:false,manualDamage:0,note:''};
+    try{
+      const turn=resolveTurn(clean,input);
+      if(turn.error){errors.push(turn.error);continue;}
+      const text=side=>seats.filter(s=>s.side===side).map((s,i)=>{const a=combo[seats.indexOf(s)];
+        return name(s)+': '+describeAction({...s.view,liveInfo:undefined},side,a,matchMoves(s.view,side,crit)[actions[s.key].slot]?.rolls?.length)+(a.outcome!=='switch'&&a.target?targetName(a.target):'');}).join(' · ');
+      const after={...turn.battle,liveInfo:undefined};
+      plans.set(battleSignature(after),{battle:after,plan:{player:text('player'),foe:text('foe')},events:turn.events.map(e=>e.text).filter(readableEvent)});
+    }catch(error){errors.push(error.message);}
+  }
+  return {result:[...plans.values()],error:errors[0]||(plans.size?'':'Nothing to plan.')};
+}
 export function planTurn(battle,actions,crit,mode) {
+  if (battle.doubles) return planDoublesTurn(battle,actions,crit,mode);
   if (!actions.player || !actions.foe) return {result:[],error:'Choose one action on each side.'};
   const plans=new Map(), errors=[];
   // Only whether the battle is wild matters to the turn (Roar and Teleport end a wild battle).

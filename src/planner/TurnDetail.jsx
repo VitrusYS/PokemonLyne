@@ -15,7 +15,7 @@ import {INFATUATION_BITS} from '../actionChance';
  * Chances that decide whether this Pokémon acts. Nothing is assumed: the status goes on until
  * its end is certain, and the player can pick what happens this turn.
  */
-function ChanceChoices({battle,side,mon,move,value={},onChange}) {
+export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   const rows=[];
   const add=(key,label,chance,info,can=true)=>rows.push({key,label,chance,info,can});
   const sleep=sleepOdds(mon);
@@ -66,7 +66,7 @@ const STATUSES=[['','Healthy'],['psn','Poisoned'],['tox','Badly poisoned'],['brn
 const typeOf=move=>gen.moves.get(keyOf(move))?.type||'Normal';
 
 /** HP bar with a move's damage range drawn on it: solid = always lost, faded = may be lost. */
-function DamageBar({hp,row}) {
+export function DamageBar({hp,row}) {
   const now=Math.max(0,Math.min(100,hp??100));
   const max=row?Math.min(now,row.maxPercent):0, min=row?Math.min(now,row.minPercent):0;
   return <div className="damage-bar" title={row?`${row.minPercent.toFixed(1)}–${row.maxPercent.toFixed(1)}% · ${now-max<=0?(now-min<=0?'always KOs':'may KO'):'leaves '+Math.round(now-max)+'–'+Math.round(now-min)+'%'}`:Math.round(now)+'% HP'}>

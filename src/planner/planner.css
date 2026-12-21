@@ -317,3 +317,19 @@ main.full-tab>:not(.planner-canvas){margin:8px 16px 0}
 .enemy-slots button[data-ai=maybe]{border-style:dashed}
 .enemy-ai-tag{margin-left:6px;padding:0 5px;border-radius:6px;background:var(--focus);color:var(--bg,#111);font-size:.7rem;font-weight:600}
 .enemy-slots button[data-ai=maybe] .enemy-ai-tag{background:transparent;color:inherit;border:1px solid var(--line)}
+.turn-detail-doubles .turn-detail-side{min-width:0}
+.doubles-second{display:block;font-size:10px;line-height:1.1}
+.doubles-targets button small{font-size:9px;margin-left:2px}
+.doubles-board{margin-top:8px;font-size:12px}
+.doubles-board summary{cursor:pointer;color:var(--muted)}
+.doubles-board table{width:100%;border-collapse:collapse;margin-top:4px}
+.doubles-board th,.doubles-board td{padding:2px 4px;text-align:left;font-weight:normal;vertical-align:middle;border-top:1px solid var(--line)}
+.doubles-board th{white-space:nowrap}
+.doubles-board th img{vertical-align:middle;margin-right:4px}
+.doubles-board tr[data-side=foe] th{color:#f1b9a8}
+.doubles-note{font-size:11px;margin:4px 0 0}
+.lyne-matchup-doubles{display:grid;gap:4px}
+.lyne-matchup-doubles .lyne-pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
+.lyne-matchup-doubles .lyne-side{min-width:0;overflow:hidden}
+.lyne-matchup-doubles .lyne-side > div{min-width:0}
+.lyne-matchup-doubles .lyne-side b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
