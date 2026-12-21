@@ -1,0 +1,142 @@
+// Double battles, step 2: planned turns with four Pokémon.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { damage, makeMon, type Battle, type Mon } from '../src/engine';
+import { resolveTurn, type TurnAction, type TurnInput } from '../src/turns';
+import { pairView, withDefaultLeads } from '../src/doubles';
+
+const mon = (species: string, level: number, moves: string[], extra: Partial<Mon> = {}) =>
+  makeMon(species, 'rnb', { level, moves, pp: moves.map(() => 10), ...extra });
+const battle = (team: Mon[], foes: Mon[], extra: Partial<Battle> = {}): Battle => withDefaultLeads({
+  mode: 'rnb', turn: 1, team, foes, box: [], active: 0, opponent: 0, weather: '', terrain: '', doubles: true,
+  trickRoom: false, gravity: false, playerSide: {}, foeSide: {}, ...extra,
+} as unknown as Battle);
+const act = (move: string, target?: [TurnAction['target'] extends infer T ? T extends { side: infer S } ? S : never : never, 0 | 1], extra: Partial<TurnAction> = {}): TurnAction => ({
+  move, outcome: 'max', critical: false, manualDamage: 0, note: '', ...(target ? { target: { side: target[0], slot: target[1] } } : {}), ...extra,
+});
+const skip = (): TurnAction => ({ move: '', outcome: 'skip', critical: false, manualDamage: 0, note: '' });
+const turn = (b: Battle, p: TurnAction, p2: TurnAction, f: TurnAction, f2: TurnAction) =>
+  resolveTurn(b, { player: p, player2: p2, foe: f, foe2: f2, first: 'auto', remaining: {} } as TurnInput);
+const texts = (r: { events: { text: string }[] }) => r.events.map((e) => e.text).join('\n');
+const pctOf = (m: Mon) => m.hp;
+
+test('all four act in Speed order, each on its chosen target', () => {
+  const b = battle([mon('Jolteon', 30, ['Thunderbolt']), mon('Snorlax', 50, ['Body Slam'])],
+    [mon('Gyarados', 50, ['Waterfall']), mon('Shuckle', 50, ['Rock Throw'])]);
+  const r = turn(b, act('Thunderbolt', ['foe', 0]), act('Body Slam', ['foe', 1]), act('Waterfall', ['player', 1]), act('Rock Throw', ['player', 0]));
+  assert.equal(r.error, undefined, r.error);
+  const order = r.events.find((e) => e.phase === 'order')!.text;
+  assert.match(order, /Gyarados.*Jolteon.*Snorlax.*Shuckle/);
+  assert.ok(pctOf(r.battle.foes[0]) < 100 && pctOf(r.battle.foes[1]) < 100);
+  assert.ok(pctOf(r.battle.team[0]) < 100 && pctOf(r.battle.team[1]) < 100);
+  // Thunderbolt went to Gyarados, not Shuckle.
+  assert.match(texts(r), /Jolteon uses Thunderbolt .* to Gyarados/);
+});
+
+test('a spread move hits both opponents at 0.75× and spends one PP', () => {
+  const b = battle([mon('Garchomp', 50, ['Rock Slide']), mon('Pikachu', 30, ['Growl'])],
+    [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const r = turn(b, act('Rock Slide'), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  const hits = r.events.filter((e) => /Garchomp uses Rock Slide/.test(e.text));
+  assert.equal(hits.length, 2);
+  assert.equal(r.battle.team[0].pp![0], 9);
+  const spread = damage(pairView(b, 0, 0), 'player', 'Rock Slide').max;
+  assert.match(hits[0].text, new RegExp(`max roll: ${spread} HP`));
+});
+
+test('Earthquake hits the partner too; a Flying partner is immune', () => {
+  const b = battle([mon('Garchomp', 50, ['Earthquake']), mon('Machamp', 50, ['Growl'])],
+    [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const r = turn(b, act('Earthquake'), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.ok(r.battle.team[1].hp < 100, 'Machamp is hit');
+  const safe = battle([mon('Garchomp', 50, ['Earthquake']), mon('Pidgeot', 50, ['Growl'])], [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const r2 = turn(safe, act('Earthquake'), skip(), skip(), skip());
+  assert.equal(r2.battle.team[1].hp, 100);
+  assert.ok(r2.battle.foes[0].hp < 100 && r2.battle.foes[1].hp < 100);
+});
+
+test('a fainted target is replaced by the other opponent', () => {
+  const b = battle([mon('Garchomp', 80, ['Dragon Claw']), mon('Alakazam', 80, ['Psychic'])],
+    [mon('Magikarp', 5, ['Splash']), mon('Snorlax', 50, ['Splash'])]);
+  // Alakazam is faster and KOs Magikarp; Garchomp aimed at Magikarp too.
+  const r = turn(b, act('Dragon Claw', ['foe', 0]), act('Psychic', ['foe', 0]), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.foes[0].hp, 0);
+  assert.match(texts(r), /Garchomp uses Dragon Claw .* to Snorlax/);
+});
+
+test('Protect guards only the Pokémon that used it', () => {
+  const b = battle([mon('Jolteon', 50, ['Thunderbolt']), mon('Raichu', 50, ['Thunderbolt'])],
+    [mon('Gyarados', 50, ['Protect']), mon('Lapras', 50, ['Splash'])]);
+  const r = turn(b, act('Thunderbolt', ['foe', 0]), act('Thunderbolt', ['foe', 1]), act('Protect'), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.foes[0].hp, 100);
+  assert.ok(r.battle.foes[1].hp < 100);
+});
+
+test('Follow Me draws single-target moves; spread moves still hit both', () => {
+  const b = battle([mon('Jolteon', 50, ['Thunderbolt', 'Discharge']), mon('Raichu', 50, ['Growl'])],
+    [mon('Clefable', 50, ['Follow Me']), mon('Gyarados', 50, ['Splash'])]);
+  const r = turn(b, act('Thunderbolt', ['foe', 1]), skip(), act('Follow Me'), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.foes[1].hp, 100, 'Gyarados untouched');
+  assert.ok(r.battle.foes[0].hp < 100, 'Clefable took the hit');
+});
+
+test('Lightning Rod draws Electric moves', () => {
+  const b = battle([mon('Jolteon', 50, ['Thunderbolt']), mon('Raichu', 50, ['Growl'])],
+    [mon('Gyarados', 50, ['Splash']), mon('Rhydon', 50, ['Splash'], { ability: 'Lightning Rod' })]);
+  const r = turn(b, act('Thunderbolt', ['foe', 0]), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.foes[0].hp, 100);
+  assert.match(texts(r), /Lightning Rod draws Thunderbolt/);
+});
+
+test('Helping Hand (+5 priority, so it comes first) makes the partner’s move 1.5× stronger', () => {
+  const b = battle([mon('Jolteon', 50, ['Thunderbolt']), mon('Clefable', 50, ['Helping Hand'])], [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  const base = damage(pairView(b, 0, 0), 'player', 'Thunderbolt').max;
+  const r = turn(b, act('Thunderbolt', ['foe', 0]), act('Helping Hand'), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.match(r.events[0].text, /^Order: Clefable/);
+  assert.match(texts(r), /Helping Hand · Jolteon's move this turn is 1.5× stronger/);
+  const got = Number(texts(r).match(/Jolteon uses Thunderbolt · max roll: (\d+) HP/)![1]);
+  assert.equal(got, Math.floor(base * 1.5), `${base} → ${got}`);
+  // Without a partner that still moves, it fails.
+  const alone = battle([mon('Clefable', 50, ['Helping Hand']), { ...mon('Jolteon', 50, ['Thunderbolt']), hp: 0 }], [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])]);
+  assert.match(texts(turn(alone, act('Helping Hand'), skip(), skip(), skip())), /Helping Hand · it fails: no partner/);
+});
+
+test('Wide Guard blocks spread moves for its whole side', () => {
+  const b = battle([mon('Garchomp', 50, ['Rock Slide']), mon('Pikachu', 30, ['Growl'])],
+    [mon('Hitmontop', 60, ['Wide Guard']), mon('Snorlax', 50, ['Splash'])]);
+  const r = turn(b, act('Rock Slide'), skip(), act('Wide Guard'), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.foes[0].hp, 100);
+  assert.equal(r.battle.foes[1].hp, 100);
+  assert.equal(r.battle.team[0].pp![0], 9, 'the move was still used');
+});
+
+test('a fainted Pokémon with someone left on the bench leaves its slot to be chosen; with no one left, the slot stays empty', () => {
+  const b = battle([mon('Garchomp', 90, ['Dragon Claw']), mon('Pikachu', 30, ['Growl'])],
+    [mon('Snorlax', 50, ['Splash']), mon('Magikarp', 5, ['Splash']), mon('Zigzagoon', 20, ['Tackle'])]);
+  const r = turn(b, act('Dragon Claw', ['foe', 1]), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.emptyFoe2, true);
+  const last = battle([mon('Garchomp', 90, ['Dragon Claw']), mon('Pikachu', 30, ['Growl'])], [mon('Snorlax', 50, ['Splash']), mon('Magikarp', 5, ['Splash'])]);
+  const r2 = turn(last, act('Dragon Claw', ['foe', 1]), skip(), skip(), skip());
+  assert.equal(r2.battle.emptyFoe2, undefined);
+  assert.equal(r2.battle.opponent2, undefined);
+});
+
+test('the end of the turn reaches all four: sandstorm hurts each non-immune Pokémon once', () => {
+  const b = battle([mon('Pikachu', 50, ['Growl']), mon('Garchomp', 50, ['Growl'])],
+    [mon('Snorlax', 50, ['Splash']), mon('Blissey', 50, ['Splash'])], { weather: 'Sand', effectTurns: { weather: 5 } });
+  const r = turn(b, skip(), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.ok(r.battle.team[0].hp < 100 && r.battle.foes[0].hp < 100 && r.battle.foes[1].hp < 100);
+  assert.equal(r.battle.team[1].hp, 100, 'Garchomp is Ground type');
+  assert.equal((texts(r).match(/Sand ?storm|Sand:/g) || []).length >= 3, true);
+  assert.equal(r.battle.effectTurns?.weather, 4, 'the weather counts down once');
+});

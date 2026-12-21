@@ -24,7 +24,8 @@ const TIMER_NAMES = {
 } as const;
 
 /** Deterministic residual projection. Unobserved counters are ranges, never invented facts. */
-export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', picks: Partial<Record<Side, Assume>> = {}) {
+/** `only`: double battles run the end of the turn once per Pokémon; this side's Pokémon only. */
+export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', picks: Partial<Record<Side, Assume>> = {}, only?: Side) {
   const battle = clone(start),
     events: EndTurnEvent[] = [],
     warnings: string[] = [];
@@ -61,8 +62,8 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       warnings: ['Automatic residual resolution is currently Run & Bun only.'],
     };
   const [ps, fs] = battleSpeeds(battle);
-  const order: Side[] = ps >= fs ? ['player', 'foe'] : ['foe', 'player'];
-  if (ps === fs)
+  const order: Side[] = (ps >= fs ? ['player', 'foe'] : ['foe', 'player']).filter((s) => !only || s === only) as Side[];
+  if (ps === fs && !only)
     warnings.push(
       'Equal-speed residual order assumes your Pokémon first; order-sensitive residual KOs need both branches.',
     );

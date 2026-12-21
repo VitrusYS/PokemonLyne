@@ -199,6 +199,11 @@ export type Battle = {
   /** Double battles: team / foes index of the second Pokémon out on each side (none when it fainted with no one left). */
   active2?: number;
   opponent2?: number;
+  /** Double battles: the second slot fainted and a replacement has to be chosen. */
+  emptyPlayer2?: boolean;
+  emptyFoe2?: boolean;
+  /** Planned double turns: this hit of a spread move has only one target (no 0.75×). Transient. */
+  oneTarget?: boolean;
   weather: string;
   terrain: string;
   doubles: boolean;
@@ -495,7 +500,8 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       overrides: order ? ({ ...edits, turnOrder: order } as any) : edits,
     });
     const field = new lib.Field({
-      gameType: b.doubles ? 'Doubles' : 'Singles',
+      // A spread move that has only one target left does full damage (no 0.75×).
+      gameType: b.doubles && !b.oneTarget ? 'Doubles' : 'Singles',
       weather: b.weather || undefined,
       terrain: b.terrain || undefined,
       isTrickRoom: b.trickRoom,

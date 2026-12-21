@@ -98,7 +98,7 @@ test('Ivan: Sealeo’s Whirlpool binding is never assumed to be the short one; t
 
 // ── Twins Gina and Mia (double battle): Dedenne, Clefairy, Abra, Togedemaru ──
 
-test('Gina & Mia: a double battle — the calculator spreads Dazzling Gleam (0.75×); planned turns say doubles aren’t simulated', () => {
+test('Gina & Mia: a double battle — the calculator spreads Dazzling Gleam (0.75×); a planned turn with one target left hits for full damage', () => {
   const single = battle(marshtomp(), foeOf(GINA_MIA, 'Dedenne'));
   const double = battle(marshtomp(), foeOf(GINA_MIA, 'Dedenne'), { doubles: true });
   const one = damage(single, 'foe', 'Dazzling Gleam').max, spread = damage(double, 'foe', 'Dazzling Gleam').max;
@@ -109,7 +109,8 @@ test('Gina & Mia: a double battle — the calculator spreads Dazzling Gleam (0.7
   const helped = damage({ ...double, foeSide: { isHelpingHand: true } } as Battle, 'foe', 'Dazzling Gleam').max;
   assert.ok(helped > spread);
   const r = resolveTurn(double, { player: act('Growl', 'skip'), foe: act('Dazzling Gleam', 'max'), first: 'foe', remaining: {} });
-  assert.match(r.error ?? '', /supports singles/);
+  assert.equal(r.error, undefined, r.error);
+  assert.match(r.events.map((e) => e.text).join('\n'), new RegExp(`Dazzling Gleam · max roll: ${one} HP`));
 });
 
 // ── Lass Haley: Lumineon (Water Veil), Gloom (Stench), Staravia (Intimidate, Fighting Gem), Numel (Simple, Passho) ──
