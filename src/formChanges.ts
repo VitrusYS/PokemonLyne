@@ -1,6 +1,6 @@
 // Abilities that change a Pokémon's form in battle (pokeemerald-expansion 1.6.0 form change tables, Gen 8 rules
 // where Run & Bun's Mechanic Changes says nothing): Disguise, Ice Face, Shields Down, Power Construct and
-// Hunger Switch. Each one changes `species`, so stats and types follow from the new form.
+// Hunger Switch, Forecast. Each one changes `species`, so stats and types follow from the new form.
 import { type Battle, type Mon, pokemon } from './engine';
 
 const name = (m: Mon) => m.nickname || m.species;
@@ -72,12 +72,39 @@ function iceFaceEntry(b: Battle, m: Mon, say: (text: string) => void) {
 export function entryForms(b: Battle, m: Mon, say: (text: string) => void) {
   shieldsDown(b, m, say);
   iceFaceEntry(b, m, say);
+  forecastOne(b, m, say, out(b));
+}
+
+const FORECAST: Record<string, string> = { Sun: 'Castform-Sunny', 'Harsh Sunshine': 'Castform-Sunny', Rain: 'Castform-Rainy', 'Heavy Rain': 'Castform-Rainy', Hail: 'Castform-Snowy' };
+const FORECAST_TYPE: Record<string, string> = { 'Castform-Sunny': 'Fire', 'Castform-Rainy': 'Water', 'Castform-Snowy': 'Ice', Castform: 'Normal' };
+function out(b: Battle): Mon[] {
+  return [
+    b.emptyPlayer ? undefined : b.team[b.active], b.emptyFoe ? undefined : b.foes[b.opponent],
+    b.doubles && !b.emptyPlayer2 ? b.team[b.active2 ?? -1] : undefined, b.doubles && !b.emptyFoe2 ? b.foes[b.opponent2 ?? -1] : undefined,
+  ].filter((m): m is Mon => !!m && m.hp > 0);
+}
+function forecastOne(b: Battle, m: Mon, say: (text: string) => void, field: Mon[]) {
+  if (m.ability !== 'Forecast' || m.transformed || !m.species.startsWith('Castform') || m.hp <= 0) return;
+  // Cloud Nine and Air Lock: the weather has no effect, so Castform keeps its Normal form.
+  const weather = field.some((x) => ['Cloud Nine', 'Air Lock'].includes(x.ability)) ? '' : b.weather;
+  const form = FORECAST[weather] ?? 'Castform';
+  if (form === m.species) return;
+  m.species = form;
+  delete m.battleStats;
+  delete m.currentTypes;
+  say(`${name(m)}'s Forecast: it becomes ${FORECAST_TYPE[form]} type`);
+}
+/** Forecast: Castform's form (and type) follows the weather; checked after every action and when weather ends. */
+export function forecast(b: Battle, say: (text: string) => void) {
+  const field = out(b);
+  for (const m of field) forecastOne(b, m, say, field);
 }
 
 /** Leaving the field: Hunger Switch and Shields Down go back to their base form (expansion FORM_CHANGE_BATTLE_SWITCH). */
 export function leaveForms(m: Mon) {
   if (m.species === 'Morpeko-Hangry') m.species = 'Morpeko';
   if (m.species === 'Minior-Meteor' && m.ability === 'Shields Down') m.species = 'Minior';
+  if (m.species.startsWith('Castform-') && m.ability === 'Forecast') m.species = 'Castform';
 }
 
 /**
@@ -103,11 +130,7 @@ export function endTurnForms(b: Battle, m: Mon, say: (text: string) => void) {
 /** Ice Face comes back on every Eiscue out when hail begins (Gen 8). Returns what happened. */
 export function iceFaceInHail(b: Battle): string[] {
   const texts: string[] = [];
-  const out = [
-    b.emptyPlayer ? undefined : b.team[b.active], b.emptyFoe ? undefined : b.foes[b.opponent],
-    b.doubles && !b.emptyPlayer2 ? b.team[b.active2 ?? -1] : undefined, b.doubles && !b.emptyFoe2 ? b.foes[b.opponent2 ?? -1] : undefined,
-  ];
-  for (const m of out) if (m) iceFaceEntry(b, m, (text) => texts.push(text));
+  for (const m of out(b)) iceFaceEntry(b, m, (text) => texts.push(text));
   return texts;
 }
 

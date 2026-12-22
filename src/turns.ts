@@ -27,7 +27,7 @@ import { endRoost } from './recovery';
 import { benchOf, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
 import { endBond, escapeBlocked, faintMoveFailed, trappingAbility } from './faintMoves';
 import { neutralizingGas, pokemonOut } from './entryAbilities';
-import { formTakesHit } from './formChanges';
+import { forecast, formTakesHit } from './formChanges';
 import { grounded } from './battleEffects';
 import {
   battleSpeeds,
@@ -378,6 +378,7 @@ export function resolveTurn(
     if (!b.doubles) {
       for (const side of ['player', 'foe'] as TurnSide[]) pinchBerry(side);
       unburden(tools, heldAtStart);
+      forecast(b, (text) => event('action', text + '.'));
       for (const side of ['player', 'foe'] as TurnSide[]) input = { ...input, [side]: lockAction(side, input[side]) };
     }
     /** The move each side actually used this turn, why it couldn't move, and whether its move dealt damage. */
@@ -1708,6 +1709,7 @@ export function resolveTurn(
           whiteHerb(tools, s.side);
         }
         unburden(tools, heldAtStart);
+        forecast(b, (text) => event('action', text + '.'));
       }
 
       // After all actions: Rollout and rampage counters, lost charges.
@@ -1777,6 +1779,7 @@ export function resolveTurn(
       neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
       primalWeather(b, pokemonOut(b), (text) => event('action', text + '.'));
       unburden(tools, heldAtStart);
+      forecast(b, (text) => event('action', text + '.'));
 
       // Fainted Pokémon: a slot with someone left on the bench waits for a choice; otherwise it stays empty.
       const bench = (side: TurnSide) =>
@@ -1819,6 +1822,7 @@ export function resolveTurn(
       for (const k of ['emptyPlayer', 'emptyFoe', 'emptyPlayer2', 'emptyFoe2'] as const) if (!b[k]) delete b[k];
       const timed = b;
       const next = advanceTurn(timed, start.turn ?? 1);
+      forecast(next, (text) => event('timer', text + '.'));
       for (const [key, text] of TIMED_EFFECTS) {
         if (!effectActive(timed, key)) continue;
         const count = timed.effectTurns?.[key];
@@ -1863,6 +1867,7 @@ export function resolveTurn(
       }
       for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
       unburden(tools, heldAtStart);
+      forecast(b, (text) => event('action', text + '.'));
     }
     for (const side of ['player', 'foe'] as TurnSide[]) if (mon(side)) updateRollout(mon(side), rolled[K(side)]?.move, !!rolled[K(side)]?.hit);
     for (const side of ['player', 'foe'] as TurnSide[]) {
@@ -1897,6 +1902,7 @@ export function resolveTurn(
     primalWeather(b, pokemonOut(b), (text) => event('action', text + '.'));
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
     unburden(tools, heldAtStart);
+    forecast(b, (text) => event('action', text + '.'));
     // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.
     const wiped = (side: TurnSide) =>
       !hp(side) && !(side === 'player' ? b.team : b.foes).some((m, i) => i !== (side === 'player' ? b.active : b.opponent) && m.hp > 0);
@@ -1914,6 +1920,7 @@ export function resolveTurn(
     }
     const timed = b;
     const next = advanceTurn(timed, start.turn ?? 1);
+    forecast(next, (text) => event('timer', text + '.'));
     for (const [key, label] of TIMED_EFFECTS) {
       if (!effectActive(timed, key)) continue;
       const count = timed.effectTurns?.[key];

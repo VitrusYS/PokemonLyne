@@ -93,3 +93,19 @@ test('Hunger Switch: Morpeko switches mode at the end of every turn and is Full 
   const r3 = turn(r1.battle, act('Growl'), act('', { outcome: 'switch', switchIndex: 1 } as Partial<TurnAction>));
   assert.equal(r3.battle.foes[0].species, 'Morpeko');
 });
+
+test('Forecast: Castform takes the weather\'s type (status and hail immunity follow) and goes back when it ends', () => {
+  const castform = () => mon('Castform', 50, ['Splash'], { ability: 'Forecast' });
+  const lead = startOfBattle(battle([mon('Zigzagoon', 50, ['Growl'])], [castform()], { weather: 'Rain' }));
+  assert.equal(lead.battle.foes[0].species, 'Castform-Rainy');
+  const sun = turn(battle([mon('Ninetales', 50, ['Sunny Day', 'Will-O-Wisp'])], [castform()]), act('Sunny Day'), act('Splash'));
+  assert.equal(sun.battle.foes[0].species, 'Castform-Sunny');
+  assert.match(texts(sun), /Forecast: it becomes Fire type/);
+  const wisp = turn(sun.battle, act('Will-O-Wisp'), act('Splash'));
+  assert.equal(wisp.battle.foes[0].status ?? '', '');
+  const hail = turn(battle([mon('Zigzagoon', 50, ['Growl'])], [castform()], { weather: 'Hail', effectTurns: { weather: 3 } } as Partial<Battle>), act('Growl'), act('Splash'));
+  assert.equal(hail.battle.foes[0].species, 'Castform-Snowy');
+  assert.equal(hail.battle.foes[0].hp, 100);
+  const ends = turn(battle([mon('Zigzagoon', 50, ['Growl'])], [castform()], { weather: 'Rain', effectTurns: { weather: 1 } } as Partial<Battle>), act('Growl'), act('Splash'));
+  assert.equal(ends.battle.foes[0].species, 'Castform');
+});
