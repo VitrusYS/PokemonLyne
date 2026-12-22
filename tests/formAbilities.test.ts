@@ -1,0 +1,95 @@
+// Form-changing abilities (rnb-missing C): Ice Face, Shields Down, Power Construct, Hunger Switch
+// (pokeemerald-expansion 1.6.0 form change tables; Gen 8 where the two differ).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeMon, pokemon, type Battle, type Mon } from '../src/engine';
+import { resolveTurn, type TurnAction } from '../src/turns';
+import { startOfBattle } from '../src/rnbFields';
+import { rosterMon } from '../src/catalog';
+import { trainerRoster } from '../src/trainers';
+
+const act = (move: string, extra: Partial<TurnAction> = {}): TurnAction => ({ move, outcome: 'max', critical: false, manualDamage: 0, note: '', ...extra } as TurnAction);
+const mon = (species: string, level: number, moves: string[], extra: Record<string, unknown> = {}) =>
+  makeMon(species, 'rnb', { level, moves, pp: moves.map(() => 10), ...extra });
+const battle = (team: Mon[], foes: Mon[], field: Partial<Battle> = {}): Battle => ({
+  mode: 'rnb', turn: 1, team, foes, box: [], active: 0, opponent: 0, weather: '', terrain: '', doubles: false,
+  trickRoom: false, gravity: false, playerSide: {}, foeSide: {}, ...field,
+} as unknown as Battle);
+const turn = (b: Battle, p: TurnAction, f: TurnAction) => {
+  const r = resolveTurn(b, { player: p, foe: f, first: 'auto', remaining: {} });
+  assert.equal(r.error, undefined, r.error);
+  return r;
+};
+const texts = (r: { events: { text: string }[] }) => r.events.map((e) => e.text).join('\n');
+
+test('Ice Face: a physical hit breaks it with no damage (Noice Face); a special hit goes through', () => {
+  const eiscue = () => mon('Eiscue', 50, ['Splash'], { ability: 'Ice Face' });
+  const r1 = turn(battle([mon('Machamp', 50, ['Close Combat'])], [eiscue()]), act('Close Combat'), act('Splash'));
+  assert.equal(r1.battle.foes[0].hp, 100);
+  assert.equal(r1.battle.foes[0].species, 'Eiscue-Noice');
+  assert.match(texts(r1), /Ice Face takes the hit and breaks: no damage\./);
+  const r2 = turn(r1.battle, act('Close Combat'), act('Splash'));
+  assert.ok(r2.battle.foes[0].hp < 100);
+  const special = turn(battle([mon('Machamp', 50, ['Focus Blast'])], [eiscue()]), act('Focus Blast'), act('Splash'));
+  assert.ok(special.battle.foes[0].hp < 100);
+  assert.equal(special.battle.foes[0].species, 'Eiscue');
+  const mold = turn(battle([mon('Excadrill', 50, ['Iron Head'], { ability: 'Mold Breaker' })], [eiscue()]), act('Iron Head'), act('Splash'));
+  assert.ok(mold.battle.foes[0].hp < 100);
+});
+
+test('Ice Face: Noice Face has its own stats and comes back when hail begins or when it enters in hail', () => {
+  const noice = mon('Eiscue', 50, ['Splash'], { ability: 'Ice Face', species: 'Eiscue-Noice' });
+  assert.ok(pokemon(noice, 'rnb').stats.spe > pokemon(mon('Eiscue', 50, []), 'rnb').stats.spe);
+  const hail = turn(battle([mon('Abomasnow', 50, ['Hail'])], [noice]), act('Hail'), act('Splash'));
+  assert.equal(hail.battle.foes[0].species, 'Eiscue');
+  assert.match(texts(hail), /Ice Face is restored by the hail/);
+  // Switching in while it hails.
+  const lead = mon('Snorlax', 50, ['Splash']);
+  const back = mon('Eiscue', 50, ['Splash'], { ability: 'Ice Face', species: 'Eiscue-Noice' });
+  const sw = turn(battle([mon('Zigzagoon', 50, ['Growl'])], [lead, back], { weather: 'Hail' }), act('Growl'), act('', { outcome: 'switch', switchIndex: 1 } as Partial<TurnAction>));
+  assert.equal(sw.battle.foes[1].species, 'Eiscue');
+});
+
+test('Shields Down: Minior starts in Meteor Form (no status), breaks to Core Form at half HP at the end of the turn', () => {
+  const dean = trainerRoster('Swimmer♂ Dean')!.find((m) => m.species === 'Minior')!;
+  assert.equal(rosterMon(dean).species, 'Minior-Meteor');
+  const minior = mon('Minior-Meteor', 50, ['Splash'], { ability: 'Shields Down' });
+  const toxic = turn(battle([mon('Zigzagoon', 52, ['Toxic'])], [minior]), act('Toxic'), act('Splash'));
+  assert.equal(toxic.battle.foes[0].status ?? '', '');
+  const low = mon('Minior-Meteor', 50, ['Splash'], { ability: 'Shields Down', hp: 60 });
+  const hit = turn(battle([mon('Zigzagoon', 52, ['Water Gun'])], [low]), act('Water Gun'), act('Splash'));
+  assert.ok(hit.battle.foes[0].hp <= 50, `${hit.battle.foes[0].hp}`);
+  assert.equal(hit.battle.foes[0].species, 'Minior');
+  assert.match(texts(hit), /Shields Down: its shell breaks · Core Form/);
+  // A Core Form Minior that is above half HP when it comes in turns into its Meteor Form.
+  const core = mon('Minior', 50, ['Splash'], { ability: 'Shields Down' });
+  const sw = turn(battle([mon('Zigzagoon', 52, ['Growl'])], [mon('Snorlax', 50, ['Splash']), core]), act('Growl'), act('', { outcome: 'switch', switchIndex: 1 } as Partial<TurnAction>));
+  assert.equal(sw.battle.foes[1].species, 'Minior-Meteor');
+  // Its leads too.
+  const start = startOfBattle(battle([mon('Zigzagoon', 52, ['Growl'])], [mon('Minior', 50, ['Splash'], { ability: 'Shields Down' })]));
+  assert.equal(start.battle.foes[0].species, 'Minior-Meteor');
+});
+
+test('Power Construct: Zygarde becomes Complete at half HP or below at the end of the turn, gaining the extra max HP', () => {
+  const zyg = mon('Zygarde', 100, ['Coil'], { ability: 'Power Construct', hp: 40 });
+  const before = pokemon(zyg, 'rnb');
+  const r = turn(battle([mon('Zigzagoon', 50, ['Growl'])], [zyg]), act('Growl'), act('Coil'));
+  const after = pokemon(r.battle.foes[0], 'rnb');
+  assert.equal(r.battle.foes[0].species, 'Zygarde-Complete');
+  assert.equal(after.maxHP() - after.originalCurHP, before.maxHP() - before.originalCurHP);
+  assert.match(texts(r), /Power Construct: Complete Forme/);
+  const healthy = turn(battle([mon('Zigzagoon', 50, ['Growl'])], [mon('Zygarde', 100, ['Coil'], { ability: 'Power Construct' })]), act('Growl'), act('Coil'));
+  assert.equal(healthy.battle.foes[0].species, 'Zygarde');
+});
+
+test('Hunger Switch: Morpeko switches mode at the end of every turn and is Full Belly again after switching out', () => {
+  const jackson = trainerRoster('Ranger Jackson')!.find((m) => m.species === 'Morpeko')!;
+  const b = battle([mon('Zigzagoon', 50, ['Growl'])], [rosterMon(jackson), mon('Snorlax', 50, ['Splash'])]);
+  const r1 = turn(b, act('Growl'), act('Super Fang'));
+  assert.equal(r1.battle.foes[0].species, 'Morpeko-Hangry');
+  assert.match(texts(r1), /Hangry Mode \(Aura Wheel is Dark\)/);
+  const r2 = turn(r1.battle, act('Growl'), act('Super Fang'));
+  assert.equal(r2.battle.foes[0].species, 'Morpeko');
+  const r3 = turn(r1.battle, act('Growl'), act('', { outcome: 'switch', switchIndex: 1 } as Partial<TurnAction>));
+  assert.equal(r3.battle.foes[0].species, 'Morpeko');
+});

@@ -5,6 +5,7 @@ import { fieldUnknown, grounded, residualDamage } from './battleEffects';
 import { inflict, statusBlocked } from './statusActions';
 import { bigRoot } from './recovery';
 import { octolockDrop } from './conditionMoves';
+import { endTurnForms } from './formChanges';
 
 const CURED: Record<string, string> = { par: 'paralysis', brn: 'burn', psn: 'poison', tox: 'poison', slp: 'sleep', frz: 'freeze' };
 
@@ -150,6 +151,8 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       )
         change(s, -Math.max(1, Math.floor(max(s) / 8)), m.ability);
     }
+    // Shields Down, Power Construct, Hunger Switch (expansion ENDTURN_ABILITIES: after weather damage, before Leftovers).
+    endTurnForms(battle, m, (text) => events.push({ phase: 'timer', text: text + '.' }));
     if (battle.terrain === 'Grassy' && grounded(battle, m)) heal(s, 1 / 16, 'Grassy Terrain');
     if (held(s, 'Leftovers')) heal(s, 1 / 16, 'Leftovers at end of turn');
     if (held(s, 'Black Sludge') && types.includes('Poison')) heal(s, 1 / 16, 'Black Sludge');

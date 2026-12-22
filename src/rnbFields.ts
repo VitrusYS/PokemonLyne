@@ -8,6 +8,7 @@ import { doublesBoard } from './doubles';
 import { battleSpeeds, type Battle, type Mon } from './engine';
 import { illusion, imposter, neutralizingGas, pokemonOut, screenCleaner, trace } from './entryAbilities';
 import { entryFieldAbility } from './turnSteps';
+import { entryForms } from './formChanges';
 
 export type BattleField = {
   weather?: string;
@@ -140,6 +141,7 @@ function leadAbilities(b: Battle, order: Mon[], events: string[]) {
     const roster = side === 'player' ? b.team : b.foes;
     const second = b.doubles && roster[b[key2] ?? -1] === m;
     const view = (second ? { ...b, [key]: b[key2], [key2]: b[key] } : b) as Battle;
+    entryForms(view, m, say);
     illusion(view, side, say);
     trace(view, side, say);
     imposter(view, side, say);

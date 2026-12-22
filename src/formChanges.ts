@@ -1,0 +1,115 @@
+// Abilities that change a Pokémon's form in battle (pokeemerald-expansion 1.6.0 form change tables, Gen 8 rules
+// where Run & Bun's Mechanic Changes says nothing): Disguise, Ice Face, Shields Down, Power Construct and
+// Hunger Switch. Each one changes `species`, so stats and types follow from the new form.
+import { type Battle, type Mon, pokemon } from './engine';
+
+const name = (m: Mon) => m.nickname || m.species;
+const MOLD_BREAKERS = ['Mold Breaker', 'Teravolt', 'Turboblaze'];
+const HAIL = ['Hail'];
+
+/** Its HP as the game compares it with a form-change threshold: hp × 10000 / maxHP (expansion FORM_CHANGE_BATTLE_HP_PERCENT). */
+function hpCheck(b: Battle, m: Mon) {
+  const p = pokemon(m, b.mode);
+  return Math.floor((p.originalCurHP * 10000) / p.maxHP());
+}
+
+/** Changes the form and keeps the HP it lost: a higher max HP adds the difference (Gen 7+ CalculateMonStats). */
+function changeForm(b: Battle, m: Mon, species: string) {
+  const before = pokemon(m, b.mode);
+  const lost = before.maxHP() - before.originalCurHP;
+  m.species = species;
+  delete m.battleStats;
+  if (m.hp > 0) {
+    const max = pokemon(m, b.mode).maxHP();
+    m.hp = (Math.max(1, max - lost) * 100) / max;
+  }
+}
+
+/** The form a trainer's Pokémon is in when the battle starts at full HP: Shields Down Minior is in its Meteor Form. */
+export function battleStartSpecies(species: string, ability: string) {
+  return species === 'Minior' && ability === 'Shields Down' ? 'Minior-Meteor' : species;
+}
+
+/**
+ * Disguise and Ice Face take a hit instead of the Pokémon (no damage) and break: Disguise any damaging move
+ * (Run & Bun: no damage when it breaks), Ice Face a physical one. Mold Breaker and its variants ignore both.
+ * Returns the ability that took the hit, after changing the form.
+ */
+export function formTakesHit(target: Mon, attacker: Mon, category: string | undefined): string | undefined {
+  if (target.transformed || MOLD_BREAKERS.includes(attacker.ability)) return;
+  if (target.species === 'Mimikyu' && target.ability === 'Disguise') {
+    target.species = 'Mimikyu-Busted';
+    return 'Disguise';
+  }
+  if (target.species === 'Eiscue' && target.ability === 'Ice Face' && category === 'Physical') {
+    target.species = 'Eiscue-Noice';
+    delete target.battleStats;
+    return 'Ice Face';
+  }
+}
+
+/** Shields Down: Meteor Form above half HP, Core Form at half or below (on entry and at the end of each turn). */
+function shieldsDown(b: Battle, m: Mon, say: (text: string) => void) {
+  if (m.ability !== 'Shields Down' || m.transformed || !m.species.startsWith('Minior') || m.hp <= 0) return;
+  const meteor = hpCheck(b, m) > 5000;
+  if (meteor && m.species !== 'Minior-Meteor') {
+    changeForm(b, m, 'Minior-Meteor');
+    say(`${name(m)}'s Shields Down: Meteor Form (no status conditions while above half HP)`);
+  } else if (!meteor && m.species === 'Minior-Meteor') {
+    changeForm(b, m, 'Minior');
+    say(`${name(m)}'s Shields Down: its shell breaks · Core Form`);
+  }
+}
+
+/** Ice Face comes back when Eiscue enters while it hails (Gen 8). */
+function iceFaceEntry(b: Battle, m: Mon, say: (text: string) => void) {
+  if (m.ability !== 'Ice Face' || m.transformed || m.species !== 'Eiscue-Noice' || m.hp <= 0 || !HAIL.includes(b.weather)) return;
+  changeForm(b, m, 'Eiscue');
+  say(`${name(m)}'s Ice Face is restored by the hail`);
+}
+
+/** Form changes when a Pokémon enters the battle (switch-in, replacement, lead). */
+export function entryForms(b: Battle, m: Mon, say: (text: string) => void) {
+  shieldsDown(b, m, say);
+  iceFaceEntry(b, m, say);
+}
+
+/** Leaving the field: Hunger Switch and Shields Down go back to their base form (expansion FORM_CHANGE_BATTLE_SWITCH). */
+export function leaveForms(m: Mon) {
+  if (m.species === 'Morpeko-Hangry') m.species = 'Morpeko';
+  if (m.species === 'Minior-Meteor' && m.ability === 'Shields Down') m.species = 'Minior';
+}
+
+/**
+ * The end-of-turn form changes of one Pokémon (expansion ABILITYEFFECT_ENDTURN): Shields Down, Power Construct
+ * (Zygarde becomes Complete at half HP or below, its extra max HP added to its HP) and Hunger Switch (Morpeko
+ * switches between Full Belly and Hangry every turn).
+ */
+export function endTurnForms(b: Battle, m: Mon, say: (text: string) => void) {
+  if (m.hp <= 0 || m.transformed) return;
+  shieldsDown(b, m, say);
+  if (m.ability === 'Power Construct' && ['Zygarde', 'Zygarde-10%'].includes(m.species) && hpCheck(b, m) <= 5000) {
+    const before = pokemon(m, b.mode);
+    changeForm(b, m, 'Zygarde-Complete');
+    const after = pokemon(m, b.mode);
+    say(`${name(m)}'s Power Construct: Complete Forme · max HP ${before.maxHP()} → ${after.maxHP()}, HP ${before.originalCurHP} → ${after.originalCurHP}`);
+  }
+  if (m.ability === 'Hunger Switch' && m.species.startsWith('Morpeko')) {
+    m.species = m.species === 'Morpeko' ? 'Morpeko-Hangry' : 'Morpeko';
+    say(`${name(m)}'s Hunger Switch: ${m.species === 'Morpeko' ? 'Full Belly Mode (Aura Wheel is Electric)' : 'Hangry Mode (Aura Wheel is Dark)'}`);
+  }
+}
+
+/** Ice Face comes back on every Eiscue out when hail begins (Gen 8). Returns what happened. */
+export function iceFaceInHail(b: Battle): string[] {
+  const texts: string[] = [];
+  const out = [
+    b.emptyPlayer ? undefined : b.team[b.active], b.emptyFoe ? undefined : b.foes[b.opponent],
+    b.doubles && !b.emptyPlayer2 ? b.team[b.active2 ?? -1] : undefined, b.doubles && !b.emptyFoe2 ? b.foes[b.opponent2 ?? -1] : undefined,
+  ];
+  for (const m of out) if (m) iceFaceEntry(b, m, (text) => texts.push(text));
+  return texts;
+}
+
+/** Shields Down in Meteor Form blocks every status condition (expansion IsShieldsDownProtected). */
+export const shieldsUp = (m: Mon) => m.ability === 'Shields Down' && m.species === 'Minior-Meteor';

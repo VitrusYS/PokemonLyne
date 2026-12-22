@@ -27,6 +27,7 @@ import { endRoost } from './recovery';
 import { benchOf, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
 import { endBond, escapeBlocked, faintMoveFailed, trappingAbility } from './faintMoves';
 import { neutralizingGas, pokemonOut } from './entryAbilities';
+import { formTakesHit } from './formChanges';
 import { grounded } from './battleEffects';
 import {
   battleSpeeds,
@@ -949,6 +950,7 @@ export function resolveTurn(
       let amount: number;
       let hits = 1;
       let moveType = '';
+      let category: string | undefined;
       const counter = COUNTER_MOVES[a.move];
       if (a.outcome === 'manual') amount = a.manualDamage;
       else if (counter) {
@@ -1015,6 +1017,7 @@ export function resolveTurn(
         if ((reach.factor ?? 1) > 1) event('note', `${a.move} hits ${name(target)} out of reach with ${reach.factor}× power.`);
         if (r.error) return fail(r.error);
         moveType = r.type;
+        category = r.category;
         if (r.category === 'Status' && aimsAtFoe(a.move) && absorbMove(tools, side, a.move, r.type)) return;
         if (r.category === 'Status') {
           const effect = a.move === 'Acupressure' ? acupressure(b, side, a.raisedStat) : statusAction(b, side, a.move, false, side !== first);
@@ -1089,15 +1092,15 @@ export function resolveTurn(
         if (selfSwitches(a.move)) pivot(side, a);
         return;
       }
-      // Disguise (expansion DoesDisguiseBlockMove): Mimikyu's first damaging hit breaks the disguise instead
-      // (Mimikyu-Busted for the rest of the battle). Run & Bun: no damage when it breaks. Mold Breaker ignores it;
-      // a multi-hit move's later hits land.
-      if (a.outcome !== 'manual' && amount > 0 && mon(target).species === 'Mimikyu' && mon(target).ability === 'Disguise' &&
-        !mon(target).transformed && !MOLD_BREAKERS.includes(mon(side).ability)) {
-        mon(target).species = 'Mimikyu-Busted';
+      // Disguise (expansion DoesDisguiseBlockMove) and Ice Face (physical moves): the first damaging hit breaks the
+      // form instead (Mimikyu-Busted / Eiscue-Noice). Run & Bun: no damage when Disguise breaks. Mold Breaker ignores
+      // both; a multi-hit move's later hits land (Gen 8).
+      const shield = a.outcome !== 'manual' && amount > 0 ? formTakesHit(mon(target), mon(side), category ?? moveData?.category) : undefined;
+      if (shield) {
         const perHit = moveData?.multihit && hits > 1 ? splitHits(amount, hits) : [amount];
-        event('action', `${name(side)} uses ${a.move} · ${name(target)}'s Disguise takes ${perHit.length > 1 ? 'the first hit' : 'the hit'} and breaks: no damage (Run & Bun).`);
+        event('action', `${name(side)} uses ${a.move} · ${name(target)}'s ${shield} takes ${perHit.length > 1 ? 'the first hit' : 'the hit'} and breaks: no damage${shield === 'Disguise' ? ' (Run & Bun)' : ''}.`);
         if (perHit.length > 1) {
+          if (shield === 'Ice Face') warnings.push(`${a.move}: the later hits are worked out against ${name(target)}'s Ice Face defenses; its Noice Face has lower Defense.`);
           amount = perHit.slice(1).reduce((x, y) => x + y, 0);
           hits = perHit.length - 1;
         } else {

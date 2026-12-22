@@ -2,6 +2,7 @@ import { Battle, Mon, clone, generation, lifted, pokemon, statTable } from './en
 import { ESCAPE_BIT, healingWishEntry } from './faintMoves';
 import { restoreAbility } from './changeMoves';
 import { restoreTransform } from './transform';
+import { leaveForms } from './formChanges';
 
 export type EffectReport = { events: string[]; warnings: string[] };
 const keyFor = (side: 'player' | 'foe') => (side === 'player' ? 'playerSide' : 'foeSide');
@@ -58,6 +59,7 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   // An ability Neutralizing Gas stopped works again once its Pokémon is off the field (the gas is checked again on entry).
   for (const x of [leaving, m]) if (x && x.gasAbility !== undefined) { x.ability = x.gasAbility; delete x.gasAbility; }
   if (leaving && leaving !== m && leaving.species === 'Meloetta-Pirouette') leaving.species = 'Meloetta';
+  if (leaving && leaving !== m) leaveForms(leaving);
   const before = pokemon(m, b.mode).originalCurHP;
   if (before <= 0) throw new Error('A fainted Pokémon cannot enter.');
   delete m.currentTypes;

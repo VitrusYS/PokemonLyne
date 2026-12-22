@@ -6,6 +6,7 @@ import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
 import { incinerate, itemStaysOn, itemsAfterHit, knockOff } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { hitExtras } from './moveExtras';
+import { entryForms, iceFaceInHail } from './formChanges';
 import { breakIllusion, illusion, imposter, neutralizingGas, pokemonOut, screenCleaner, trace } from './entryAbilities';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
 import { generation, pokemon, type Battle, type Mon } from './engine';
@@ -113,14 +114,16 @@ export function entryFieldAbility(b: Battle, ability: string, item: string): str
   }
   if (WEATHER_ABILITIES[ability] && !PRIMAL[WEATHER_ABILITIES[ability][0]] && !['Harsh Sunshine', 'Heavy Rain', 'Strong Winds'].includes(b.weather)) {
     const [kind, rock] = WEATHER_ABILITIES[ability];
+    const began = b.weather !== kind;
     b.weather = kind;
+    const ice = began && kind === 'Hail' ? iceFaceInHail(b).map((text) => ` ${text}.`).join('') : '';
     if (RNB_RULES.permanentAbilityWeather) {
       const { weather: _, ...rest } = b.effectTurns ?? {};
       b.effectTurns = rest;
-      return `${ability}: ${kind} for good (weather abilities set permanent weather in Run & Bun).`;
+      return `${ability}: ${kind} for good (weather abilities set permanent weather in Run & Bun).${ice}`;
     }
     b.effectTurns = { ...b.effectTurns, weather: item === rock ? 8 : 5 };
-    return `${ability}: ${kind}, ${b.effectTurns.weather} turns.`;
+    return `${ability}: ${kind}, ${b.effectTurns.weather} turns.${ice}`;
   }
   if (SURGE_TERRAIN[ability]) {
     const terrain = SURGE_TERRAIN[ability];
@@ -183,6 +186,7 @@ export function enterField(b: Battle, t: TurnTools, warnings: string[], side: Tu
   primalWeather(b, pokemonOut(b), say);
   neutralizingGas(b, pokemonOut(b), say);
   if (hp(side) > 0 && b.mode === 'rnb') {
+    entryForms(b, mon(side), say);
     illusion(b, side, say);
     trace(b, side, say);
     const source = pokemon(mon(side), b.mode),

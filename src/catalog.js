@@ -4,6 +4,7 @@ import families from './data/pokemon-families.json';
 import {trainerRoster} from './trainers';
 import {generation, makeMon, statTable} from './engine';
 import {storageSpriteId} from './sprites';
+import {battleStartSpecies} from './formChanges';
 
 export const trainers = progression.trainers;
 export const areas = routes.areas;
@@ -42,7 +43,8 @@ export const familyFor = name => families.byPokemonId[storageSpriteId(speciesFor
 export const claimKey = area => keyOf(area.name.match(/^Route \d+/)?.[0] || area.name);
 export const rosterMon = set => {
   const ivs = Object.fromEntries(fields.map((field,index) => [field, set.ivs?.[field] ?? set.ivs?.[['hp','at','df','sa','sd','sp'][index]] ?? 31]));
-  return makeMon(set.species.trim(), 'rnb', {...set, species:set.species.trim(), ivs, evs:statTable(0), boosts:statTable(0)});
+  const species = battleStartSpecies(set.species.trim(), set.ability);
+  return makeMon(species, 'rnb', {...set, species, ivs, evs:statTable(0), boosts:statTable(0)});
 };
 // Run & Bun lets you fight the Elite Four in singles or in doubles; each attempt picks one.
 export const isEliteFour = trainer => trainer.id.startsWith('league::elitefour');

@@ -14,6 +14,7 @@ import { transformAction } from './transform';
 import { substituteAction } from './substitute';
 import { conditionMoveAction } from './conditionMoves';
 import { berryMoveAction } from './berryMoves';
+import { iceFaceInHail } from './formChanges';
 
 /** Game status2 bits for a curse (1/4 HP each turn) and Nightmare (1/4 HP each turn while asleep). */
 export const CURSED_BIT = 1 << 28;
@@ -40,6 +41,7 @@ export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, 
   if (target.status) return 'it already has a status';
   if (safeguarded(b, own, target)) return 'Safeguard';
   if (target.ability === 'Comatose') return 'Comatose';
+  if (ability === 'Shields Down' && target.species === 'Minior-Meteor') return 'Shields Down';
   if (grounded(b, target) && b.terrain === 'Misty') return 'Misty Terrain';
   if (ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) return 'Leaf Guard';
   if (['tox', 'psn'].includes(status)) {
@@ -451,7 +453,7 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     b.weather = value;
     b.effectTurns.weather =
       own.item === rock && !own.itemSuppressed && own.ability !== 'Klutz' ? 8 : 5;
-    return [`${value}: ${b.effectTurns.weather} turns`];
+    return [`${value}: ${b.effectTurns.weather} turns`, ...iceFaceInHail(b)];
   }
   const screens: Record<string, string> = {
     Reflect: 'isReflect',
