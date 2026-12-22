@@ -5,7 +5,7 @@ import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './sta
 import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
 import { applyActivation, confusionCount, confusionDamageRolls, countUnknownConfusion, loafsThisTurn, MUST_RECHARGE, setConfusion } from './activation';
-import { ASSUME_KEYS, critOdds, confusionOdds, CONFUSION_SELF_HIT, FULL_PARA_CHANCE, INFATUATION_CHANCE, pct, sleepOdds, THAW_CHANCE, type Assume } from './chanceOdds';
+import { ASSUME_KEYS, critOdds, confusionOdds, CONFUSION_SELF_HIT, FULL_PARA_CHANCE, INFATUATION_CHANCE, FOCUS_BAND_CHANCE, pct, sleepOdds, THAW_CHANCE, type Assume } from './chanceOdds';
 import { INFATUATION_BITS } from './actionChance';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
@@ -17,7 +17,7 @@ import MOVE_TARGETS from './data/move-targets.json';
 import { turnMoveSteps } from './turnMoveSteps';
 import { splitHits } from './multiHit';
 import { damageSubstitute, hitsSubstitute } from './substitute';
-import { typeFactor, whiteHerb } from './heldItems';
+import { adrenalineOrb, blunderPolicy, fieldItems, throatSpray, typeFactor, whiteHerb } from './heldItems';
 import { breakScreens, SCREEN_BREAKERS } from './fieldMoves';
 import { lockedRollout, rolloutFactor, ROLLING_MOVES, updateRollout } from './rolloutMoves';
 import { lockedRampage, updateRampage, type RampageTurn } from './rampageMoves';
@@ -67,6 +67,8 @@ export type TurnAction = {
   forcedIndex?: number;
   /** The target holds an Eject Button: the Pokémon its side sends in after this hit. */
   ejectIndex?: number;
+  /** The target holds a Red Card: the Pokémon of this side that comes in at random after the hit. */
+  redCardIndex?: number;
   /** Uniform damage-roll slot, used by the outcome explorer; never a HP override. */
   rollIndex?: number;
   critical: boolean;
@@ -250,6 +252,7 @@ export function validateTurnInput(input: any): input is TurnInput {
       (a.forcedIndex === undefined ||
         (forcesSwitch(a.move) && Number.isInteger(a.forcedIndex) && a.forcedIndex >= 0 && a.forcedIndex < 6)) &&
       (a.ejectIndex === undefined || (Number.isInteger(a.ejectIndex) && a.ejectIndex >= 0 && a.ejectIndex < 6)) &&
+      (a.redCardIndex === undefined || (Number.isInteger(a.redCardIndex) && a.redCardIndex >= 0 && a.redCardIndex < 6)) &&
       (a.rollIndex === undefined ||
         (Number.isInteger(a.rollIndex) && a.rollIndex >= 0 && a.rollIndex < 256)) &&
       (a.calledMove === undefined || (typeof a.calledMove === 'string' && ['Sleep Talk', ...CALLING_MOVES].includes(a.move))) &&
@@ -379,6 +382,7 @@ export function resolveTurn(
       for (const side of ['player', 'foe'] as TurnSide[]) pinchBerry(side);
       unburden(tools, heldAtStart);
       forecast(b, (text) => event('action', text + '.'));
+      fieldItems(b, pokemonOut(b), (text) => event('action', text + '.'));
       for (const side of ['player', 'foe'] as TurnSide[]) input = { ...input, [side]: lockAction(side, input[side]) };
     }
     /** The move each side actually used this turn, why it couldn't move, and whether its move dealt damage. */
@@ -432,6 +436,36 @@ export function resolveTurn(
       holder.previousItem = holder.item;
       holder.item = '';
       return leaveAfterHit(target, a, 'Eject Button');
+    };
+    /**
+     * Red Card (expansion MOVEEND_RED_CARD, after Eject Button): a damaging hit on its holder sends the attacker
+     * out and a random Pokémon of its side comes in (`a.redCardIndex`; the player picks the branch). Not after
+     * Dragon Tail / Circle Throw, a Sheer Force-boosted move, a hit into a substitute, or when the holder fainted;
+     * Guard Dog ignores it. Ingrain and Suction Cups keep the attacker in, but the card is used up. A U-turn user
+     * doesn't switch itself. Returns whether the card went off.
+     */
+    const redCard = (side: TurnSide, a: TurnAction): boolean => {
+      const target: TurnSide = side === 'player' ? 'foe' : 'player';
+      const holder = mon(target), attacker = mon(side);
+      if (!hp(side) || !hp(target) || holder.item !== 'Red Card' || holder.itemSuppressed || holder.ability === 'Klutz' || b.magicRoom) return false;
+      if (forcesSwitch(a.move) || (attacker.ability === 'Sheer Force' && secondaryEffects(moveEffects(a.move)).length > 0) || attacker.ability === 'Guard Dog') return false;
+      if (!benchOf(b, side).length) return false;
+      holder.previousItem = holder.item;
+      holder.item = '';
+      const anchored = attacker.ingrained ? 'Ingrain' : attacker.ability === 'Suction Cups' ? 'Suction Cups' : '';
+      if (anchored) {
+        event('action', `${name(target)}'s Red Card · ${name(side)} stays in (${anchored}); the card is used up.`);
+        return true;
+      }
+      const out = name(side);
+      if (a.redCardIndex === undefined || !benchOf(b, side).includes(a.redCardIndex)) {
+        event('note', `${name(target)}'s Red Card sends ${out} out and a random Pokémon comes in · choose which one to plan the rest.`);
+        return true;
+      }
+      event('action', `${name(target)}'s Red Card sends ${out} out.`);
+      b = switchOut(b, tools, warnings, side, { ...a, switchIndex: a.redCardIndex }, (next) => (b = next), 'dragged');
+      pinchBerry(side);
+      return true;
     };
     /**
      * Emergency Exit / Wimp Out (expansion ABILITYEFFECT_MOVE_END + MOVEEND_EMERGENCY_EXIT): a damaging hit that
@@ -924,6 +958,7 @@ export function resolveTurn(
         );
         selfKO(side, a.move, false);
         crash(side, a.move);
+        blunderPolicy(b, mon(side), side, (text) => event('action', text + '.'));
         return;
       }
       if (a.move === 'Instruct' && a.outcome !== 'manual') {
@@ -1027,7 +1062,11 @@ export function resolveTurn(
           if (effect) {
             effect.forEach((text) => event('action', `${name(side)} uses ${a.move} · ${text}.`));
             if (effect.some((text) => /^(Blocked by Substitute|Status failed|Confusion failed)/.test(text) || faintMoveFailed(text))) failed[K(side)] = true;
-            if (!effect.some((text) => /^(Blocked|Status failed)/.test(text) || faintMoveFailed(text))) selfKO(side, a.move, true);
+            if (!effect.some((text) => /^(Blocked|Status failed)/.test(text) || faintMoveFailed(text))) {
+              selfKO(side, a.move, true);
+              if (moveEffects(a.move)?.flags?.sound && !effect.some((text) => /fail|isn't affected|no effect/i.test(text)))
+                throatSpray(b, mon(side), side, (text) => event('action', text + '.'));
+            }
             if (switchMoveWorked(a.move, effect)) {
               if (selfSwitches(a.move)) pivot(side, a);
               if (forcesSwitch(a.move)) drag(side, a);
@@ -1118,8 +1157,17 @@ export function resolveTurn(
         afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed , moveType });
         selfKO(side, a.move, landed.dealt > 0);
         destinyBond(side, before, a.move);
-        if (landed.dealt > 0 && !ejectButton(side, a)) emergencyExit(side, a, hp(target) + landed.dealt, hp(target), landed.landed);
+        if (landed.dealt > 0 && !ejectButton(side, a) && !redCard(side, a)) emergencyExit(side, a, hp(target) + landed.dealt, hp(target), landed.landed);
         return;
+      }
+      // Focus Band (expansion: checked before Sturdy and Focus Sash): 10% chance to hang on with 1 HP. Never
+      // assumed; the player picks it.
+      if (b.mode === 'rnb' && amount >= before && before > 0 && !minimumHP && a.outcome !== 'manual' &&
+        mon(target).item === 'Focus Band' && !mon(target).itemSuppressed && mon(target).ability !== 'Klutz' && !b.magicRoom) {
+        if (a.assume?.focusBand) {
+          minimumHP = 1;
+          event('action', `${name(target)} hangs on with its Focus Band (chosen; ${pct(FOCUS_BAND_CHANCE)} chance).`);
+        } else event('note', `${name(target)}'s Focus Band: ${pct(FOCUS_BAND_CHANCE)} chance it hangs on with 1 HP · not assumed.`);
       }
       if (
         b.mode === 'rnb' &&
@@ -1171,7 +1219,7 @@ export function resolveTurn(
       afterHit(b, tools, warnings, { side, a, actual, first, flinched , moveType });
       selfKO(side, a.move, amount > 0);
       destinyBond(side, before, a.move);
-      const ejectedNow = actual > 0 && (ejectButton(side, a) || emergencyExit(side, a, before, before - actual, 1));
+      const ejectedNow = actual > 0 && (ejectButton(side, a) || redCard(side, a) || emergencyExit(side, a, before, before - actual, 1));
       if (amount > 0 && selfSwitches(a.move) && !ejectedNow) pivot(side, a);
       if (actual > 0 && forcesSwitch(a.move)) drag(side, a);
     };
@@ -1676,6 +1724,7 @@ export function resolveTurn(
             const drop = (at(o)!.boosts.atk || 0) - (was.atk || 0);
             if (drop) event('action', `Intimidate: ${label(o)}'s Attack ${drop > 0 ? '+' : ''}${drop} (now ${at(o)!.boosts.atk > 0 ? '+' : ''}${at(o)!.boosts.atk}).`);
             else event('action', `Intimidate: ${label(o)}'s Attack doesn't drop.`);
+            adrenalineOrb(b, at(o)!, o.side, was.atk || 0, (text) => event('action', text + '.'));
             for (const [stat, text] of [['spe', 'Speed'], ['spa', 'Sp. Atk']] as const) {
               const d = ((at(o)!.boosts as Record<string, number>)[stat] || 0) - ((was as Record<string, number>)[stat] || 0);
               if (d) event('action', `${label(o)}'s ${text} ${d > 0 ? '+' : ''}${d}.`);
@@ -1710,6 +1759,7 @@ export function resolveTurn(
         }
         unburden(tools, heldAtStart);
         forecast(b, (text) => event('action', text + '.'));
+        fieldItems(b, pokemonOut(b), (text) => event('action', text + '.'));
       }
 
       // After all actions: Rollout and rampage counters, lost charges.
@@ -1780,6 +1830,7 @@ export function resolveTurn(
       primalWeather(b, pokemonOut(b), (text) => event('action', text + '.'));
       unburden(tools, heldAtStart);
       forecast(b, (text) => event('action', text + '.'));
+      fieldItems(b, pokemonOut(b), (text) => event('action', text + '.'));
 
       // Fainted Pokémon: a slot with someone left on the bench waits for a choice; otherwise it stays empty.
       const bench = (side: TurnSide) =>
@@ -1868,6 +1919,7 @@ export function resolveTurn(
       for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
       unburden(tools, heldAtStart);
       forecast(b, (text) => event('action', text + '.'));
+      fieldItems(b, pokemonOut(b), (text) => event('action', text + '.'));
     }
     for (const side of ['player', 'foe'] as TurnSide[]) if (mon(side)) updateRollout(mon(side), rolled[K(side)]?.move, !!rolled[K(side)]?.hit);
     for (const side of ['player', 'foe'] as TurnSide[]) {
@@ -1903,6 +1955,7 @@ export function resolveTurn(
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) pinchBerry(side);
     unburden(tools, heldAtStart);
     forecast(b, (text) => event('action', text + '.'));
+    fieldItems(b, pokemonOut(b), (text) => event('action', text + '.'));
     // A fainted Pokémon leaves an empty slot: the next turn starts by choosing who comes in.
     const wiped = (side: TurnSide) =>
       !hp(side) && !(side === 'player' ? b.team : b.foes).some((m, i) => i !== (side === 'player' ? b.active : b.opponent) && m.hp > 0);

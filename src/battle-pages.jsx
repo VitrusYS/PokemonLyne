@@ -97,6 +97,9 @@ const actionOptions = (battle,side,action,crit,mode) => actionChoices(battle,sid
   // Eject Button, Emergency Exit and Wimp Out switch the Pokémon hit out: a branch for each one that can come in.
   const leaves=target?.item==='Eject Button'||['Emergency Exit','Wimp Out'].includes(target?.ability);
   const eject=leaves&&moveEffects(a.move)?.category!=='Status'&&!forcesSwitch(a.move)&&other.length?other:null;
+  // Red Card: the attacker is sent out and a random Pokémon of its own side comes in (a U-turn user doesn't pick).
+  const card=target?.item==='Red Card'&&moveEffects(a.move)?.category!=='Status'&&!forcesSwitch(a.move)&&own.length?own:null;
+  if(card)return card.map(redCardIndex=>({...a,redCardIndex,...(selfSwitches(a.move)?{switchIndex:redCardIndex}:{})}));
   if(selfSwitches(a.move)&&own.length)return own.flatMap(switchIndex=>eject?eject.map(ejectIndex=>({...a,switchIndex,ejectIndex})):[{...a,switchIndex}]);
   if(forcesSwitch(a.move)&&other.length)return other.map(forcedIndex=>({...a,forcedIndex}));
   if(eject)return eject.map(ejectIndex=>({...a,ejectIndex}));
@@ -189,7 +192,9 @@ export function planTurn(battle,actions,crit,mode) {
         // A speed tie can go either way: plan both orders as separate branches.
         if(/speed tie/i.test(turns[0].error||''))turns=['player','foe'].map(first=>resolveTurn(clean,{player,foe,first,remaining:clean.effectTurns||{},damageMode:mode}));
         // The Eject Button branch label only when the button went off (not when the hit never landed).
-        const describe=(turn,side,action)=>describeAction(clean,side,turn.events.some(e=>/(Eject Button|Emergency Exit|Wimp Out) switches it out/.test(e.text))?action:{...action,ejectIndex:undefined},
+        const describe=(turn,side,action)=>describeAction(clean,side,{...action,
+          ejectIndex:turn.events.some(e=>/(Eject Button|Emergency Exit|Wimp Out) switches it out/.test(e.text))?action.ejectIndex:undefined,
+          redCardIndex:turn.events.some(e=>/Red Card sends/.test(e.text))?action.redCardIndex:undefined},
           matchMoves(clean,side,crit)[actions[side].slot]?.rolls?.length);
         for(const turn of turns){
           if(turn.error){errors.push(turn.error);continue;}

@@ -6,7 +6,7 @@ import {gen,keyOf} from '../catalog';
 import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
-import {BINDING_SHORT_CHANCE,critOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
+import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,critOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {hitChoices,MULTI_HIT_ODDS} from '../moveExtras';
 import {INFATUATION_BITS} from '../actionChance';
@@ -47,6 +47,10 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   if(crit)add('crit','Critical hit',crit.chance,crit.chance>=1?`${move} lands a critical hit for sure (${crit.why}).`
     :crit.chance<=0?`${move} can't land a critical hit (${crit.why}).`
     :`${move} · critical hit chance 1 in ${Math.round(1/crit.chance)}${crit.why?` (${crit.why})`:''}.`,crit.chance>0&&crit.chance<1);
+  // The target's Focus Band: 10% chance to hang on with 1 HP after a hit that would knock it out.
+  const target=side==='player'?battle.foes[battle.opponent]:battle.team[battle.active];
+  if(move&&target&&target.item==='Focus Band'&&target.ability!=='Klutz'&&!target.itemSuppressed&&!battle.magicRoom&&gen.moves.get(keyOf(move))?.category!=='Status')
+    add('focusBand','Focus Band holds',FOCUS_BAND_CHANCE,`${target.nickname||target.species}'s Focus Band · ${pct(FOCUS_BAND_CHANCE)} chance it hangs on with 1 HP if ${move} would knock it out.`);
   // 2–5 hit moves: how many times it hits (Skill Link always 5, Loaded Dice 4 or 5).
   const hitOptions=move&&hitChoices(mon,gen.moves.get(keyOf(move))?.multihit);
   if(hitOptions)rows.push({key:'hits',info:`${move} hits ${hitOptions[0]}–${hitOptions[hitOptions.length-1]} times · planned as ${value.hits??'the planned damage says'} (High: ${hitsForRoll(hitOptions,'max')}, Average: ${hitsForRoll(hitOptions,'mid')}, Low: ${hitsForRoll(hitOptions,'min')}).`,hits:hitOptions});

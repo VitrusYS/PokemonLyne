@@ -140,3 +140,60 @@ export function incinerate(t: TurnTools, side: TurnSide) {
   m.item = '';
   t.event('action', `${t.name(target)}'s ${item} burned up.`);
 }
+
+const holds = (b: Battle, m: Mon, item: string) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz' && !b.magicRoom;
+const sideOf = (b: Battle, m: Mon) => (b.team.includes(m) ? 'playerSide' : 'foeSide');
+
+/** Blunder Policy: +2 Speed after its holder's move misses an accuracy check (in a planned turn: an assumed miss). */
+export function blunderPolicy(b: Battle, m: Mon, side: TurnSide, say: (text: string) => void) {
+  if (!m || m.hp <= 0 || !holds(b, m, 'Blunder Policy') || (m.boosts.spe ?? 0) >= 6) return;
+  useUp(m);
+  say(`${m.nickname || m.species}'s Blunder Policy · ${applyBoosts(b, m, m, { spe: 2 }, false, sideKey(side)).join(' · ')}`);
+}
+
+/**
+ * Throat Spray: +1 Sp. Atk after its holder uses a sound move that affected a target (damaging or not), unless
+ * the battle is over (expansion HOLD_EFFECT_THROAT_SPRAY).
+ */
+export function throatSpray(b: Battle, m: Mon, side: TurnSide, say: (text: string) => void) {
+  if (!m || m.hp <= 0 || !holds(b, m, 'Throat Spray') || (m.boosts.spa ?? 0) >= 6) return;
+  const foes = side === 'player' ? b.foes : b.team, own = side === 'player' ? b.team : b.foes;
+  if (!foes.some((x) => x.hp > 0) || !own.some((x) => x.hp > 0)) return;
+  useUp(m);
+  say(`${m.nickname || m.species}'s Throat Spray · ${applyBoosts(b, m, m, { spa: 1 }, false, sideKey(side)).join(' · ')}`);
+}
+
+const SEEDS: Record<string, [string, 'def' | 'spd']> = {
+  'Electric Seed': ['Electric', 'def'], 'Grassy Seed': ['Grassy', 'def'], 'Misty Seed': ['Misty', 'spd'], 'Psychic Seed': ['Psychic', 'spd'],
+};
+/**
+ * Items that react to the field, checked for every Pokémon out (on entry and whenever the field changes): a
+ * terrain Seed (+1 Defense or Sp. Def on its terrain) and Room Service (−1 Speed in Trick Room). Both are used up.
+ */
+export function fieldItems(b: Battle, out: Mon[], say: (text: string) => void) {
+  for (const m of out) {
+    if (m.hp <= 0) continue;
+    const seed = SEEDS[m.item];
+    if (seed && holds(b, m, m.item) && b.terrain === seed[0] && (m.boosts[seed[1]] ?? 0) < 6) {
+      const item = m.item;
+      useUp(m);
+      say(`${m.nickname || m.species}'s ${item} · ${applyBoosts(b, m, m, { [seed[1]]: 1 }, false, sideOf(b, m)).join(' · ')}`);
+    }
+    if (holds(b, m, 'Room Service') && b.trickRoom && (m.boosts.spe ?? 0) > -6) {
+      useUp(m);
+      say(`${m.nickname || m.species}'s Room Service · ${applyBoosts(b, m, m, { spe: -1 }, false, sideOf(b, m)).join(' · ')}`);
+    }
+  }
+}
+
+/**
+ * Adrenaline Orb: +1 Speed when Intimidate is used on its holder — when its Attack dropped, or Hyper Cutter, Inner
+ * Focus, Scrappy, Own Tempo, Oblivious or Guard Dog stopped the drop (expansion BattleScript_TryAdrenalineOrb).
+ */
+export function adrenalineOrb(b: Battle, m: Mon, side: TurnSide, atkBefore: number, say: (text: string) => void) {
+  if (!m || m.hp <= 0 || !holds(b, m, 'Adrenaline Orb') || (m.substituteHp ?? 0) > 0 || (m.boosts.spe ?? 0) >= 6) return;
+  const prevented = ['Hyper Cutter', 'Inner Focus', 'Scrappy', 'Own Tempo', 'Oblivious', 'Guard Dog'].includes(m.ability);
+  if (m.boosts.atk === atkBefore && !prevented) return;
+  useUp(m);
+  say(`${m.nickname || m.species}'s Adrenaline Orb · ${applyBoosts(b, m, m, { spe: 1 }, false, sideKey(side)).join(' · ')}`);
+}

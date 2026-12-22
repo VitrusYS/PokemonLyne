@@ -3,9 +3,10 @@ import { grounded, switchEntry } from './battleEffects';
 import { eatBerry, isBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
 import { absorbMove, MOLD_BREAKERS, onHitAbility } from './abilityTriggers';
 import { RNB_RULES, SURGE_TERRAIN } from './rnbRules';
-import { incinerate, itemStaysOn, itemsAfterHit, knockOff } from './heldItems';
+import { adrenalineOrb, incinerate, itemStaysOn, itemsAfterHit, knockOff, throatSpray } from './heldItems';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { hitExtras } from './moveExtras';
+import { KINGS_ROCK_CHANCE, pct } from './chanceOdds';
 import { entryForms, iceFaceInHail } from './formChanges';
 import { breakIllusion, illusion, imposter, neutralizingGas, pokemonOut, screenCleaner, trace } from './entryAbilities';
 import { checkIntimidate, checkDownload } from '../vendor/run-and-bun/src/mechanics/util';
@@ -209,6 +210,7 @@ export function enterField(b: Battle, t: TurnTools, warnings: string[], side: Tu
     if (source.ability === 'Intimidate' && mon(target).ability === 'Rattled' && mon(target).boosts.atk < before[target].atk)
       applyBoosts(b, mon(target), mon(target), { spe: 1 }, false, target === 'player' ? 'playerSide' : 'foeSide')
         .forEach((text) => event('action', `Rattled: ${text}.`));
+    if (source.ability === 'Intimidate' && hp(target) > 0) adrenalineOrb(b, mon(target), target, before[target].atk || 0, say);
     // Entry effects are already stored; keep the calculator from applying them a second time.
     mon(side).abilityOn = false;
     const fieldText = entryFieldAbility(b, source.ability, source.item);
@@ -476,6 +478,15 @@ export function afterHit(
       const blocker = (['Inner Focus', 'Shield Dust'].includes(mon(target).ability) && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
       if (!blocker && !flinch) event('note', `10% chance ${name(target)} flinches (Stench) · not assumed.`);
     }
+    // King's Rock / Razor Fang: 10% per hit (20% with Serene Grace); Gen 8: not with Stench or on a move that can
+    // already flinch.
+    const rock = ["King's Rock", 'Razor Fang'].find((item) => source.item === item && holdsItem(side) && !b.magicRoom);
+    if (rock && data?.category !== 'Status' && source.ability !== 'Stench' && !flinch) {
+      const blocker = (['Inner Focus', 'Shield Dust'].includes(mon(target).ability) && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
+      const per = KINGS_ROCK_CHANCE * (source.ability === 'Serene Grace' ? 2 : 1);
+      const chance = 1 - (1 - per) ** landed;
+      if (!blocker) event('note', `${pct(chance)} chance ${name(target)} flinches (${rock}${landed > 1 ? `, ${landed} hits` : ''}) · not assumed.`);
+    }
   }
   // Fell Stinger: +3 Attack when it knocks the target out (expansion, Gen 7+), not through a substitute.
   if (a.move === 'Fell Stinger' && actual > 0 && hp(target) === 0 && hp(side) > 0 && !hit.intoSubstitute)
@@ -653,6 +664,9 @@ export function afterHit(
     warnings.push(
       'Sheer Force Life Orb interaction needs a move-specific secondary-effect check.',
     );
+  // Throat Spray after a sound move that hit (expansion ITEMEFFECT_MOVE_END, after Life Orb).
+  if ((actual > 0 || hit.intoSubstitute) && moveEffects(a.move)?.flags?.sound)
+    throatSpray(b, source, side, (text) => event('action', text + '.'));
   if (a.outcome === 'manual')
     warnings.push(
       `${a.move}: only the entered damage is applied; any other effects in the note require manual edits.`,

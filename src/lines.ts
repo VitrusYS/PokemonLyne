@@ -47,7 +47,9 @@ export function describeAction(battle: Battle, side: 'player' | 'foe', action: T
   };
   const dragged = (side === 'player' ? battle.foes : battle.team)[action.forcedIndex ?? -1];
   const ejectedIn = (side === 'player' ? battle.foes : battle.team)[action.ejectIndex ?? -1];
-  const then = (own ? `, then ${own.nickname || own.species}` : dragged ? `, drags in ${dragged.nickname || dragged.species}` : '')
+  const carded = (side === 'player' ? battle.team : battle.foes)[action.redCardIndex ?? -1];
+  const then = carded ? `, Red Card brings in ${carded.nickname || carded.species}`
+    : (own ? `, then ${own.nickname || own.species}` : dragged ? `, drags in ${dragged.nickname || dragged.species}` : '')
     + (ejectedIn ? `, ${ejectReason(battle, side)} brings in ${ejectedIn.nickname || ejectedIn.species}` : '');
   return `${move}${details.length ? ` (${details.join(', ')})` : ''}${then}`;
 }

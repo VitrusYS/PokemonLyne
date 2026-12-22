@@ -29,10 +29,16 @@ export type Assume = {
   freed?: boolean;
   /** Quick Claw (20%) or Quick Draw (30%) went off: it moves first in its priority bracket. */
   movesFirst?: boolean;
+  /** The target's Focus Band (10%) let it hang on with 1 HP. */
+  focusBand?: boolean;
   /** A 2–5 hit move: how many times it hits. */
   hits?: number;
 };
-export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst'] as const;
+export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand'] as const;
+/** Focus Band: 10% chance to hang on with 1 HP (expansion HOLD_EFFECT_FOCUS_BAND, param 10). */
+export const FOCUS_BAND_CHANCE = 0.1;
+/** King's Rock / Razor Fang: 10% flinch chance per hit, doubled by Serene Grace (expansion B_SERENE_GRACE_BOOST Gen 5+). */
+export const KINGS_ROCK_CHANCE = 0.1;
 /** A binding move's 4–5 turns: on its 4th end of turn the 4-turn binding (1 in 2) ends. */
 export const BINDING_SHORT_CHANCE = 0.5;
 

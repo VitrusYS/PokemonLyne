@@ -9,6 +9,7 @@ import { battleSpeeds, type Battle, type Mon } from './engine';
 import { illusion, imposter, neutralizingGas, pokemonOut, screenCleaner, trace } from './entryAbilities';
 import { entryFieldAbility } from './turnSteps';
 import { entryForms } from './formChanges';
+import { fieldItems } from './heldItems';
 
 export type BattleField = {
   weather?: string;
@@ -152,4 +153,5 @@ function leadAbilities(b: Battle, order: Mon[], events: string[]) {
       b.effectTurns = view.effectTurns;
     }
   }
+  fieldItems(b, pokemonOut(b), say);
 }

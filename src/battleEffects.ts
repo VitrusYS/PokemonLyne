@@ -190,12 +190,10 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
   if (hp > 0 && grounded(b, m)) {
     if (!unknown('toxicSpikes') && effects.toxicSpikes) {
       if (p.types.includes('Poison')) {
-        // Boots interaction requires matched-ROM confirmation; do not silently invent removal.
-        if (boots) report.warnings.push('Poison-type absorption with Boots unverified');
-        else {
-          effects.toxicSpikes = 0;
-          report.events.push('Toxic Spikes absorbed');
-        }
+        // A grounded Poison type absorbs them, Heavy-Duty Boots or not (expansion: absorption comes before the
+        // Boots check in the hazard script).
+        effects.toxicSpikes = 0;
+        report.events.push('Toxic Spikes absorbed');
       } else if (
         !boots &&
         !m.status &&
