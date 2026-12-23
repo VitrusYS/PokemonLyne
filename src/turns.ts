@@ -10,7 +10,7 @@ import { INFATUATION_BITS } from './actionChance';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
 import { turnTools, switchOut, afterHit, catchPrey, primalWeather } from './turnSteps';
-import { absorbMove, aimsAtFoe, DANCE_MOVES, MOLD_BREAKERS, unburden } from './abilityTriggers';
+import { absorbingAbility, absorbMove, aimsAtFoe, DANCE_MOVES, MOLD_BREAKERS, unburden } from './abilityTriggers';
 import { priorityFor, turnOrder } from './turnOrder';
 import { checkIntimidate } from '../vendor/run-and-bun/src/mechanics/util';
 import MOVE_TARGETS from './data/move-targets.json';
@@ -1266,7 +1266,12 @@ export function resolveTurn(
       setHP(target, before - actual);
       if (actual > 0 && !counter) taken[K(target)] = { amount: actual, category: moveData?.category ?? '' };
       if (ROLLING_MOVES.includes(a.move)) rolled[K(side)] = { move: a.move, hit: amount > 0 };
+      // No damage because of the target's type or an ability that takes the move: said plainly, not as a 0 HP hit.
+      const absorbed = amount === 0 && a.outcome !== 'manual' && !counter && !!absorbingAbility(mon(side), mon(target), moveType);
+      const immune = amount === 0 && a.outcome !== 'manual' && !counter && !absorbed && !!moveType && typeFactor(b, mon(side), mon(target), moveType) === 0;
       if (wonderGuard) event('action', `${name(side)} uses ${a.move} · ${name(target)}'s Wonder Guard: only super-effective moves hit it.`);
+      else if (absorbed) event('action', `${name(side)} uses ${a.move}.`);
+      else if (immune) event('action', `${name(side)} uses ${a.move} · it doesn't affect ${name(target)}.`);
       else event(
         'action',
         `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : counter ? `${counter.factor}× the damage it took` : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,

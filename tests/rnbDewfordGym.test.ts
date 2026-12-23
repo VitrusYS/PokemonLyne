@@ -180,7 +180,7 @@ test('Takao: Buneary’s Cute Charm is a 1 in 3 chance in pokeemerald-expansion'
 test('Jocelyn: Kecleon’s Protean turns it into the type of the move it uses (Ghost after Shadow Punch)', () => {
   const r = turn(battle(own('Machop', { moves: ['Karate Chop'] }), foeOf(JOCELYN, 'Kecleon')), act('Karate Chop'), act('Shadow Punch'), 'foe');
   assert.match(texts(r), /Protean: it becomes Ghost type/);
-  assert.match(texts(r), /Karate Chop · min roll: 0 HP/);
+  assert.match(texts(r), /Karate Chop · it doesn't affect Kecleon/);
   assert.deepEqual(r.battle.foes[0].currentTypes, ['Ghost']);
 });
 

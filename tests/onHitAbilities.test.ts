@@ -151,3 +151,11 @@ test('Dancer copies a damaging dance right away: it hits back with the planned r
   assert.deepEqual(r.battle.foes[0].pp, [9]);
   assert.equal(r.battle.foes[0].previousMove, 'Air Slash');
 });
+
+test('A move that can\'t affect its target, or that an ability takes, is said plainly instead of a 0 HP hit', () => {
+  const immune = turn(battle(mon('Pikachu', 30, ['Thunderbolt']), mon('Marshtomp', 30, ['Splash'])), act('Thunderbolt'), act('Splash'));
+  assert.match(texts(immune), /Pikachu uses Thunderbolt · it doesn't affect Marshtomp\./);
+  assert.doesNotMatch(texts(immune), /0 HP \(0\.0%\)/);
+  const absorbed = turn(battle(mon('Pikachu', 30, ['Thunderbolt']), mon('Lanturn', 30, ['Splash'], { ability: 'Volt Absorb' })), act('Thunderbolt'), act('Splash'));
+  assert.match(texts(absorbed), /Pikachu uses Thunderbolt\.\nLanturn's Volt Absorb takes Thunderbolt/);
+});
