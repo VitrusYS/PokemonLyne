@@ -25,7 +25,7 @@ import { chargeBoost, chargeText, chargingOf, endCharge, isChargeMove, reachChec
 import { blockedMove, guardBlocks, guardOf, protectStreak, useGuard, type Guard } from './protect';
 import { endRoost } from './recovery';
 import { benchOf, forcesSwitch, selfSwitches, switchMoveWorked } from './switchMoves';
-import { endBond, escapeBlocked, faintMoveFailed, trappingAbility } from './faintMoves';
+import { endBond, escapeBlocked, faintMoveFailed, fieldTrapped, trappingAbility } from './faintMoves';
 import { neutralizingGas, pokemonOut } from './entryAbilities';
 import { forecast, formTakesHit } from './formChanges';
 import { OHKO_MOVES } from './engine';
@@ -486,7 +486,7 @@ export function resolveTurn(
       if (forcesSwitch(a.move) || (mon(side).ability === 'Sheer Force' && secondaryEffects(moveEffects(a.move)).length > 0)) return false;
       if (!benchOf(b, target).length) return false;
       const ghost = (pokemon(holder, b.mode).types as string[]).includes('Ghost');
-      if (escapeBlocked(b, holder) || trappingAbility(b, holder, mon(side)) || (holder.trappedBy && !ghost) || holder.ingrained || holder.noRetreat) return false;
+      if (escapeBlocked(b, holder) || trappingAbility(b, holder, mon(side)) || (holder.trappedBy && !ghost) || fieldTrapped(b, target, holder) || holder.ingrained || holder.noRetreat) return false;
       if (hits > 1) {
         event('note', `${name(target)}'s ${holder.ability} switches it out if the last of the ${hits} hits takes it below half HP · not assumed.`);
         return false;

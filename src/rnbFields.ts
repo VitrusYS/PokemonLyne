@@ -18,6 +18,8 @@ export type BattleField = {
   foeSide?: Record<string, boolean>;
   /** Effects the planned turns don't simulate, shown as plain notes. */
   notes?: string[];
+  /** Permanent Magma Storm on the player's whole party (Mechanic Changes, "Other Unique Overworld Effects"). */
+  magmaStorm?: boolean;
 };
 
 const RAIN: BattleField = { weather: 'Rain' };
@@ -26,9 +28,7 @@ const SAND: BattleField = { weather: 'Sand' };
 const THUNDERSTORM: BattleField = { weather: 'Rain', terrain: 'Electric' };
 const TAILWIND: BattleField = { foeSide: { isTailwind: true } };
 const AURORA_VEIL: BattleField = { foeSide: { isAuroraVeil: true } };
-const MAGMA_STORM: BattleField = {
-  notes: ['Magma Storm traps your whole party and costs 1/8 HP each turn here (Run & Bun) · not simulated in planned turns.'],
-};
+const MAGMA_STORM: BattleField = { magmaStorm: true };
 
 const ids = (prefix: string, names: string[], field: BattleField) => names.map((n) => [prefix + n, field] as const);
 
@@ -72,7 +72,7 @@ export function fieldSummary(field: BattleField): { label: string; kind: string 
   }
   if (field.foeSide?.isTailwind) parts.push('Opponent Tailwind');
   if (field.foeSide?.isAuroraVeil) parts.push('Opponent Aurora Veil');
-  if (field.notes?.some((n) => n.startsWith('Magma Storm'))) parts.push('Magma Storm on your party');
+  if (field.magmaStorm) parts.push('Magma Storm on your party');
   const kind = field.weather ? field.weather.toLowerCase() : field.foeSide?.isTailwind ? 'wind' : field.foeSide?.isAuroraVeil ? 'veil' : 'fire';
   return { label: parts.join(' · '), kind };
 }
@@ -98,6 +98,10 @@ export function startOfBattle(start: Battle, trainerId?: string): { battle: Batt
     for (const [key, on] of Object.entries(field.foeSide ?? {})) b.foeSide = { ...b.foeSide, [key]: on };
     if (field.foeSide?.isTailwind) events.push('Opponent Tailwind for good (this area).');
     if (field.foeSide?.isAuroraVeil) events.push('Opponent Aurora Veil, until broken or cleared (this area).');
+    if (field.magmaStorm) {
+      b.playerMagmaStorm = true;
+      events.push('Magma Storm on your party for good (this area): your Pokémon out loses 1/8 of its HP at the end of each turn and can\'t switch out (Ghost types and Shed Shell escape).');
+    }
     if (field.notes?.length) b.fieldNotes = [...field.notes];
   }
   if (b.mode === 'rnb' && b.doubles && !b.emptyPlayer && !b.emptyFoe) {

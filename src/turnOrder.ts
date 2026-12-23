@@ -2,7 +2,7 @@ import { grounded } from './battleEffects';
 // Who moves first in a planned turn: checks both chosen actions (switch-outs, restrictions,
 // movesets), then orders them by priority and speed. Used by resolveTurn in turns.ts.
 import { benchOf } from './switchMoves';
-import { escapeBlocked, trappingAbility } from './faintMoves';
+import { escapeBlocked, fieldTrapped, trappingAbility } from './faintMoves';
 import { battleSpeeds, generation, moveRestriction, pokemon, type Battle, type Mon } from './engine';
 import type { TurnInput, TurnSide } from './turns';
 import type { TurnTools } from './turnSteps';
@@ -73,8 +73,10 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
       if (escapeBlocked(b, mon(side))) return error("This Pokémon can't escape: it can't switch out while the trapper stays in.");
       const trapper = trappingAbility(b, mon(side), mon(side === 'player' ? 'foe' : 'player'));
       if (trapper) return error(`${trapper} keeps this Pokémon from switching out (Ghost types and Shed Shell escape).`);
-      if (mon(side).trappingTurnsRemaining && !pokemon(mon(side), b.mode).types.includes('Ghost'))
+      if (mon(side).trappingTurnsRemaining && !pokemon(mon(side), b.mode).types.includes('Ghost') && !(mon(side).item === 'Shed Shell' && !mon(side).itemSuppressed && mon(side).ability !== 'Klutz'))
         return error('This Pokémon is trapped; switch escape exceptions need a manual branch.');
+      if (fieldTrapped(b, side, mon(side)))
+        return error("This area's Magma Storm keeps your Pokémon from switching out (Ghost types and Shed Shell escape; U-turn, Volt Switch and Baton Pass still work).");
       priorities[side] = 6;
     } else if (a.outcome !== 'skip') priorities[side] = priorityFor(b, mon(side), a.move);
     const other: TurnSide = side === 'player' ? 'foe' : 'player';

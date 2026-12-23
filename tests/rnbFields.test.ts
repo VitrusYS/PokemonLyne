@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import progression from '../src/data/progression.json' with { type: 'json' };
-import { makeMon } from '../src/engine';
+import { makeMon, type Battle, type Mon } from '../src/engine';
+import { resolveTurn, type TurnAction } from '../src/turns';
+import { liveBadges } from '../src/battle-pages.jsx';
 import { RNB_TRAINER_FIELDS, startOfBattle } from '../src/rnbFields';
 import { planFor } from '../src/planner/planFor.js';
 import { pairing } from '../src/matchups';
@@ -61,9 +63,33 @@ test('Mt. Pyre summit gives the opponent permanent Tailwind; Seafloor Cavern giv
   assert.equal(planFor(trainer('juan:seafloorcavern:aqualeaderarchie'), party('Swampert', 89)).foeSide.isAuroraVeil, undefined);
 });
 
-test('Magma Hideout final room: Magma Storm is shown as a note, not simulated', () => {
+test('Magma Hideout final room: permanent Magma Storm binds your party (1/8 HP each turn, no switching)', () => {
   const b = planFor(trainer('tate-liza:magmahideout:magmaleadermaxie'), party('Swampert', 79));
-  assert.match(b.fieldNotes?.join(' ') ?? '', /Magma Storm .* not simulated/);
+  assert.equal(b.playerMagmaStorm, true);
+  assert.equal(b.fieldNotes, undefined);
+  const sw = (species: string, extra = {}) => makeMon(species, 'rnb', { level: 50, moves: ['Splash'], pp: [10], ...extra });
+  const start = (lead: Mon) => startOfBattle({
+    mode: 'rnb', turn: 1, team: [lead, sw('Pidgeot')], foes: [sw('Snorlax')], box: [], active: 0, opponent: 0, weather: '', terrain: '',
+    doubles: false, trickRoom: false, gravity: false, playerSide: {}, foeSide: {},
+  } as unknown as Battle, 'tate-liza:magmahideout:magmaleadermaxie');
+  const act = (extra: Partial<TurnAction> = {}) => ({ move: 'Splash', outcome: 'max', critical: false, manualDamage: 0, note: '', ...extra } as TurnAction);
+  const { battle, events } = start(sw('Machamp'));
+  assert.match(events.join(' '), /Magma Storm on your party for good/);
+  // End of turn: your Pokémon loses 1/8 of its max HP; the opponent doesn't.
+  const r = resolveTurn(battle, { player: act(), foe: act(), first: 'auto', remaining: {} });
+  assert.equal(r.error, undefined);
+  assert.ok(Math.abs(r.battle.team[0].hp - 87.5) < 1, String(r.battle.team[0].hp));
+  assert.equal(r.battle.foes[0].hp, 100);
+  assert.match(r.events.map((e) => e.text).join('\n'), /Magma Storm \(this area\)/);
+  // No switching out, except Ghost types and Shed Shell.
+  assert.match(resolveTurn(battle, { player: act({ outcome: 'switch', switchIndex: 1 }), foe: act(), first: 'auto', remaining: {} }).error ?? '', /Magma Storm keeps your Pokémon from switching out/);
+  for (const lead of [sw('Gengar'), sw('Machamp', { item: 'Shed Shell' })])
+    assert.equal(resolveTurn(start(lead).battle, { player: act({ outcome: 'switch', switchIndex: 1 }), foe: act(), first: 'auto', remaining: {} }).error, undefined);
+  // Magic Guard takes no damage from it.
+  const guard = resolveTurn(start(sw('Clefable', { ability: 'Magic Guard' })).battle, { player: act(), foe: act(), first: 'auto', remaining: {} });
+  assert.equal(guard.battle.team[0].hp, 100);
+  assert.ok(liveBadges(battle, 'player').some((x: { text: string }) => x.text === 'Magma Storm · this area'));
+  assert.ok(!liveBadges(battle, 'foe').some((x: { text: string }) => /Magma Storm/.test(x.text)));
 });
 
 test('matchups use the area field: a Rock type gets the sandstorm Sp. Def boost in the desert', () => {

@@ -200,6 +200,8 @@ export type Battle = {
   trainerName?: string;
   /** Field effects of this battle that planned turns don't simulate (Run & Bun's permanent Magma Storm …). */
   fieldNotes?: string[];
+  /** Run & Bun's Groudon room (Magma Hideout): permanent Magma Storm on every Pokémon of the player's side. */
+  playerMagmaStorm?: boolean;
   active: number;
   opponent: number;
   /** Double battles: team / foes index of the second Pokémon out on each side (none when it fainted with no one left). */

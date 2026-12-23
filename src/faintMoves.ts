@@ -83,6 +83,16 @@ export function escapeBlocked(b: Battle, m: Mon): boolean {
   return has(m, ESCAPE_BIT) && !(pokemon(m, b.mode).types as string[]).includes('Ghost') && !held(m, 'Shed Shell');
 }
 /**
+ * Run & Bun's permanent Magma Storm (Magma Hideout, Groudon's room) on the player's side: it binds like
+ * Magma Storm, so Ghost types and Shed Shell still switch out (expansion CanBattlerEscape).
+ */
+export function fieldBound(b: Battle, side: 'player' | 'foe', m: Mon): boolean {
+  return side === 'player' && !!b.playerMagmaStorm;
+}
+export function fieldTrapped(b: Battle, side: 'player' | 'foe', m: Mon): boolean {
+  return fieldBound(b, side, m) && !(pokemon(m, b.mode).types as string[]).includes('Ghost') && !held(m, 'Shed Shell');
+}
+/**
  * Shadow Tag, Arena Trap (grounded targets) and Magnet Pull (Steel types) keep the other side from switching
  * out; Ghost types (Gen 6+) and Shed Shell escape (expansion IsAbilityPreventingEscape / CanBattlerEscape).
  */

@@ -269,6 +269,7 @@ export function liveBadges(battle,side) {
   if(mon.chargingMove)badges.push({text:outOfReach(mon)?`${mon.chargingMove} · out of reach`:`Charging · ${mon.chargingMove}`});
   badges.push(...volatileEffects(mon.volatileStatus).map(x=>x.text==='Substitute'&&mon.substituteHp?{...x,text:`Substitute · ${mon.substituteHp} HP`}:x));
   if(mon.trappingTurnsRemaining)badges.push({text:`${mon.trappingMove||'Trapped'} · ${mon.trappingTurnsRemaining}`,tone:'bad'});
+  else if(side==='player'&&battle.playerMagmaStorm)badges.push({text:'Magma Storm · this area',tone:'bad'});
   for(const [k,label] of [['isReflect','Reflect'],['isLightScreen','Light Screen'],['isAuroraVeil','Aurora Veil'],['isTailwind','Tailwind'],['isSafeguard','Safeguard'],['isMist','Mist'],['isLuckyChant','Lucky Chant']])
     if(field[k])badges.push({text:label+(turns(k)?' · '+turns(k):''),tone:'good'});
   if(field.wishTurns)badges.push({text:field.wishTurns>1?'Wish · heals end of next turn':'Wish · heals end of this turn',tone:'good'});
