@@ -29,6 +29,7 @@ import { endBond, escapeBlocked, faintMoveFailed, fieldTrapped, trappingAbility 
 import { neutralizingGas, pokemonOut } from './entryAbilities';
 import { forecast, formTakesHit } from './formChanges';
 import { OHKO_MOVES } from './engine';
+import { hitOdds } from './accuracy';
 import { grounded } from './battleEffects';
 import {
   battleSpeeds,
@@ -988,10 +989,18 @@ export function resolveTurn(
         crash(side, a.move);
         return;
       }
+      // Accuracy (expansion GetTotalAccuracy): the chance to hit is shown; a hit is planned unless the player picks the miss.
+      const odds = a.outcome === 'manual' || a.outcome === 'miss' || a.outcome === 'skip' ? undefined : hitOdds(b, mon(side), mon(target), a.move, {
+        out: [b.team[b.active], b.foes[b.opponent], ...(b.doubles ? [b.emptyPlayer2 ? undefined : b.team[b.active2!], b.emptyFoe2 ? undefined : b.foes[b.opponent2!]] : [])].filter((m): m is Mon => !!m),
+        ally: b.doubles && !b.allyView ? [side === 'player' ? (b.emptyPlayer2 ? undefined : b.team[b.active2!]) : (b.emptyFoe2 ? undefined : b.foes[b.opponent2!])].find((m) => m && m !== mon(side)) : undefined,
+        targetMoved: side !== first,
+      });
+      if (odds && a.assume?.miss) a = { ...a, outcome: 'miss', note: `chosen; ${pct(odds.chance)} chance to hit${a.note ? ` · ${a.note}` : ''}` };
+      else if (odds) event('note', `${name(side)}'s ${a.move}: ${pct(odds.chance)} chance to hit${odds.why ? ` (${odds.why})` : ''} · a hit is planned.`);
       if (a.outcome === 'miss') {
         event(
           'action',
-          `${name(side)} uses ${a.move} · assumed miss, 0 damage${a.note ? ` · ${a.note}` : ''}.`,
+          `${name(side)} uses ${a.move} · ${a.note?.startsWith('chosen;') ? 'misses' : 'assumed miss'}, 0 damage${a.note ? ` · ${a.note}` : ''}.`,
         );
         selfKO(side, a.move, false);
         crash(side, a.move);

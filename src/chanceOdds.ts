@@ -35,8 +35,10 @@ export type Assume = {
   hits?: number;
   /** A rampage (Outrage, Thrash …) on its second turn was the 2-turn one: it ends after this turn. */
   rampageEnds?: boolean;
+  /** The move misses (see hitOdds in accuracy.ts). */
+  miss?: boolean;
 };
-export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand', 'rampageEnds'] as const;
+export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand', 'rampageEnds', 'miss'] as const;
 /** A rampage lasts 2 or 3 turns, 1 in 2 each (expansion RNG_RAMPAGE_TURNS). */
 export const RAMPAGE_END_CHANCE = 0.5;
 /** Focus Band: 10% chance to hang on with 1 HP (expansion HOLD_EFFECT_FOCUS_BAND, param 10). */
