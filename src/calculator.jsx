@@ -2,6 +2,7 @@ import {DAMAGE_MODES} from './damageMode';
 import {useEffect,useRef,useState} from 'react';
 import {battleSpeeds,damage,makeMon,pokemon} from './engine';
 import {shieldedRow} from './formChanges';
+import {hitOdds} from './accuracy';
 import {predictEnemyMoves} from './aiPrediction';
 import {hardSwitchOdds} from './aiSwitch';
 import {chanceText,switchInPrediction} from './switchInAi';
@@ -69,7 +70,13 @@ export function Conditions({battle,side,history=true}) {
 export function matchMoves(battle,side,crit) {
   const mon=activeMon(battle,side), target=activeMon(battle,side==='player'?'foe':'player');
   // An unbroken Disguise / Ice Face takes the first hit (the planned turn breaks it).
-  return (mon?.moves||[]).map((name,i)=>name ? {...shieldedRow(damage(battle,side,name,crit),target,mon,name),name,pp:ppFor(mon,name,i),slot:i} : null);
+  // The chance to hit (accuracy) is shown next to the damage when it is below 100%.
+  const aim=name=>{try{return hitOdds(battle,mon,target,name,{out:[battle.team[battle.active],battle.foes[battle.opponent]].filter(Boolean)});}catch{return undefined;}};
+  return (mon?.moves||[]).map((name,i)=>{
+    if(!name)return null;
+    const hit=target&&aim(name);
+    return {...shieldedRow(damage(battle,side,name,crit),target,mon,name),name,pp:ppFor(mon,name,i),slot:i,...(hit?{hitChance:hit.chance,hitWhy:hit.why}:{})};
+  });
 }
 export function aiOdds(battle) {
   if(!battle || battle.emptyFoe || battle.emptyPlayer || !battle.team.length || !battle.foes.length)return [];
@@ -105,8 +112,10 @@ export function aiNextText(battle) {
 export const formatOdds=probability=>Number.isFinite(probability)?(probability*100).toFixed(1)+'%':'—';
 export function Result({row}) {
   if(!row)return <span>—</span>;
-  if(row.error || ['Manual','Status'].includes(row.category))return <span title={row.error||row.note||undefined}>{row.error?'—':row.category}</span>;
-  return <span className="range" title={row.shield?row.note:undefined}><b>{row.minPercent.toFixed(1)}–{row.maxPercent.toFixed(1)}%</b><small>{row.min}–{row.max} HP{row.shield?` · ${row.shield}`:''}</small></span>;
+  const aim=row.hitChance!==undefined?`${Math.round(row.hitChance*100)}% to hit`:'';
+  const aimTitle=aim?`${aim}${row.hitWhy?` (${row.hitWhy})`:''}`:'';
+  if(row.error || ['Manual','Status'].includes(row.category))return <span title={row.error||row.note||aimTitle||undefined}>{row.error?'—':row.category}{!row.error&&aim&&<small> · {aim}</small>}</span>;
+  return <span className="range" title={[row.shield&&row.note,aimTitle].filter(Boolean).join(' · ')||undefined}><b>{row.minPercent.toFixed(1)}–{row.maxPercent.toFixed(1)}%</b><small>{row.min}–{row.max} HP{row.shield?` · ${row.shield}`:''}{aim?` · ${aim}`:''}</small></span>;
 }
 function StatEditor({mon,p,update,side}) {
   const nature=gen.natures.get(keyOf(mon.nature));
