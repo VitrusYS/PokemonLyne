@@ -31,6 +31,19 @@ function safeguarded(b: Battle, own: Mon, target: Mon): boolean {
   return !!(b as any)[side]?.isSafeguard && side !== sideOf(b, own) && own.ability !== 'Infiltrator';
 }
 
+/** The Pokémon next to `m` on its side in a double battle (undefined in singles or when the slot is empty). */
+function allyOf(b: Battle, m: Mon): Mon | undefined {
+  if (!b.doubles) return undefined;
+  const mine = b.team.includes(m);
+  const slots = mine ? [b.emptyPlayer ? undefined : b.active, b.emptyPlayer2 ? undefined : b.active2] : [b.emptyFoe ? undefined : b.opponent, b.emptyFoe2 ? undefined : b.opponent2];
+  const roster = mine ? b.team : b.foes;
+  return slots.map((i) => (i === undefined ? undefined : roster[i])).find((x) => x && x !== m && x.hp > 0);
+}
+/** Flower Veil: Grass types on its side (itself too) can't have their stats lowered or get a status from others. */
+function flowerVeil(b: Battle, target: Mon, broken: boolean): string {
+  if (broken || !(pokemon(target, b.mode).types as string[]).includes('Grass')) return '';
+  return [target, allyOf(b, target)].some((m) => m?.ability === 'Flower Veil') ? 'Flower Veil' : '';
+}
 /** Why a status can't land on the target, or '' when it can. */
 const BREAKERS = ['Mold Breaker', 'Teravolt', 'Turboblaze'];
 export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, move: string): string {
@@ -41,6 +54,7 @@ export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, 
   if (target.status) return 'it already has a status';
   if (safeguarded(b, own, target)) return 'Safeguard';
   if (target.ability === 'Comatose') return 'Comatose';
+  if (own !== target && flowerVeil(b, target, BREAKERS.includes(own.ability))) return 'Flower Veil';
   if (ability === 'Shields Down' && target.species === 'Minior-Meteor') return 'Shields Down';
   if (grounded(b, target) && b.terrain === 'Misty') return 'Misty Terrain';
   if (ability === 'Leaf Guard' && ['Sun', 'Harsh Sunshine'].includes(b.weather)) return 'Leaf Guard';
@@ -288,8 +302,15 @@ export function applyBoosts(b: Battle, target: Mon, source: Mon, boosts: Record<
         : ability === 'Big Pecks' && stat === 'def' ? 'Big Pecks'
         : ability === 'Keen Eye' && stat === 'accuracy' ? 'Keen Eye'
         : (b as any)[targetSide]?.isMist && source.ability !== 'Infiltrator' ? 'Mist' : '';
-      if (guard) { events.push(`${name(target)}'s ${STAT_NAMES[stat]} isn't lowered (${guard})`); continue; }
-      if (ability === 'Mirror Armor') { events.push(`Mirror Armor reflects the ${STAT_NAMES[stat]} drop · not simulated`); continue; }
+      const veil = flowerVeil(b, target, broken);
+      if (guard || veil) { events.push(`${name(target)}'s ${STAT_NAMES[stat]} isn't lowered (${guard || veil})`); continue; }
+      // Mirror Armor (expansion): the drop goes back to the Pokémon that caused it (unless that one has Mirror Armor too).
+      if (ability === 'Mirror Armor') {
+        events.push(`${name(target)}'s Mirror Armor reflects the ${STAT_NAMES[stat]} drop`);
+        if (source !== target && source.ability !== 'Mirror Armor' && source.hp > 0)
+          events.push(...applyBoosts(b, source, target, { [stat]: raw }, true, sideOf(b, source)));
+        continue;
+      }
     }
     const key = stat as keyof Mon['boosts'];
     const before = stat === 'accuracy' || stat === 'evasion' ? ((target as any)[stat] || 0) : target.boosts[key] || 0;

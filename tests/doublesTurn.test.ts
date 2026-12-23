@@ -275,3 +275,21 @@ test('planner: four picks make the planned turn; a replacement goes into the slo
   const next = sendIn(after, 'foe', 2, 1);
   assert.deepEqual([next.opponent, next.opponent2, next.emptyFoe2], [0, 2, undefined]);
 });
+
+test('Flower Veil keeps a Grass-type partner from stat drops and status; Mirror Armor reflects a drop back', async () => {
+  const { statusBlocked, applyBoosts } = await import('../src/statusActions');
+  const b = battle([mon('Snorlax', 50, ['Growl']), mon('Pikachu', 50, ['Growl'])],
+    [mon('Florges', 50, ['Moonblast'], { ability: 'Flower Veil' }), mon('Venusaur', 50, ['Giga Drain'])]);
+  const venusaur = b.foes[1], snorlax = b.team[0];
+  assert.equal(statusBlocked(b, snorlax, venusaur, 'par', 'Body Slam'), 'Flower Veil');
+  applyBoosts(b, venusaur, snorlax, { atk: -1 }, true, 'foeSide');
+  assert.equal(venusaur.boosts.atk, 0);
+  // Not a Grass type: no protection.
+  assert.equal(statusBlocked(b, snorlax, b.foes[0], 'par', 'Body Slam'), '');
+  const corv = mon('Corviknight', 50, ['Growl'], { ability: 'Mirror Armor' });
+  const b2 = battle([snorlax, mon('Pikachu', 50, ['Growl'])], [corv, mon('Venusaur', 50, ['Growl'])]);
+  const texts2 = applyBoosts(b2, corv, snorlax, { atk: -1 }, true, 'foeSide');
+  assert.equal(corv.boosts.atk, 0);
+  assert.equal(snorlax.boosts.atk, -1);
+  assert.match(texts2.join(' '), /Mirror Armor reflects/);
+});
