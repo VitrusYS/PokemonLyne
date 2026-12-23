@@ -81,3 +81,11 @@ test('Shed Skin, Harvest and Cursed Body: notes by default, picked outcomes happ
   assert.equal(hit.battle.team[0].disabledMove, 'Ice Punch');
   assert.match(texts(hit), /Cursed Body disables Machamp's Ice Punch for 4 turns \(chosen; 1 in 3 chance\)/);
 });
+
+test('Tri Attack: the burn, paralysis or freeze happens only when picked', () => {
+  const b = () => battle([mon('Porygon2', 50, ['Tri Attack'])], [mon('Snorlax', 50, ['Splash'], { ability: 'Thick Fat' })]);
+  assert.equal(turn(b(), act('Tri Attack'), act('Splash')).battle.foes[0].status, '');
+  const par = turn(b(), act('Tri Attack', { assume: { triAttack: 'par' } }), act('Splash'));
+  assert.equal(par.battle.foes[0].status, 'par');
+  assert.match(texts(par), /Tri Attack \(chosen; 7% chance\)/);
+});

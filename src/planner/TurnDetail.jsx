@@ -74,6 +74,12 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   // The target's Cursed Body: 1 in 3 to disable the move that hit it.
   if(move&&target&&target.ability==='Cursed Body'&&gen.moves.get(keyOf(move))?.category!=='Status'&&!mon.disabledMove&&!mon.disableTurnsRemaining&&mon.ability!=='Aroma Veil')
     add('cursedBody','Gets disabled',1/3,`${target.nickname||target.species}'s Cursed Body · 1 in 3 chance ${move} gets disabled for 4 turns · not assumed.`);
+  // Tri Attack: 20% (Serene Grace 40%) for one of burn, paralysis or freeze, a third each.
+  if(move==='Tri Attack'&&target&&!target.status&&mon.ability!=='Sheer Force'&&target.ability!=='Shield Dust'){
+    const each=(mon.ability==='Serene Grace'?0.4:0.2)/3, who=target.nickname||target.species;
+    for(const [st,word] of [['brn','gets burned'],['par','gets paralyzed'],['frz','gets frozen']])
+      rows.push({key:'triAttack',value:st,label:`${who} ${word}`,chance:each,can:true,info:`Tri Attack · ${pct(each)} chance ${who} ${word} · not assumed.`});
+  }
   // Contact abilities (Static, Flame Body, Poison Point, Effect Spore, Cute Charm; the user's Poison Touch).
   if(move&&target&&gen.moves.get(keyOf(move))?.category!=='Status'&&makesContact(battle,mon,move))
     for(const c of contactOptions(battle,mon,target,target.hp>0)){

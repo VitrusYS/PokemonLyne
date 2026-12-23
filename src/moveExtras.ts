@@ -193,8 +193,13 @@ export function hitExtras(
       }
       break;
     case 'Tri Attack':
-      if (reached && hp(target) > 0 && !sheer && !shielded && !foe.status)
-        event('note', `${user.ability === 'Serene Grace' ? 40 : 20}% chance ${name(target)} gets burned, paralyzed or frozen (one of the three at random) · not assumed.`);
+      if (reached && hp(target) > 0 && !sheer && !shielded && !foe.status) {
+        // The player may pick one of the three (each a third of the 20%, 40% with Serene Grace).
+        const pick = a.assume?.triAttack;
+        const why = pick && statusBlocked(b, user, foe, pick, a.move);
+        if (pick && !why) event('action', `Tri Attack (chosen; ${user.ability === 'Serene Grace' ? 13 : 7}% chance) · ${inflict(foe, pick, user, b)}.`);
+        else event('note', `${user.ability === 'Serene Grace' ? 40 : 20}% chance ${name(target)} gets burned, paralyzed or frozen (one of the three at random) · not assumed.`);
+      }
       break;
     case 'Burn Up':
       // The user stops being a Fire type until it switches out (a pure Fire type becomes typeless).

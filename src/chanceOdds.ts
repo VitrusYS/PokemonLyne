@@ -49,6 +49,8 @@ export type Assume = {
   harvest?: boolean;
   /** The target's Cursed Body disables this move (1 in 3). */
   cursedBody?: boolean;
+  /** Tri Attack's added effect, one of the three: 'brn', 'par' or 'frz'. */
+  triAttack?: string;
 };
 export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand', 'rampageEnds', 'miss', 'effect', 'flinch', 'shedSkin', 'harvest', 'cursedBody'] as const;
 /** A rampage lasts 2 or 3 turns, 1 in 2 each (expansion RNG_RAMPAGE_TURNS). */

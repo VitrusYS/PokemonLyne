@@ -265,7 +265,7 @@ export function validateTurnInput(input: any): input is TurnInput {
       (a.protect === undefined || ['works', 'fails'].includes(a.protect)) &&
       (a.assume === undefined ||
         (typeof a.assume === 'object' && a.assume !== null && !Array.isArray(a.assume) &&
-          Object.entries(a.assume).every(([k, v]) => (k === 'hits' ? Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 : k === 'contact' ? typeof v === 'string' && /^(attacker|defender):(par|brn|psn|slp|attract)$/.test(v) : (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean')))) &&
+          Object.entries(a.assume).every(([k, v]) => (k === 'hits' ? Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 : k === 'contact' ? typeof v === 'string' && /^(attacker|defender):(par|brn|psn|slp|attract)$/.test(v) : k === 'triAttack' ? typeof v === 'string' && /^(brn|par|frz)$/.test(v) : (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean')))) &&
       Number.isInteger(a.manualDamage) &&
       a.manualDamage >= 0 &&
       a.manualDamage <= 10000 &&
