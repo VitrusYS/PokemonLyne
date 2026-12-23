@@ -83,3 +83,26 @@ test('Clifford & Macey: Tauros’s Role Play copies its partner’s Huge Power',
   const r = turn(b, skip(), skip(), act('Role Play', ['foe', 1]), skip());
   assert.equal(r.battle.foes[0].ability, 'Huge Power');
 });
+
+test('Mt. Pyre grunts #5 & #6: permanent opponent Tailwind; Helping Hand goes first; Raichu’s Lightning Rod takes your Electric move', () => {
+  const s = start([own('Snorlax', 76, { moves: ['Thunderbolt'], pp: [10] }), own('Machamp', 76)], foesOf('Team Aqua Grunt Mt Pyre #5 & GruntMtPyre6', [0, 1]), 'tate-liza:mtpyre:teamaquagruntmtpyre5teamaquagruntmtpyre6:double');
+  assert.equal(s.battle.foeSide.isTailwind, true);
+  const r = turn(s.battle, act('Thunderbolt', ['foe', 0]), skip(), act('Helping Hand'), skip());
+  assert.match(texts(r), /Order: Toxicroak/);
+  assert.match(texts(r), /Raichu's Lightning Rod draws Thunderbolt to it/);
+});
+
+test('Kim & Iris and Dez & Luke: Light Clay screens last 8 turns (Aurora Veil in hail, Prankster Reflect)', () => {
+  const k = start(team(85), foesOf('Sr. And Jr. Kim And Iris', [0, 1]), 'tate-liza:route124:srandjrkimandiris:double').battle;
+  assert.match(texts(turn(k, skip(), skip(), act('Aurora Veil'), skip())), /Aurora Veil: 8 turns/);
+  const d = start(team(76), foesOf('Young Couple Dez And Luke', [0, 1]), 'tate-liza:mtpyre:youngcoupledezandluke:double').battle;
+  assert.match(texts(turn(d, skip(), skip(), skip(), act('Reflect'))), /Order: Meowstic[^\n]*\nMeowstic uses Reflect · Reflect: 8 turns/);
+});
+
+test('Kathleen & Nicholas: Togekiss’s Follow Me (+2) draws your move; Crobat’s Tailwind', () => {
+  const b = start(team(85), foesOf('Hex Maniac Kathleen & Nicholas', [1, 0]), 'tate-liza:mossdeepgym:hexmaniackathleenpsychicnicholas:double').battle;
+  const r = turn(b, act('Body Slam', ['foe', 1]), skip(), act('Follow Me'), act('Tailwind'));
+  assert.match(texts(r), /Togekiss's Follow Me draws Body Slam to it/);
+  assert.equal(r.battle.foes[1].hp, 100);
+  assert.equal(r.battle.foeSide.isTailwind, true);
+});
