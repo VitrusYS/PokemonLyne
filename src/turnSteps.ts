@@ -314,7 +314,7 @@ const typesOf = (b: Battle, m: Mon): string[] => m.currentTypes ?? (pokemon(m, b
 export function onHitTargetAbilities(
   b: Battle,
   t: TurnTools,
-  hit: { side: TurnSide; a: TurnAction; actual: number; landed: number; intoSubstitute: boolean; contact: boolean; moveType?: string; power: number; hpAfterHit: number; gemmed: boolean },
+  hit: { side: TurnSide; a: TurnAction; actual: number; landed: number; firstHit?: number; intoSubstitute: boolean; contact: boolean; moveType?: string; power: number; hpAfterHit: number; gemmed: boolean },
 ) {
   const { mon, hp, maxHP, name, setHP, hpText, event } = t;
   const { side, a, actual, landed, intoSubstitute, contact } = hit;
@@ -352,9 +352,10 @@ export function onHitTargetAbilities(
   }
   // Innards Out: when the holder is knocked out, the attacker loses as much HP as the holder had left.
   if (ability === 'Innards Out' && hp(target) === 0 && hp(side) > 0) {
-    // The game uses the damage of the first hit of the move.
-    if (landed > 1) event('note', `${name(target)}'s Innards Out: ${name(side)} loses as much HP as the first of the ${landed} hits dealt · not simulated.`);
-    else hurt(side, actual, `${name(target)}'s Innards Out`);
+    // A multi-hit move: the game uses the HP the first hit took (expansion gSpecialStatuses.dmg is set once per move).
+    const first = landed > 1 ? hit.firstHit : actual;
+    if (first === undefined) event('note', `${name(target)}'s Innards Out: ${name(side)} loses as much HP as the first hit took · set it by hand if it matters.`);
+    else hurt(side, first, `${name(target)}'s Innards Out`);
   }
   // Cotton Down: every other Pokémon out loses 1 Speed (the holder may have fainted; the attacker must still stand).
   if (ability === 'Cotton Down' && hp(side) > 0) {
@@ -442,6 +443,8 @@ export function afterHit(
     flinched: Set<TurnSide>;
     /** Multi-hit moves: the hits that connected. Their berry was already handled per hit. */
     landed?: number;
+    /** Multi-hit moves: HP the first hit took (unknown when it went into a substitute). */
+    firstHit?: number;
     /** The hit went into a substitute: nothing reaches the target, only the user's own effects happen. */
     intoSubstitute?: boolean;
     /** The move's type as the damage calculator resolved it; Gems, resist berries and the like use it. */
@@ -625,7 +628,7 @@ export function afterHit(
     barb.item = '';
     event('action', `${name(target)}'s Sticky Barb sticks to ${name(side)}.`);
   }
-  onHitTargetAbilities(b, t, { side, a, actual, landed, intoSubstitute: !!hit.intoSubstitute, contact: !!contact, moveType: hit.moveType, power: data?.basePower ?? 0, hpAfterHit: targetHpAfterHit, gemmed });
+  onHitTargetAbilities(b, t, { side, a, actual, landed, firstHit: hit.firstHit, intoSubstitute: !!hit.intoSubstitute, contact: !!contact, moveType: hit.moveType, power: data?.basePower ?? 0, hpAfterHit: targetHpAfterHit, gemmed });
   // Gulp Missile: a damaging hit on a Cramorant holding its prey (and still standing) makes it spit it out.
   const prey = mon(target).gulp;
   if (prey && actual > 0 && !hit.intoSubstitute && hp(target) > 0) {

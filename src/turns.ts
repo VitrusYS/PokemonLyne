@@ -1192,7 +1192,7 @@ export function resolveTurn(
         struck[K(side)] = landed.dealt > 0;
         if (landed.dealt > 0) taken[K(target)] = { amount: landed.dealt, category: moveData.category };
         if (guards[K(target)] === 'Endure' && hp(target) === 1 && landed.dealt) event('action', `${name(target)} endures the hit.`);
-        afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed , moveType });
+        afterHit(b, tools, warnings, { side, a, actual: landed.dealt, first, flinched, landed: landed.landed, firstHit: landed.firstDealt, moveType });
         selfKO(side, a.move, landed.dealt > 0);
         destinyBond(side, before, a.move);
         if (landed.dealt > 0 && !ejectButton(side, a) && !redCard(side, a)) emergencyExit(side, a, hp(target) + landed.dealt, hp(target), landed.landed);

@@ -128,3 +128,15 @@ test('Wimp Out: not when it was at half HP or less already, nor when it is trapp
   assert.ok(r2.battle.foes[0].hp < 50);
   assert.equal(r2.battle.opponent, 0);
 });
+
+test('Innards Out after a multi-hit move: the attacker loses the HP the first hit took', () => {
+  // Pyukumuku at 40%: the first Bullet Seed hit takes some, a later one knocks it out.
+  const b = battle(mon('Breloom', 30, ['Bullet Seed']), mon('Pyukumuku', 40, ['Splash'], { ability: 'Innards Out', hp: 40 }));
+  const r = turn(b, act('Bullet Seed', { assume: { hits: 5 } } as Partial<TurnAction>), act('Splash'));
+  assert.equal(r.battle.foes[0].hp, 0);
+  const t = texts(r);
+  assert.doesNotMatch(t, /not simulated/);
+  const lost = Number(/Innards Out: −(\d+)/.exec(t)?.[1]);
+  const total = Number(/to Pyukumuku/.test(t) && /: (\d+) HP \(/.exec(t)?.[1]);
+  assert.ok(lost > 0 && lost < total, `first hit ${lost} of ${total}`);
+});

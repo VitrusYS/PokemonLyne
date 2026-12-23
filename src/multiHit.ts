@@ -34,6 +34,8 @@ export interface HitResult {
   landed: number;
   /** HP taken by the hits, not counting the berry. */
   dealt: number;
+  /** HP taken by the first hit (Innards Out uses it). */
+  firstDealt?: number;
   /** Set when Focus Sash or Sturdy held on the first hit. */
   endured?: string;
   /** The hit (1-based) the Focus Band held on. */
@@ -48,6 +50,7 @@ export function resolveHits(s: HitSequence): HitResult {
   let hp = s.hp,
     landed = 0,
     dealt = 0;
+  let firstDealt: number | undefined;
   let endured: string | undefined;
   let banded: number | undefined;
   let berry: HitResult['berry'];
@@ -69,6 +72,7 @@ export function resolveHits(s: HitSequence): HitResult {
       endured = s.endure;
     }
     dealt += hp - after;
+    if (i === 0) firstDealt = hp - after;
     hp = after;
     landed++;
     if (s.berryHeal && !berry && hp > 0 && hp <= s.maxHP / 2) {
@@ -80,6 +84,7 @@ export function resolveHits(s: HitSequence): HitResult {
   }
   const out: HitResult = { hp, landed, dealt, endured, berry };
   if (banded !== undefined) out.banded = banded;
+  if (firstDealt !== undefined) out.firstDealt = firstDealt;
   if (attackerFainted) out.attackerFainted = true;
   return out;
 }
