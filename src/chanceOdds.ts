@@ -43,8 +43,14 @@ export type Assume = {
   flinch?: boolean;
   /** A contact ability's effect happens: "attacker:par", "defender:psn", "attacker:attract" … (see contactOptions). */
   contact?: string;
+  /** Shed Skin cures its status at the end of this turn (1 in 3). */
+  shedSkin?: boolean;
+  /** Harvest regrows its berry at the end of this turn (50% outside sun). */
+  harvest?: boolean;
+  /** The target's Cursed Body disables this move (1 in 3). */
+  cursedBody?: boolean;
 };
-export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand', 'rampageEnds', 'miss', 'effect', 'flinch'] as const;
+export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand', 'rampageEnds', 'miss', 'effect', 'flinch', 'shedSkin', 'harvest', 'cursedBody'] as const;
 /** A rampage lasts 2 or 3 turns, 1 in 2 each (expansion RNG_RAMPAGE_TURNS). */
 export const RAMPAGE_END_CHANCE = 0.5;
 /** Focus Band: 10% chance to hang on with 1 HP (expansion HOLD_EFFECT_FOCUS_BAND, param 10). */

@@ -635,8 +635,13 @@ export function afterHit(
   }
   // Cursed Body (expansion ABILITYEFFECT_MOVE_END: Random() % 3, so 1 in 3, not Gen 8's 30%): any damaging
   // hit may disable the move for 4 turns, unless the attacker already has a disabled move.
-  if (actual > 0 && !hit.intoSubstitute && hp(side) > 0 && mon(target).ability === 'Cursed Body' && source.ability !== 'Aroma Veil' && !source.disabledMove && !source.disableTurnsRemaining)
-    event('note', `1 in 3 chance ${a.move} gets disabled for 4 turns (Cursed Body) · not assumed.`);
+  if (actual > 0 && !hit.intoSubstitute && hp(side) > 0 && mon(target).ability === 'Cursed Body' && source.ability !== 'Aroma Veil' && !source.disabledMove && !source.disableTurnsRemaining) {
+    if (a.assume?.cursedBody) {
+      source.disabledMove = a.move;
+      source.disableTurnsRemaining = 4;
+      event('action', `${name(target)}'s Cursed Body disables ${name(side)}'s ${a.move} for 4 turns (chosen; 1 in 3 chance).`);
+    } else event('note', `1 in 3 chance ${a.move} gets disabled for 4 turns (Cursed Body) · not assumed.`);
+  }
   // Rough Skin, Iron Barbs and Rocky Helmet hurt once per contact hit, until the attacker faints.
   if (contact && source.ability !== 'Magic Guard')
     for (let i = 1; i <= landed && hp(side) > 0; i++) {

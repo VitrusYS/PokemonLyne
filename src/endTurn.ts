@@ -103,6 +103,12 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       delete m.toxicCounter;
       delete m.sleepTurnsElapsed;
       delete m.sleepTurnsRemaining;
+    } else if (m.ability === 'Shed Skin' && picks[s]?.shedSkin && !suppressed) {
+      events.push({ phase: 'timer', text: `${label(s)} · Shed Skin cures its ${CURED[m.status]} (chosen; 1 in 3 chance).` });
+      m.status = '';
+      delete m.toxicCounter;
+      delete m.sleepTurnsElapsed;
+      delete m.sleepTurnsRemaining;
     } else if (m.ability === 'Shed Skin')
       events.push({ phase: 'note', text: `${label(s)} · Shed Skin: 1 in 3 chance to cure its ${CURED[m.status]} · not assumed.` });
   }
@@ -230,6 +236,9 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       if (['Sun', 'Harsh Sunshine'].includes(battle.weather) && !suppressed) {
         m.item = m.previousItem!;
         events.push({ phase: 'timer', text: `${label(s)} · Harvest: its ${m.item} grows back (sun).` });
+      } else if (picks[s]?.harvest) {
+        m.item = m.previousItem!;
+        events.push({ phase: 'timer', text: `${label(s)} · Harvest: its ${m.item} grows back (chosen; 50% chance).` });
       } else events.push({ phase: 'note', text: `${label(s)} · Harvest: 50% chance its ${m.previousItem} grows back · not assumed.` });
     }
     if (m.yawnTurnsRemaining && hp(s) > 0) {

@@ -67,6 +67,13 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   if(added)add('effect',added.what,added.chance,`${move} · ${pct(added.chance)} chance ${added.what} · not assumed.`);
   const flinch=move&&target&&flinchOdds(battle,mon,target,move);
   if(flinch)add('flinch','Flinches',flinch.chance,`${move} · ${pct(flinch.chance)} chance ${flinch.what} if it moves first · not assumed.`);
+  // End of turn: Shed Skin (1 in 3) and Harvest (50% outside sun).
+  if(mon.ability==='Shed Skin'&&mon.status&&mon.hp>0)add('shedSkin','Shed Skin cures it',1/3,`Shed Skin · 1 in 3 chance to cure its status at the end of this turn · not assumed.`);
+  if(mon.ability==='Harvest'&&!mon.item&&/ Berry$/.test(mon.previousItem||'')&&!['Sun','Harsh Sunshine'].includes(battle.weather)&&mon.hp>0)
+    add('harvest','Berry grows back',0.5,`Harvest · 50% chance its ${mon.previousItem} grows back at the end of this turn · not assumed.`);
+  // The target's Cursed Body: 1 in 3 to disable the move that hit it.
+  if(move&&target&&target.ability==='Cursed Body'&&gen.moves.get(keyOf(move))?.category!=='Status'&&!mon.disabledMove&&!mon.disableTurnsRemaining&&mon.ability!=='Aroma Veil')
+    add('cursedBody','Gets disabled',1/3,`${target.nickname||target.species}'s Cursed Body · 1 in 3 chance ${move} gets disabled for 4 turns · not assumed.`);
   // Contact abilities (Static, Flame Body, Poison Point, Effect Spore, Cute Charm; the user's Poison Touch).
   if(move&&target&&gen.moves.get(keyOf(move))?.category!=='Status'&&makesContact(battle,mon,move))
     for(const c of contactOptions(battle,mon,target,target.hp>0)){

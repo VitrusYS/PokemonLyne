@@ -64,3 +64,20 @@ test('contact abilities: Static / Effect Spore / Poison Touch chances can be pic
   const special = turn(battle([mon('Machamp', 50, ['Focus Blast'])], [mon('Pikachu', 50, ['Splash'], { ability: 'Static' })]), act('Focus Blast', { assume: { contact: 'attacker:par' } }), act('Splash'));
   assert.equal(special.battle.team[0].status, '');
 });
+
+test('Shed Skin, Harvest and Cursed Body: notes by default, picked outcomes happen', () => {
+  const shed = () => battle([mon('Scraggy', 50, ['Splash'], { ability: 'Shed Skin', status: 'brn' })], [mon('Snorlax', 50, ['Splash'])]);
+  assert.equal(turn(shed(), act('Splash'), act('Splash')).battle.team[0].status, 'brn');
+  const cured = turn(shed(), act('Splash', { assume: { shedSkin: true } }), act('Splash'));
+  assert.equal(cured.battle.team[0].status, '');
+  assert.match(texts(cured), /Shed Skin cures its burn \(chosen; 1 in 3 chance\)/);
+  const harvest = () => battle([mon('Snorlax', 50, ['Splash'])], [mon('Exeggutor', 50, ['Splash'], { ability: 'Harvest', item: '', previousItem: 'Sitrus Berry' })]);
+  assert.equal(turn(harvest(), act('Splash'), act('Splash')).battle.foes[0].item, '');
+  assert.equal(turn(harvest(), act('Splash'), act('Splash', { assume: { harvest: true } })).battle.foes[0].item, 'Sitrus Berry');
+  const cursed = () => battle([mon('Machamp', 50, ['Close Combat', 'Bulk Up'])], [mon('Froslass', 50, ['Splash'], { ability: 'Cursed Body' })]);
+  const body = turn(cursed(), act('Bulk Up'), act('Splash'));
+  assert.equal(body.battle.team[0].disabledMove, undefined);
+  const hit = turn(battle([mon('Machamp', 50, ['Ice Punch'])], [mon('Froslass', 50, ['Splash'], { ability: 'Cursed Body' })]), act('Ice Punch', { assume: { cursedBody: true } }), act('Splash'));
+  assert.equal(hit.battle.team[0].disabledMove, 'Ice Punch');
+  assert.match(texts(hit), /Cursed Body disables Machamp's Ice Punch for 4 turns \(chosen; 1 in 3 chance\)/);
+});
