@@ -9,7 +9,7 @@ import {abilitiesFor} from '../learnsets';
 import {hitOdds} from '../accuracy';
 import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,RAMPAGE_END_CHANCE,critOdds,movesFirstOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
-import {hitChoices,MULTI_HIT_ODDS} from '../moveExtras';
+import {hitChoices,hitCountOdds,TRIPLE_KICKS} from '../moveExtras';
 import {INFATUATION_BITS} from '../actionChance';
 import {lockedRampage} from '../rampageMoves';
 
@@ -63,14 +63,18 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   if(move&&target&&target.item==='Focus Band'&&target.ability!=='Klutz'&&!target.itemSuppressed&&!battle.magicRoom&&gen.moves.get(keyOf(move))?.category!=='Status')
     add('focusBand','Focus Band holds',FOCUS_BAND_CHANCE,`${target.nickname||target.species}'s Focus Band · ${pct(FOCUS_BAND_CHANCE)} chance it hangs on with 1 HP if ${move} would knock it out.`);
   // 2–5 hit moves: how many times it hits (Skill Link always 5, Loaded Dice 4 or 5).
-  const hitOptions=move&&hitChoices(mon,gen.moves.get(keyOf(move))?.multihit);
-  if(hitOptions)rows.push({key:'hits',info:`${move} hits ${hitOptions[0]}–${hitOptions[hitOptions.length-1]} times · planned as ${value.hits??'the planned damage says'} (High: ${hitsForRoll(hitOptions,'max')}, Average: ${hitsForRoll(hitOptions,'mid')}, Low: ${hitsForRoll(hitOptions,'min')}).`,hits:hitOptions});
+  const hitOptions=move&&hitChoices(mon,gen.moves.get(keyOf(move))?.multihit,move);
+  const triple=move&&TRIPLE_KICKS.includes(move);
+  const countOdds=hitOptions&&hitCountOdds(hitOptions,move,aim?aim.chance:1);
+  if(hitOptions&&(!triple||aim))rows.push({key:'hits',odds:countOdds,info:triple
+    ?`${move} · each hit checks accuracy and it stops at the first miss · planned as ${value.hits??3} hit${(value.hits??3)===1?'':'s'}.`
+    :`${move} hits ${hitOptions[0]}–${hitOptions[hitOptions.length-1]} times · planned as ${value.hits??'the planned damage says'} (High: ${hitsForRoll(hitOptions,'max')}, Average: ${hitsForRoll(hitOptions,'mid')}, Low: ${hitsForRoll(hitOptions,'min')}).`,hits:hitOptions});
   if(!rows.length)return null;
   return <div className="turn-chances nodrag" aria-label="Chances this turn">
     {rows.map(r=><div key={r.key} className="turn-chance">
       <span className="muted">{r.info}</span>
       {onChange && r.hits && <span className="turn-hit-choice" role="group" aria-label="Hits">{r.hits.map(n=><button key={n} type="button" aria-pressed={value.hits===n}
-        title={value.hits===n?'Picked (click to undo)':`Plan ${n} hits`} onClick={()=>onChange({...value,hits:value.hits===n?undefined:n})}>{n} <b>{pct(r.hits.length===2?0.5:MULTI_HIT_ODDS[n])}</b></button>)}</span>}
+        title={value.hits===n?'Picked (click to undo)':`Plan ${n} hits`} onClick={()=>onChange({...value,hits:value.hits===n?undefined:n})}>{n} <b>{pct(r.odds[n])}</b></button>)}</span>}
       {onChange && r.can && <button type="button" aria-pressed={!!value[r.key]} title={value[r.key]?'Picked for this turn (click to undo)':'Pick this for the planned turn'}
         onClick={()=>onChange({...value,[r.key]:!value[r.key]||undefined})}>{r.label} <b>{pct(r.chance)}</b></button>}
     </div>)}

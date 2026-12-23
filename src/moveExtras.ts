@@ -99,8 +99,26 @@ export function landFuture(b: Battle, s: TurnSide, hp: () => number, change: (am
 
 /** Expansion multi-hit odds for 2–5 hit moves (Gen 5+): 2 and 3 hits 35% each, 4 and 5 hits 15% each. */
 export const MULTI_HIT_ODDS: Record<number, number> = { 2: 0.35, 3: 0.35, 4: 0.15, 5: 0.15 };
-/** The hit counts the player can pick for a 2–5 hit move, or undefined when the count is fixed. */
-export function hitChoices(m: Mon, multihit: unknown): number[] | undefined {
+/** Moves whose every hit checks accuracy and that stop at the first miss (expansion EFFECT_TRIPLE_KICK). */
+export const TRIPLE_KICKS = ['Triple Axel', 'Triple Kick'];
+/**
+ * Triple Axel / Triple Kick: chance of 1, 2 or 3 hits once the first hit landed, each later hit checking the same
+ * accuracy `p` (expansion Cmd_accuracycheck: no checks with Skill Link or Loaded Dice).
+ */
+export function tripleKickOdds(p: number): Record<number, number> {
+  return { 1: 1 - p, 2: p * (1 - p), 3: p * p };
+}
+/** Chance of each hit count the player can pick (see hitChoices). */
+export function hitCountOdds(choices: number[], move: string, p = 1): Record<number, number> {
+  if (TRIPLE_KICKS.includes(move)) return tripleKickOdds(p);
+  return Object.fromEntries(choices.map((n) => [n, choices.length === 2 ? 0.5 : MULTI_HIT_ODDS[n]]));
+}
+/**
+ * The hit counts the player can pick for a 2–5 hit move (or Triple Axel / Triple Kick, whose later hits can miss),
+ * or undefined when the count is fixed.
+ */
+export function hitChoices(m: Mon, multihit: unknown, move = ''): number[] | undefined {
+  if (TRIPLE_KICKS.includes(move)) return m.ability === 'Skill Link' || (m.item === 'Loaded Dice' && holds(m)) ? undefined : [1, 2, 3];
   if (!Array.isArray(multihit) || multihit[0] !== 2 || multihit[1] !== 5) return undefined;
   if (m.ability === 'Skill Link') return undefined;
   if (m.item === 'Loaded Dice' && holds(m)) return [4, 5];

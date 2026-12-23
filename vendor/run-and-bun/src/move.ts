@@ -93,7 +93,8 @@ export class Move implements State.Move {
     } else {
       if (data.multihit) {
         if (typeof data.multihit === 'number') {
-          this.hits = data.multihit;
+          // Lyne: Triple Axel / Triple Kick can stop early (each hit checks accuracy); a picked count is kept.
+          this.hits = options.hits && ['Triple Axel', 'Triple Kick'].includes(data.name) ? Math.min(options.hits, data.multihit) : data.multihit;
         } else if (options.hits) {
           this.hits = options.hits;
         } else {

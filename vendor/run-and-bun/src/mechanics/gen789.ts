@@ -788,7 +788,7 @@ export function calculateBasePowerSMSSSV(
     break;
   // Triple Kick's damage doubles after each consecutive hit (10, 20, 30), this is a hack
   case 'Triple Kick':
-    basePower = move.hits === 2 ? 15 : move.hits === 3 ? 30 : 10;
+    basePower = move.hits === 2 ? 15 : move.hits === 3 ? 20 : 10; // Lyne: 10+20+30 = 3 × 20
     desc.moveBP = basePower;
     break;
   case 'Crush Grip':

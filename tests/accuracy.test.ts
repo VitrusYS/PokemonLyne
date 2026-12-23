@@ -83,3 +83,19 @@ test('planned turns show the hit chance, plan a hit, and miss only when the play
   assert.doesNotMatch(texts(sure), /miss/);
   assert.ok(sure.battle.foes[0].hp < 100);
 });
+
+test('Triple Axel: each hit checks accuracy; 3 hits are planned, fewer only when picked, and the damage follows the count', () => {
+  const b = () => battle([mon('Weavile', 50, ['Triple Axel'])], [mon('Snorlax', 50, ['Splash'])]);
+  const full = turn(b(), act('Triple Axel'), act('Splash'));
+  assert.match(texts(full), /Triple Axel hits 1–3 times \(1: 10%, 2: 9%, 3: 81% once the first hit lands; each hit checks accuracy\) · planned as 3\./);
+  assert.match(texts(full), /Weavile's Triple Axel: 90% chance to hit/);
+  const lost = (r: { battle: Battle }) => 100 - r.battle.foes[0].hp;
+  const two = turn(b(), act('Triple Axel', { assume: { hits: 2 } }), act('Splash'));
+  assert.match(texts(two), /planned as 2 \(chosen\)/);
+  const one = turn(b(), act('Triple Axel', { assume: { hits: 1 } }), act('Splash'));
+  assert.ok(Math.abs(lost(two) / lost(full) - 0.5) < 0.06, `${lost(two)} vs ${lost(full)}`); // 20+40 of 20+40+60
+  assert.ok(Math.abs(lost(one) / lost(full) - 1 / 6) < 0.04, `${lost(one)} vs ${lost(full)}`);
+  // Skill Link: one accuracy check for all three hits.
+  const link = turn(battle([mon('Weavile', 50, ['Triple Axel'], { ability: 'Skill Link' })], [mon('Snorlax', 50, ['Splash'])]), act('Triple Axel'), act('Splash'));
+  assert.doesNotMatch(texts(link), /hits 1–3 times/);
+});

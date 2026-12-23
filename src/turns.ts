@@ -1,6 +1,6 @@
 import { chanceText, switchInPrediction } from './switchInAi';
 import { type DamageMode, hitsForRoll, rollFor } from './damageMode';
-import { failsBefore, FUTURE_MOVES, hitChoices, MULTI_HIT_ODDS, scheduleFuture } from './moveExtras';
+import { failsBefore, FUTURE_MOVES, hitChoices, hitCountOdds, scheduleFuture, TRIPLE_KICKS } from './moveExtras';
 import { ACUPRESSURE_STATS, acupressure, applyBoosts, statusAction } from './statusActions';
 import { CALLING_MOVES, instructFails, meFirstCopy, resolveCall } from './callMoves';
 import { sleepTalkMoves, wakeTurns } from './sleep';
@@ -265,7 +265,7 @@ export function validateTurnInput(input: any): input is TurnInput {
       (a.protect === undefined || ['works', 'fails'].includes(a.protect)) &&
       (a.assume === undefined ||
         (typeof a.assume === 'object' && a.assume !== null && !Array.isArray(a.assume) &&
-          Object.entries(a.assume).every(([k, v]) => (k === 'hits' ? Number.isInteger(v) && (v as number) >= 2 && (v as number) <= 5 : (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean')))) &&
+          Object.entries(a.assume).every(([k, v]) => (k === 'hits' ? Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 : (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean')))) &&
       Number.isInteger(a.manualDamage) &&
       a.manualDamage >= 0 &&
       a.manualDamage <= 10000 &&
@@ -1086,13 +1086,18 @@ export function resolveTurn(
         if (rolling > 1 && echoed === 1) event('note', `${a.move} rolls on: ${rolling}× power.`);
         // 2–5 hit moves: the count is chance. The player picks it; otherwise it follows the planned roll
         // (highest roll: 5 hits, middle roll: 3 hits, lowest roll: 2 hits).
-        const choices = a.outcome !== 'manual' ? hitChoices(mon(side), generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.multihit) : undefined;
+        const choices = a.outcome !== 'manual' ? hitChoices(mon(side), generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.multihit, a.move) : undefined;
         const savedHits = mon(side).hits;
         if (choices) {
           const set = savedHits?.[a.move];
-          const picked = a.assume?.hits && choices.includes(a.assume.hits) ? a.assume.hits : set && choices.includes(set) ? set : hitsForRoll(choices, a.outcome);
+          // Triple Axel / Triple Kick: every hit lands unless the player picks fewer (a miss is never assumed).
+          const triple = TRIPLE_KICKS.includes(a.move);
+          const picked = a.assume?.hits && choices.includes(a.assume.hits) ? a.assume.hits : set && choices.includes(set) ? set : triple ? 3 : hitsForRoll(choices, a.outcome);
           mon(side).hits = { ...savedHits, [a.move]: picked };
-          event('note', `${a.move} hits ${choices.join('–').replace(/–(\d)–\d–/, '–')} times (${choices.map((n) => `${n}: ${Math.round((choices.length === 2 ? 0.5 : MULTI_HIT_ODDS[n]) * 100)}%`).join(', ')}) · planned as ${picked}${a.assume?.hits || set ? ' (chosen)' : ''}.`);
+          const p = triple ? hitOdds(b, mon(side), mon(target), a.move)?.chance ?? 1 : 1;
+          const countOdds = hitCountOdds(choices, a.move, p);
+          if (!triple || p < 1 || a.assume?.hits || set)
+            event('note', `${a.move} hits ${choices[0]}–${choices[choices.length - 1]} times (${choices.map((n) => `${n}: ${Math.round(countOdds[n] * 100)}%`).join(', ')}${triple ? ' once the first hit lands; each hit checks accuracy' : ''}) · planned as ${picked}${a.assume?.hits || set ? ' (chosen)' : ''}.`);
         }
         const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical, 1.5, order)
           : pursuing || revenge || tantrum || retaliating || assured ? boostedDamage(b, mon(side), side, a.move, a.critical, 2, order)
