@@ -1276,7 +1276,8 @@ export function resolveTurn(
       if (ROLLING_MOVES.includes(a.move)) rolled[K(side)] = { move: a.move, hit: amount > 0 };
       // No damage because of the target's type or an ability that takes the move: said plainly, not as a 0 HP hit.
       const absorbed = amount === 0 && a.outcome !== 'manual' && !counter && !!absorbingAbility(mon(side), mon(target), moveType);
-      const immune = amount === 0 && a.outcome !== 'manual' && !counter && !absorbed && !!moveType && typeFactor(b, mon(side), mon(target), moveType) === 0;
+      const immune = amount === 0 && a.outcome !== 'manual' && !counter && !absorbed && !!moveType &&
+        (typeFactor(b, mon(side), mon(target), moveType) === 0 || (moveType === 'Ground' && a.move !== 'Thousand Arrows' && !grounded(b, mon(target))));
       if (wonderGuard) event('action', `${name(side)} uses ${a.move} · ${name(target)}'s Wonder Guard: only super-effective moves hit it.`);
       else if (absorbed) event('action', `${name(side)} uses ${a.move}.`);
       else if (immune) event('action', `${name(side)} uses ${a.move} · it doesn't affect ${name(target)}.`);

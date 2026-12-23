@@ -68,3 +68,23 @@ test('Flint & Edwardo: Ribombee’s Pollen Puff heals its partner instead of hur
   const r = turn(b, skip(), skip(), act('Pollen Puff', ['foe', 1]), skip());
   assert.equal(r.battle.foes[1].hp, 100);
 });
+
+test('Perry & Chester: Flygon’s Earthquake hits both of yours and doesn’t affect its Levitate partner; Electroweb lowers both Speeds', () => {
+  const b = start([own('Snorlax', 60), own('Machamp', 60)], foesOf('Bird Keeper Perry & Chester', [1, 0]), 'winona:route118:birdkeeperperrybirdkeeperchester:double').battle;
+  const r = turn(b, skip(), skip(), act('Earthquake'), act('Electroweb'));
+  assert.match(texts(r), /Earthquake · it doesn't affect Vikavolt/);
+  assert.equal(r.battle.foes[1].hp, 100);
+  assert.deepEqual([r.battle.team[0].boosts.spe, r.battle.team[1].boosts.spe], [-1, -1]);
+});
+
+test('Rose & Deandre / Rival on the bridge: Lightning Rod draws your Electric move to it (+1 Sp. Atk); Acupressure’s stat is never assumed', () => {
+  const b = start([own('Snorlax', 60, { moves: ['Thunderbolt'] }), own('Machamp', 60)], foesOf('Swimmer♀ Rose & Deandre', [0, 1]), 'winona:route118:swimmerroseswimmerdeandre:double').battle;
+  const r = turn(b, act('Thunderbolt', ['foe', 1]), skip(), act('Acupressure', ['foe', 1]), skip());
+  assert.match(texts(r), /Seaking's Lightning Rod draws Thunderbolt to it/);
+  assert.match(texts(r), /Acupressure · it raises .* at random · not assumed/);
+  assert.equal(r.battle.foes[1].hp, 100);
+  const s = start([own('Snorlax', 60, { moves: ['Thunderbolt'] }), own('Machamp', 60)], foesOf('Trainer Rival Bridge Sceptile', [0, 1]), 'winona:route119:trainerrivalbridgesceptile:double');
+  assert.deepEqual([s.battle.weather, s.battle.terrain], ['Rain', 'Electric']);
+  const m = turn(s.battle, act('Thunderbolt', ['foe', 1]), skip(), skip(), skip());
+  assert.equal(m.battle.foes[0].boosts.spa, 1);
+});
