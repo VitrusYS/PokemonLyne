@@ -30,3 +30,15 @@ test('Live double battle: all four Pokémon are shown with damage per target and
   for (const who of ['Treecko Lv 10 · your left', 'Starly Lv 10 · your right', 'Lillipup Lv 10 · their left', 'Poochyena Lv 10 · their right']) assert.ok(text.includes(who), who);
   assert.match(text, /Bite Treecko \d+–\d+% [\d.]+–[\d.]+% \d+–\d+ HP \d+%/); // damage on the shown target, second target, AI odds
 });
+
+test('the Full calculator in a double battle also shows all four', async () => {
+  const party = [rec('Treecko', 10, 'p1', 1), rec('Starly', 10, 'p2', 2)];
+  const enemy = [rec('Lillipup', 10, 'e1', 1), rec('Poochyena', 10, 'e2', 2)];
+  const battlers = [{ ...party[0], side: 'player', position: 0 }, { ...enemy[0], side: 'enemy', position: 1 }, { ...party[1], side: 'player', position: 2 }, { ...enemy[1], side: 'enemy', position: 3 }];
+  const st: any = importLiveSnapshot({ schemaVersion: 1, kind: 'party', sessionId: 's1', profile: 'runbun-test', capturedAt: 1, sequence: 1, party,
+    battle: { inBattle: true, phase: 'active', type: 'trainer', battlerCount: 4, battlers, enemyParty: enemy, turnCounter: 1, readiness: 'action' } });
+  const { Calculator } = await import('../src/calculator.jsx');
+  const noop = () => {};
+  const text = renderToStaticMarkup(React.createElement(Calculator, { battle: st.battle, onChange: noop, crit: false, setCrit: noop, damageMode: 'high', setDamageMode: noop, actions: {}, setActions: noop })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  assert.ok(text.includes('Poochyena Lv 10 · their right'), text.slice(0, 300));
+});

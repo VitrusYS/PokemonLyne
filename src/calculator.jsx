@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {battleSpeeds,damage,makeMon,pokemon} from './engine';
 import {shieldedRow} from './formChanges';
 import {hitOdds} from './accuracy';
+import {DoublesDetail} from './planner/DoublesDetail';
 import {predictEnemyMoves} from './aiPrediction';
 import {hardSwitchOdds} from './aiSwitch';
 import {chanceText,switchInPrediction} from './switchInAi';
@@ -249,5 +250,7 @@ export function Calculator({battle,onChange,crit,setCrit,damageMode,setDamageMod
     {battle.fieldNotes?.map(note=><p key={note} className="muted field-note">{note}</p>)}
     <SpeedOrderLine battle={battle}/>
     <div className="calc-columns">{sides.map(side=><SideEditor key={side} battle={battle} side={side} onChange={onChange} crit={crit} action={actions[side]}
-      choose={action=>setActions(previous=>({...previous,[side]:action}))} odds={side==='foe'?odds:[]}/>)}</div>{children}</>;
+      choose={action=>setActions(previous=>({...previous,[side]:action}))} odds={side==='foe'?odds:[]}/>)}</div>
+    {battle.doubles&&<section className="calc-doubles" aria-label="All four Pokémon"><p className="muted">Double battle: the editors above show each side's left Pokémon; all four, with damage per target and the AI's odds:</p><DoublesDetail battle={battle} readOnly/></section>}
+    {children}</>;
 }
