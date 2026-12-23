@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {battleSpeeds,damage,makeMon,pokemon} from './engine';
 import {predictEnemyMoves} from './aiPrediction';
 import {hardSwitchOdds} from './aiSwitch';
-import {chanceText} from './switchInAi';
+import {chanceText,switchInPrediction} from './switchInAi';
 import {choices,fields,gen,keyOf,statLabels,terrains,types,weather} from './catalog';
 import movePP from './data/move-pp.json';
 import {movePriority,speedOrder} from './speedOrder';
@@ -87,6 +87,18 @@ export function aiSwitchText(battle) {
   const to=s.to?.sure!==undefined?` · sends in ${battle.foes[s.to.sure].species}`
     :s.to?.chances?.length?` · switch-in AI: ${s.to.chances.filter(c=>c.max>0).map(c=>`${c.species} ${chanceText(c)}`).join(', ')}`:'';
   return `Only moves that do nothing are left: it switches out ${chance} of the time${s.unsure.length?' (whether it may depends on a damage roll)':''}${to}.`;
+}
+/** After their Pokémon fainted: who the post-KO switch-in AI sends in next, or '' when it can't be worked out. */
+export function aiNextText(battle) {
+  const foe=battle?.foes?.[battle.opponent];
+  if(!battle||battle.doubles||!foe||foe.hp>0||battle.emptyPlayer||battle.liveInfo?.battleType==='wild')return '';
+  let p;
+  try{p=switchInPrediction(battle);}catch{return '';}
+  if(!p)return '';
+  if(p.sure!==undefined)return `Next: the switch-in AI sends in ${battle.foes[p.sure].species}.`;
+  if(p.reason)return '';
+  const likely=p.chances.filter(c=>c.max>0);
+  return likely.length?`Next (switch-in AI, random damage rolls): ${likely.map(c=>`${c.species} ${chanceText(c)}`).join(', ')}.`:'';
 }
 export const formatOdds=probability=>Number.isFinite(probability)?(probability*100).toFixed(1)+'%':'—';
 export function Result({row}) {

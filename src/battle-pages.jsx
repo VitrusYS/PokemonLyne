@@ -17,7 +17,7 @@ import {benchOf,forcesSwitch,pursuitOnSwitch,selfSwitches} from './switchMoves';
 import {useMemo,useRef,useState} from 'react';
 import {battleSignature,resolveTurn} from './turns';
 import {areaFor,claimKey,familyFor,keyOf,nextTrainer,slotsByRate} from './catalog';
-import {activeMon,aiOdds,aiSwitchText,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark,Result,safePokemon,SpeedOrderLine} from './calculator';
+import {activeMon,aiNextText,aiOdds,aiSwitchText,BattleBar,Conditions,matchMoves,formatOdds,PriorityMark,Result,safePokemon,SpeedOrderLine} from './calculator';
 import {GenderSign,Heading,ItemArt,Sprite,Tags,colorStyle,pathFor} from './shared';
 import {volatileEffects} from './volatileEffects';
 import {outOfReach} from './chargeMoves';
@@ -396,6 +396,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
         return <div key={side}><h2>{side==='player'?'Your moves':'Opponent moves'}</h2>
           {cue&&<p className="action-cue" data-none={cue.acts===0||undefined}>{cue.text}</p>}
           {showOdds&&(()=>{const t=aiSwitchText(battle);return t&&<p className="muted">{t}</p>;})()}
+          {side==='foe'&&!wild&&(()=>{const t=aiNextText(battle);return t&&<p className="ai-next" role="status">{t}</p>;})()}
           {matchMoves(battle,side,crit).filter(Boolean).map(row=><div className="move-result" style={colorStyle(row.type)} data-crit={crit&&row.max>0||undefined} key={row.slot}>
             <span>{row.name}<PriorityMark battle={battle} side={side} move={row.name}/><small>{row.pp??'—'} PP</small></span><Result row={row}/>
             {showOdds&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
