@@ -617,6 +617,14 @@ export function afterHit(
     for (let i = 1; i <= landed && hp(side) > 0; i++)
       applyBoosts(b, source, mon(target), { spe: -1 }, true, side === 'player' ? 'playerSide' : 'foeSide').forEach((text) => event('action', `${text} (${mon(target).ability}).`));
   if (actual > 0 && !hit.intoSubstitute) breakIllusion(mon(target), (text) => event('action', text + '.'));
+  // Sticky Barb (expansion HOLD_EFFECT_STICKY_BARB, move end): a contact hit moves it to an attacker that holds nothing.
+  const barb = mon(target);
+  if (contact && barb.item === 'Sticky Barb' && holdsItem(target) && !b.magicRoom && hp(side) > 0 && !source.item && !itemStaysOn(b, barb)) {
+    source.item = barb.item;
+    barb.previousItem = barb.item;
+    barb.item = '';
+    event('action', `${name(target)}'s Sticky Barb sticks to ${name(side)}.`);
+  }
   onHitTargetAbilities(b, t, { side, a, actual, landed, intoSubstitute: !!hit.intoSubstitute, contact: !!contact, moveType: hit.moveType, power: data?.basePower ?? 0, hpAfterHit: targetHpAfterHit, gemmed });
   // Gulp Missile: a damaging hit on a Cramorant holding its prey (and still standing) makes it spit it out.
   const prey = mon(target).gulp;

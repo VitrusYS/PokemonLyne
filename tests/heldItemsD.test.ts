@@ -118,3 +118,14 @@ test('Eject Pack: a stat drop (its own move or the foe\'s) switches its holder o
   assert.equal(none.battle.active, 0);
   assert.equal(none.battle.team[0].item, 'Eject Pack');
 });
+
+test('Sticky Barb moves to a contact attacker that holds nothing, and hurts it 1/8 at the end of the turn', () => {
+  const holder = mon('Ferrothorn', 50, ['Spikes'], { item: 'Sticky Barb' });
+  const r = turn(battle([mon('Snorlax', 50, ['Tackle'])], [holder]), act('Tackle'), act('Spikes'));
+  assert.equal(r.battle.team[0].item, 'Sticky Barb');
+  assert.equal(r.battle.foes[0].item, '');
+  assert.match(texts(r), /Snorlax · Sticky Barb: −/);
+  // Not to an attacker that holds an item, nor through a non-contact move.
+  const busy = turn(battle([mon('Snorlax', 50, ['Tackle'], { item: 'Leftovers' })], [mon('Ferrothorn', 50, ['Spikes'], { item: 'Sticky Barb' })]), act('Tackle'), act('Spikes'));
+  assert.equal(busy.battle.foes[0].item, 'Sticky Barb');
+});

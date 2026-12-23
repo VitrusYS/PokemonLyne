@@ -124,6 +124,7 @@ export function repeatEffectOptions(b: Battle): Record<string, boolean> {
   if (enemySide?.wishTurns) failed.push('Wish');
   if (user?.previousMove === 'Destiny Bond' && !(b.mode === 'rnb' && RNB_RULES.destinyBondRepeats)) failed.push('Destiny Bond');
   if (user?.imprisoning) failed.push('Imprison');
+  if (user?.moves.includes('Burn Up') && !((user.currentTypes ?? pokemon(user, b.mode).types) as string[]).includes('Fire')) failed.push('Burn Up');
   if (user?.transformed || target?.transformed) failed.push('Transform');
   if (user?.moves.includes('Mirror Move') && !mirrorMoveChoices(b, 'foe').length) failed.push('Mirror Move');
   if (user?.moves.includes('Assist') && !assistChoices(b, 'foe').length) failed.push('Assist');

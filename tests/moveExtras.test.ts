@@ -182,3 +182,16 @@ test('Bide stores damage for two turns, then strikes back for double', () => {
   assert.ok(taken1 > 0);
   assert.equal(r.battle.foes[0].bide, undefined);
 });
+
+test('Burn Up: the user stops being a Fire type, so a second Burn Up fails (and the AI sees it as useless)', async () => {
+  const { makeMon } = await import('../src/engine');
+  const { resolveTurn } = await import('../src/turns');
+  const { repeatEffectOptions } = await import('../src/aiPrediction');
+  const b = { mode: 'rnb', turn: 1, team: [makeMon('Snorlax', 'rnb', { level: 50, moves: ['Growl'] })], foes: [makeMon('Arcanine', 'rnb', { level: 50, moves: ['Burn Up', 'Crunch'] })], box: [], active: 0, opponent: 0, weather: '', terrain: '', doubles: false, trickRoom: false, gravity: false, playerSide: {}, foeSide: {} } as any;
+  const a = (move: string, outcome = 'max') => ({ move, outcome, critical: false, manualDamage: 0, note: '' }) as any;
+  const r1 = resolveTurn(b, { player: a('Growl', 'skip'), foe: a('Burn Up'), first: 'auto', remaining: {} });
+  assert.deepEqual(r1.battle.foes[0].currentTypes, ['???']);
+  assert.equal(repeatEffectOptions(r1.battle)['knownFailure:Burn Up'], true);
+  const r2 = resolveTurn(r1.battle, { player: a('Growl', 'skip'), foe: a('Burn Up'), first: 'auto', remaining: {} });
+  assert.match(r2.events.map((e) => e.text).join('\n'), /it fails: Arcanine isn't a Fire type/);
+});

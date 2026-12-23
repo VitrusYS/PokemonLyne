@@ -45,6 +45,8 @@ export function failsBefore(b: Battle, user: Mon, target: Mon, move: string, ctx
       return target.item ? undefined : `${target.nickname || target.species} holds no item`;
     case 'Steel Roller':
       return b.terrain ? undefined : 'there is no terrain';
+    case 'Burn Up':
+      return typesOf(b, user).includes('Fire') ? undefined : `${user.nickname || user.species} isn't a Fire type`;
     case 'Natural Gift':
       return holds(user) && isBerry(user.item) && !b.magicRoom ? undefined : 'it needs a held berry';
     case 'Fling':
@@ -175,6 +177,14 @@ export function hitExtras(
     case 'Tri Attack':
       if (reached && hp(target) > 0 && !sheer && !shielded && !foe.status)
         event('note', `${user.ability === 'Serene Grace' ? 40 : 20}% chance ${name(target)} gets burned, paralyzed or frozen (one of the three at random) · not assumed.`);
+      break;
+    case 'Burn Up':
+      // The user stops being a Fire type until it switches out (a pure Fire type becomes typeless).
+      if (actual > 0 && hp(side) > 0) {
+        const left = typesOf(b, user).filter((type: string) => type !== 'Fire');
+        user.currentTypes = left.length ? left : ['???'];
+        event('action', `${name(side)} burned itself out: it's no longer a Fire type.`);
+      }
       break;
     case 'Relic Song':
       if (actual > 0 && !sheer && hp(side) > 0 && user.species.startsWith('Meloetta')) {
