@@ -201,3 +201,8 @@ test('Natural Gift that has no effect keeps the berry (Custap Berry = Ghost vs a
   assert.equal(r.battle.foes[0].item, 'Custap Berry');
   assert.match(texts(r), /Natural Gift · it doesn't affect Snorlax/);
 });
+
+test('Scale Shot raises the user’s Speed and lowers its Defense once after its last hit', () => {
+  const r = turn(battle(mon('Snorlax', ['Bulk Up']), mon('Garchomp', ['Scale Shot'])), act('Bulk Up'), act('Scale Shot', { assume: { hits: 5 } } as Partial<TurnAction>));
+  assert.deepEqual([r.battle.foes[0].boosts.spe, r.battle.foes[0].boosts.def], [1, -1]);
+});

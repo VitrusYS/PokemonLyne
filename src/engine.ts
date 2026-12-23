@@ -209,6 +209,8 @@ export type Battle = {
   /** Double battles, transient: a spread self-KO move is still hitting its targets; `heldSelfKO` marks that its user faints after. */
   holdSelfKO?: boolean;
   heldSelfKO?: boolean;
+  /** Double battles, transient: a spread move is still hitting its targets; its once-per-move user effects wait here. */
+  spreadMove?: { selfBoosts?: Record<string, number>; lifeOrb?: boolean; throatSpray?: boolean };
   /**
    * Set by startOfBattle on the battle as it starts: what the leads' entry effects changed, so picking another lead
    * before the first turn can redo them (restartLeads in rnbFields). Only valid while `turn` is still this one.

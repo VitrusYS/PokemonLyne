@@ -9,7 +9,7 @@ import { ASSUME_KEYS, critOdds, confusionOdds, CONFUSION_SELF_HIT, FULL_PARA_CHA
 import { INFATUATION_BITS } from './actionChance';
 import { moveEffects, secondaryEffects } from './moveEffects';
 import { resolveEndTurn } from './endTurn';
-import { turnTools, switchOut, afterHit, catchPrey, primalWeather } from './turnSteps';
+import { turnTools, switchOut, afterHit, catchPrey, primalWeather, spreadMoveEnd } from './turnSteps';
 import { absorbingAbility, absorbMove, aimsAtFoe, DANCE_MOVES, MOLD_BREAKERS, unburden } from './abilityTriggers';
 import { priorityFor, turnOrder } from './turnOrder';
 import { checkIntimidate } from '../vendor/run-and-bun/src/mechanics/util';
@@ -1534,7 +1534,8 @@ export function resolveTurn(
           entries(before, facing);
           continue;
         }
-        const kind = targetKind(a.move), data = moveInfo(a.move);
+        // Expanding Force hits both opponents in Psychic Terrain when its user is grounded (Gen 8).
+        const kind = a.move === 'Expanding Force' && b.terrain === 'Psychic' && at(user) && grounded(b, at(user)!) ? 'foes' : targetKind(a.move), data = moveInfo(a.move);
         const foesAlive = seats.filter((s) => s.side !== user.side && alive(s));
         const partner: Seat = { side: user.side, slot: (1 - user.slot) as 0 | 1 };
         // Helping Hand: the partner's move this turn is 1.5× (fails without a partner that still moves).
@@ -1689,6 +1690,7 @@ export function resolveTurn(
         let first_ = true, blocked = false;
         // Explosion and its kind hit every target; the user faints once the move is over (expansion).
         if (spread && moveEffects(a.move)?.selfdestruct) b.holdSelfKO = true;
+        if (spread) b.spreadMove = {};
         for (const target of targets) {
           if (!first_ && (!alive(user) || at(user)!.id !== startIds[keyOf(user)])) break;
           if (!first_ && !alive(target)) continue;
@@ -1715,6 +1717,16 @@ export function resolveTurn(
             // Didn't get to use the move (asleep, flinched, fully paralyzed …): no other targets.
             if (usedMove[K(user.side)] !== a.move) break;
           }
+        }
+        if (b.spreadMove) {
+          const pending = b.spreadMove;
+          const against = targets.find((x) => x.side !== user.side && at(x)) ?? opposite(user);
+          if (Object.keys(pending).length && against && at(user)) {
+            view(user, against);
+            spreadMoveEnd(b, tools, user.side);
+            keepSeats(user, against);
+          }
+          delete b.spreadMove;
         }
         if (b.holdSelfKO) {
           const fainted = b.heldSelfKO;

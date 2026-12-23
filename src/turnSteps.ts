@@ -504,7 +504,9 @@ export function afterHit(
   if (actual > 0) {
     const fx = moveEffects(a.move);
     const sheer = source.ability === 'Sheer Force';
-    if (fx?.self?.boosts) applyBoosts(b, source, source, fx.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
+    // A spread move in doubles changes its user's stats once, after its last target (see spreadMoveEnd).
+    if (fx?.self?.boosts && b.spreadMove) b.spreadMove.selfBoosts = fx.self.boosts;
+    else if (fx?.self?.boosts) applyBoosts(b, source, source, fx.self.boosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((t) => event('action', t + '.'));
     if (!sheer && hp(target) > 0) {
       const shielded = (mon(target).ability === 'Shield Dust' && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
       for (const sec of secondaryEffects(fx)) {
@@ -679,13 +681,35 @@ export function afterHit(
     !b.magicRoom &&
     !['Klutz', 'Magic Guard'].includes(source.ability) &&
     !sheerForced
-  )
-    lose(side, maxHP(side) / 10, 'Life Orb');
+  ) {
+    if (b.spreadMove) b.spreadMove.lifeOrb = true;
+    else lose(side, maxHP(side) / 10, 'Life Orb');
+  }
   // Throat Spray after a sound move that hit (expansion ITEMEFFECT_MOVE_END, after Life Orb).
-  if ((actual > 0 || hit.intoSubstitute) && moveEffects(a.move)?.flags?.sound)
-    throatSpray(b, source, side, (text) => event('action', text + '.'));
+  if ((actual > 0 || hit.intoSubstitute) && moveEffects(a.move)?.flags?.sound) {
+    if (b.spreadMove) b.spreadMove.throatSpray = true;
+    else throatSpray(b, source, side, (text) => event('action', text + '.'));
+  }
   if (a.outcome === 'manual')
     warnings.push(
       `${a.move}: only the entered damage is applied; any other effects in the note require manual edits.`,
     );
+}
+
+/**
+ * Double battles: what a spread move does to its user once it has hit all its targets (expansion MOVEEND): its
+ * own stat changes (Clanging Scales), Life Orb recoil and Throat Spray, each once. The view must show the user on `side`.
+ */
+export function spreadMoveEnd(b: Battle, t: TurnTools, side: TurnSide) {
+  const done = b.spreadMove;
+  delete b.spreadMove;
+  const user = t.mon(side);
+  if (!done || !user || t.hp(side) <= 0) return;
+  if (done.selfBoosts) applyBoosts(b, user, user, done.selfBoosts, false, side === 'player' ? 'playerSide' : 'foeSide').forEach((text) => t.event('action', text + '.'));
+  if (done.lifeOrb) {
+    const before = t.hp(side), loss = Math.min(before, Math.max(1, Math.floor(t.maxHP(side) / 10)));
+    t.setHP(side, before - loss);
+    t.event('action', `${t.name(side)} · Life Orb: −${loss} HP. ${t.hpText(side, before, t.hp(side))}${t.hp(side) === 0 ? ' · fainted' : ''}.`);
+  }
+  if (done.throatSpray) throatSpray(b, user, side, (text) => t.event('action', text + '.'));
 }

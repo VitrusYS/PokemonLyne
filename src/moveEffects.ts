@@ -37,6 +37,10 @@ const records: Record<string, MoveEffect> = { ...(catalog.moves as Record<string
 // Run & Bun's changed secondary-effect chances (Move Changes sheet).
 for (const [id, chance] of Object.entries(RNB_SECONDARY_CHANCE))
   if (records[id]?.secondary) records[id] = { ...records[id], secondary: { ...records[id].secondary, chance } };
+// The move data keeps these user stat changes outside `self` (Showdown selfBoost / onAfterMoveSecondarySelf): Clanging
+// Scales −1 Defense and Scale Shot +1 Speed −1 Defense once the move is over (Gen 8, expansion).
+records.clangingscales = { ...records.clangingscales, self: { boosts: { def: -1 } } };
+records.scaleshot = { ...records.scaleshot, self: { boosts: { spe: 1, def: -1 } } };
 export const moveEffects = (name: string) => records[name.toLowerCase().replace(/[^a-z0-9]/g, '')];
 export const secondaryEffects = (effect?: MoveEffect) =>
   effect?.secondaries ?? (effect?.secondary ? [effect.secondary] : []);
