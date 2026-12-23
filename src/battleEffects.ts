@@ -3,6 +3,7 @@ import { ESCAPE_BIT, healingWishEntry } from './faintMoves';
 import { restoreAbility } from './changeMoves';
 import { restoreTransform } from './transform';
 import { leaveForms } from './formChanges';
+import { applyBoosts } from './statusActions';
 
 export type EffectReport = { events: string[]; warnings: string[] };
 const keyFor = (side: 'player' | 'foe') => (side === 'player' ? 'playerSide' : 'foeSide');
@@ -220,9 +221,16 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
       effects.isStickyWeb &&
       !['Clear Body', 'White Smoke', 'Full Metal Body'].includes(m.ability)
     ) {
-      if (m.ability === 'Mirror Armor')
-        report.warnings.push('Mirror Armor hazard interaction unverified');
-      else {
+      if (m.ability === 'Mirror Armor') {
+        // The drop goes back to the Pokémon that set the web if it's still out; otherwise nobody's Speed falls.
+        const foes = side === 'player' ? next.foes : next.team;
+        const out = side === 'player' ? [next.opponent, next.doubles ? next.opponent2 : undefined] : [next.active, next.doubles ? next.active2 : undefined];
+        const setter = out.map((i) => (i === undefined ? undefined : foes[i])).find((x) => x && x.hp > 0 && x.id === effects.stickyWebBy);
+        if (!effects.stickyWebBy) report.events.push("Sticky Web: Mirror Armor sends the Speed drop back to the Pokémon that set the web, if it's still out");
+        else if (!setter) report.events.push('Sticky Web: Mirror Armor reflects it, and the Pokémon that set it is gone · no Speed drop');
+        else applyBoosts(next, setter, m, { spe: -1 }, true, side === 'player' ? 'foeSide' : 'playerSide')
+          .forEach((text) => report.events.push(`Sticky Web: Mirror Armor reflects it · ${text}`));
+      } else {
         m.boosts.spe = m.ability === 'Contrary' ? 1 : m.ability === 'Simple' ? -2 : -1;
         report.events.push(`Sticky Web: Speed ${m.boosts.spe > 0 ? '+' : ''}${m.boosts.spe}`);
         // Eject Pack reads this right after the switch (turns.ts ejectPack); transient.

@@ -183,3 +183,19 @@ test('resolveHits: a picked Focus Band holds on the last hit that would knock ou
   const none = resolveHits({ hp: 30, maxHP: 100, perHit: [10, 10, 15] });
   assert.deepEqual([none.hp, none.banded], [0, undefined]);
 });
+
+test('Mirror Armor onto Sticky Web (grounded by an Iron Ball): the Speed drop goes back to the Pokémon that set it, if it is still out', () => {
+  const b = battle([mon('Machamp', 50, ['Bulk Up']), mon('Corviknight', 50, ['Roost'], { ability: 'Mirror Armor', item: 'Iron Ball' })], [mon('Galvantula', 50, ['Sticky Web', 'Bug Buzz']), mon('Snorlax', 50, ['Splash'])]);
+  const web = turn(b, act('Bulk Up'), act('Sticky Web'));
+  assert.equal(web.battle.playerSide.isStickyWeb, true);
+  const back = turn(web.battle, act('', { outcome: 'switch', switchIndex: 1 }), act('Bug Buzz', { outcome: 'skip' }));
+  assert.equal(back.battle.team[1].boosts.spe, 0);
+  assert.equal(back.battle.foes[0].boosts.spe, -1, texts(back));
+  assert.match(texts(back), /Mirror Armor reflects it/);
+  // The setter is gone: nobody's Speed falls.
+  const gone = turn(web.battle, act('Bulk Up'), act('', { outcome: 'switch', switchIndex: 1 }));
+  const later = turn(gone.battle, act('', { outcome: 'switch', switchIndex: 1 }), act('Splash', { outcome: 'skip' }));
+  assert.equal(later.battle.team[1].boosts.spe, 0);
+  assert.deepEqual([later.battle.foes[0].boosts.spe, later.battle.foes[1].boosts.spe], [0, 0]);
+  assert.match(texts(later), /the Pokémon that set it is gone · no Speed drop/);
+});

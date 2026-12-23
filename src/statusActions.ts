@@ -516,6 +516,8 @@ export function statusAction(b: Battle, side: Side, move: string, bounced = fals
     }
     if (b[targetSide][key]) return [`${move} is already up`];
     b[targetSide][key] = true;
+    // Mirror Armor sends Sticky Web's Speed drop back to the Pokémon that set it (expansion stickyWebBattlerId).
+    if (key === 'isStickyWeb') b[targetSide].stickyWebBy = own.id;
     return [`${move} set`];
   }
   // Damage dex's boost metadata is used only for the explicit pure setup set.
