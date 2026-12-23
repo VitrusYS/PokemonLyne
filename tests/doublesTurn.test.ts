@@ -334,3 +334,12 @@ test('Dancer in doubles: copies a dance at its target, or at the dancer when the
   const q = turn(b, act('Quiver Dance'), skip(), skip(), skip());
   assert.deepEqual([q.battle.foes[1].boosts.spa, q.battle.foes[1].boosts.spd, q.battle.foes[1].boosts.spe], [1, 1, 1], texts(q));
 });
+
+test('Flame Burst splashes the target’s partner for 1/16 of its max HP; Magic Guard keeps it out', () => {
+  const b = (ability: string) => battle([mon('Charmeleon', 40, ['Flame Burst']), mon('Pikachu', 30, ['Growl'])], [mon('Snorlax', 50, ['Splash']), mon('Clefable', 50, ['Splash'], { ability })]);
+  const r = turn(b('Cute Charm'), act('Flame Burst', ['foe', 0]), skip(), skip(), skip());
+  assert.match(texts(r), /Flame Burst splashes Clefable: −10 HP\. 170 → 160 \/ 170 HP/);
+  assert.ok(r.battle.foes[1].hp < 100);
+  const guard = turn(b('Magic Guard'), act('Flame Burst', ['foe', 0]), skip(), skip(), skip());
+  assert.equal(guard.battle.foes[1].hp, 100);
+});

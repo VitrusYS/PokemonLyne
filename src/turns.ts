@@ -1482,6 +1482,7 @@ export function resolveTurn(
         }
         for (const side of Object.keys(flags) as TurnSide[]) b[sideKey(side)] = { ...b[sideKey(side)], ...flags[side] };
         b.oneTarget = oneTarget || undefined;
+        const targetMon = at(target), hpBefore = targetMon?.hp ?? 0;
         const result = act(userSide, a, extraHit || instructed, extraHit);
         delete b.oneTarget;
         if (!ally) {
@@ -1508,6 +1509,17 @@ export function resolveTurn(
             b = { ...after, foes, team: saved.team, playerSide: saved.playerSide, foeSide: after.playerSide !== saved.foeSide ? after.playerSide : after.foeSide };
           }
         } else keepSeats(user, target);
+        // Flame Burst: the target's partner loses 1/16 of its max HP when the hit lands (expansion
+        // MOVE_EFFECT_FLAME_BURST; Magic Guard keeps it out).
+        if (a.move === 'Flame Burst' && !result && targetMon && targetMon.hp < hpBefore) {
+          const splash = at({ side: target.side, slot: (1 - target.slot) as 0 | 1 });
+          if (splash && splash.hp > 0 && splash.ability !== 'Magic Guard' && !(ally && splash === at(user))) {
+            const p = pokemon(splash, b.mode), max = p.maxHP() as number, now = p.originalCurHP as number;
+            const lost = Math.min(now, Math.max(1, Math.floor(max / 16)));
+            splash.hp = ((now - lost) / max) * 100;
+            event('action', `Flame Burst splashes ${splash.nickname || splash.species}: −${lost} HP. ${now} → ${now - lost} / ${max} HP${now - lost <= 0 ? ' · fainted' : ''}.`);
+          }
+        }
         return result;
       };
 
