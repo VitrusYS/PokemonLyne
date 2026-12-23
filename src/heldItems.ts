@@ -58,6 +58,7 @@ export function itemsAfterHit(
     // Eating a resist berry counts for Belch like any other berry (Bulbapedia, Belch).
     defender.ateBerry = true;
     event('action', `${name(target)} ate its ${berry}: the ${moveType} hit was weakened.`);
+    t.cheekPouch(target);
   }
   if (defender.item === 'Air Balloon') {
     useUp(defender);

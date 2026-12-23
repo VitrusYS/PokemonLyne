@@ -53,7 +53,9 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
     const item = mon(side).item;
     if (!['Sitrus Berry', 'Oran Berry', 'Berry Juice'].includes(item) || !holdsItem(side) || mon(side).healBlockTurnsRemaining) return 0;
     if (item !== 'Berry Juice' && mon(other) && hp(other) > 0 && mon(other).ability === 'Unnerve') return 0;
-    return item === 'Sitrus Berry' ? Math.max(1, Math.floor(maxHP(side) / 4)) : item === 'Berry Juice' ? 20 : 10;
+    // Ripen doubles a berry's healing; Berry Juice isn't a berry (Bulbapedia, Ripen).
+    const ripen = item !== 'Berry Juice' && mon(side).ability === 'Ripen' ? 2 : 1;
+    return item === 'Sitrus Berry' ? Math.max(1, Math.floor((maxHP(side) / 4) * ripen)) : item === 'Berry Juice' ? 20 : 10 * ripen;
   };
   /**
    * Sitrus/Oran Berry and Berry Juice: used as soon as the holder is at half HP or less. Flavor and stat berries
@@ -75,8 +77,13 @@ export function turnTools(getB: () => Battle, events: TurnEvent[]) {
     mon(side).item = '';
     if (isBerry(item)) mon(side).ateBerry = true;
     heal(side, gain, `${item} consumed`);
+    if (isBerry(item)) cheekPouch(side);
   };
-  return { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem, berryHeal, pinchBerry };
+  /** Cheek Pouch: eating any berry also restores 1/3 of the max HP (Gen 6+; expansion ABILITY_CHEEK_POUCH). */
+  const cheekPouch = (side: TurnSide) => {
+    if (mon(side).ability === 'Cheek Pouch') heal(side, maxHP(side) / 3, 'Cheek Pouch');
+  };
+  return { mon, hp, maxHP, name, setHP, hpText, event, heal, holdsItem, berryHeal, pinchBerry, cheekPouch };
 }
 export type TurnTools = ReturnType<typeof turnTools>;
 
