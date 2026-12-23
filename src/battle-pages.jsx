@@ -90,7 +90,15 @@ function TurnInspector({node,plan,edit,onLoad,onDelete,onClose}) {
 // Pivot moves: plan a branch for each Pokémon that can come in. Roar and Dragon Tail pick the
 // incoming foe at random, so each benched foe is its own branch too. A damaging hit on an Eject
 // Button holder: a branch for each Pokémon its side can send in.
-const actionOptions = (battle,side,action,crit,mode) => actionChoices(battle,side,action,crit,mode).flatMap(a=>{
+// Eject Pack: if any of the holder's stats drops this turn it switches out; a branch for each Pokémon it can send in
+// (branches where it doesn't go off end up the same and are merged).
+const actionOptions = (battle,side,action,crit,mode) => {
+  const own=benchOf(battle,side), holder=activeMon(battle,side);
+  const pack=holder?.item==='Eject Pack'&&holder.ability!=='Klutz'&&!holder.itemSuppressed&&!battle.magicRoom&&own.length?own:null;
+  const options=moveOptions(battle,side,action,crit,mode);
+  return pack?options.flatMap(a=>a.outcome==='switch'?[a]:pack.map(ejectPackIndex=>({...a,ejectPackIndex}))):options;
+};
+const moveOptions = (battle,side,action,crit,mode) => actionChoices(battle,side,action,crit,mode).flatMap(a=>{
   if(!a.move)return [a];
   const own=benchOf(battle,side), other=benchOf(battle,side==='player'?'foe':'player');
   const target=activeMon(battle,side==='player'?'foe':'player');
@@ -194,7 +202,8 @@ export function planTurn(battle,actions,crit,mode) {
         // The Eject Button branch label only when the button went off (not when the hit never landed).
         const describe=(turn,side,action)=>describeAction(clean,side,{...action,
           ejectIndex:turn.events.some(e=>/(Eject Button|Emergency Exit|Wimp Out) switches it out/.test(e.text))?action.ejectIndex:undefined,
-          redCardIndex:turn.events.some(e=>/Red Card sends/.test(e.text))?action.redCardIndex:undefined},
+          redCardIndex:turn.events.some(e=>/Red Card sends/.test(e.text))?action.redCardIndex:undefined,
+          ejectPackIndex:turn.events.some(e=>/Eject Pack switches it out/.test(e.text)&&e.text.startsWith(activeMon(clean,side)?.nickname||activeMon(clean,side)?.species))?action.ejectPackIndex:undefined},
           matchMoves(clean,side,crit)[actions[side].slot]?.rolls?.length);
         for(const turn of turns){
           if(turn.error){errors.push(turn.error);continue;}

@@ -69,6 +69,8 @@ export type TurnAction = {
   ejectIndex?: number;
   /** The target holds a Red Card: the Pokémon of this side that comes in at random after the hit. */
   redCardIndex?: number;
+  /** This Pokémon holds an Eject Pack: who comes in if a stat of it drops this turn. */
+  ejectPackIndex?: number;
   /** Uniform damage-roll slot, used by the outcome explorer; never a HP override. */
   rollIndex?: number;
   critical: boolean;
@@ -253,6 +255,7 @@ export function validateTurnInput(input: any): input is TurnInput {
         (forcesSwitch(a.move) && Number.isInteger(a.forcedIndex) && a.forcedIndex >= 0 && a.forcedIndex < 6)) &&
       (a.ejectIndex === undefined || (Number.isInteger(a.ejectIndex) && a.ejectIndex >= 0 && a.ejectIndex < 6)) &&
       (a.redCardIndex === undefined || (Number.isInteger(a.redCardIndex) && a.redCardIndex >= 0 && a.redCardIndex < 6)) &&
+      (a.ejectPackIndex === undefined || (Number.isInteger(a.ejectPackIndex) && a.ejectPackIndex >= 0 && a.ejectPackIndex < 6)) &&
       (a.rollIndex === undefined ||
         (Number.isInteger(a.rollIndex) && a.rollIndex >= 0 && a.rollIndex < 256)) &&
       (a.calledMove === undefined || (typeof a.calledMove === 'string' && ['Sleep Talk', ...CALLING_MOVES].includes(a.move))) &&
@@ -490,11 +493,11 @@ export function resolveTurn(
       return leaveAfterHit(target, a, holder.ability);
     };
     /** The Pokémon hit leaves right after the move (Eject Button, Emergency Exit): `a.ejectIndex` says who comes in. */
-    const leaveAfterHit = (target: TurnSide, a: TurnAction, reason: string): boolean => {
+    const leaveAfterHit = (target: TurnSide, a: TurnAction, reason: string, index = a.ejectIndex): boolean => {
       const out = name(target);
       ejected.set(K(target), out);
       ejectedBy.set(K(target), reason);
-      if (a.ejectIndex === undefined || !benchOf(b, target).includes(a.ejectIndex)) {
+      if (index === undefined || !benchOf(b, target).includes(index)) {
         // The AI's replacement follows R&B's switch-in AI; named only when it's certain.
         let pick = '';
         if (target === 'foe') {
@@ -509,9 +512,30 @@ export function resolveTurn(
         return true;
       }
       event('action', `${out}'s ${reason} switches it out.`);
-      b = switchOut(b, tools, warnings, target, { ...a, switchIndex: a.ejectIndex }, (next) => (b = next));
+      b = switchOut(b, tools, warnings, target, { ...a, switchIndex: index }, (next) => (b = next));
       pinchBerry(target);
       return true;
+    };
+    /**
+     * Eject Pack (expansion MOVEEND_EJECT_PACK, after Eject Button and Red Card): when an action lowered any of its
+     * holder's stats, the holder switches out if it has someone to send in; the pack is used up. Not when the
+     * Parting Shot user lowering it can switch out itself. Its own action's `ejectPackIndex` says who comes in.
+     */
+    type Snapshot = Record<TurnSide, { id?: string; stats: number[] }>;
+    const statsOf = (m: Mon | undefined) => (m ? [m.boosts.atk, m.boosts.def, m.boosts.spa, m.boosts.spd, m.boosts.spe, m.accuracy ?? 0, m.evasion ?? 0].map((n) => n ?? 0) : []);
+    const snapshot = (): Snapshot => ({ player: { id: mon('player')?.id, stats: statsOf(mon('player')) }, foe: { id: mon('foe')?.id, stats: statsOf(mon('foe')) } });
+    const ejectPack = (before: Snapshot, actor: TurnSide) => {
+      for (const holderSide of [actor === 'player' ? 'foe' : 'player', actor] as TurnSide[]) {
+        const m = mon(holderSide);
+        if (!m || m.id !== before[holderSide].id || !hp(holderSide) || ejected.has(K(holderSide))) continue;
+        if (m.item !== 'Eject Pack' || m.itemSuppressed || m.ability === 'Klutz' || b.magicRoom) continue;
+        if (!statsOf(m).some((n, i) => n < before[holderSide].stats[i])) continue;
+        if (holderSide !== actor && usedMove[K(actor)] === 'Parting Shot' && benchOf(b, actor).length) continue;
+        if (!benchOf(b, holderSide).length) continue;
+        m.previousItem = m.item;
+        m.item = '';
+        leaveAfterHit(holderSide, input[holderSide], 'Eject Pack', input[holderSide].ejectPackIndex);
+      }
     };
     /** One side's action this turn. Returns a result only when the turn stops (an error or a decision to make). */
     /**
@@ -527,7 +551,7 @@ export function resolveTurn(
       }
       if (ejected.has(K(side))) {
         const why = ejectedBy.get(K(side));
-        event('action', `${ejected.get(K(side))} left ${why === 'Eject Button' ? 'with its Eject Button' : `through ${why}`} before it could move.`);
+        event('action', `${ejected.get(K(side))} left ${why === 'Eject Button' || why === 'Eject Pack' ? `with its ${why}` : `through ${why}`} before it could move.`);
         return;
       }
       // Bide locks its user in until it unleashes (expansion STATUS2_BIDE).
@@ -1887,8 +1911,10 @@ export function resolveTurn(
     for (const side of [first, first === 'player' ? 'foe' : 'player'] as TurnSide[]) {
       const mark = events.length;
       const hitBefore = taken[K(side === 'player' ? 'foe' : 'player')];
+      const statsBefore = snapshot();
       const stop = act(side, input[side]);
       if (stop) return stop;
+      ejectPack(statsBefore, side);
       soulHeart([[mon('player'), 'playerSide'], [mon('foe'), 'foeSide']]);
       neutralizingGas(b, pokemonOut(b), (text) => event('action', text + '.'));
       primalWeather(b, pokemonOut(b), (text) => event('action', text + '.'));

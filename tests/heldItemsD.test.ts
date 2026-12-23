@@ -100,3 +100,21 @@ test('Heavy-Duty Boots: no hazard hurts or slows it; a Poison type still absorbs
   assert.equal(poison.battle.foeSide.toxicSpikes, 0);
   assert.equal(poison.battle.foes[1].hp, 100);
 });
+
+test('Eject Pack: a stat drop (its own move or the foe\'s) switches its holder out; the pack is used up', () => {
+  const own = turn(battle([mon('Machamp', 30, ['Close Combat'], { item: 'Eject Pack' }), mon('Pidgeot', 30, ['Gust'])], [mon('Snorlax', 50, ['Splash'])]),
+    act('Close Combat', { ejectPackIndex: 1 }), act('Splash'));
+  assert.equal(own.battle.active, 1);
+  assert.equal(own.battle.team[0].item, '');
+  assert.match(texts(own), /Machamp's Eject Pack switches it out/);
+  // The foe's Growl: the holder leaves before it moves (it is slower), with no pick it waits for a choice.
+  const growl = turn(battle([mon('Snorlax', 50, ['Body Slam'], { item: 'Eject Pack' }), mon('Pidgeot', 50, ['Gust'])], [mon('Jolteon', 50, ['Growl'])]),
+    act('Body Slam'), act('Growl'));
+  assert.match(texts(growl), /Snorlax's Eject Pack switches it out · choose who comes in/);
+  assert.match(texts(growl), /Snorlax left with its Eject Pack before it could move/);
+  // No drop, no switch.
+  const none = turn(battle([mon('Machamp', 30, ['Bulk Up'], { item: 'Eject Pack' }), mon('Pidgeot', 30, ['Gust'])], [mon('Snorlax', 50, ['Splash'])]),
+    act('Bulk Up', { ejectPackIndex: 1 }), act('Splash'));
+  assert.equal(none.battle.active, 0);
+  assert.equal(none.battle.team[0].item, 'Eject Pack');
+});
