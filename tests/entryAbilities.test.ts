@@ -114,3 +114,25 @@ test('Doubles: when the Neutralizing Gas faints, a returning Intimidate lowers t
   assert.equal(r.battle.foes[1].boosts.atk, -1);
   assert.match(texts(r), /Gyarados's Intimidate: Snorlax's Attack -1/);
 });
+
+test('Doubles: when the Neutralizing Gas faints, a returning Trace copies the foe still out and Screen Cleaner removes screens', async () => {
+  const { withDefaultLeads } = await import('../src/doubles');
+  const skip = { move: '', outcome: 'skip', critical: false, manualDamage: 0, note: '' } as TurnAction;
+  const run = (ability: string, foeSide = {}) => {
+    const b = withDefaultLeads(battle(
+      [mon('Machamp', 80, ['Close Combat']), mon('Gardevoir', 50, ['Splash'], { ability })],
+      [mon('Weezing', 5, ['Splash'], { ability: 'Neutralizing Gas' }), mon('Snorlax', 50, ['Rest'], { ability: 'Thick Fat' })],
+      { doubles: true, foeSide } as Partial<Battle>,
+    ));
+    const s = startOfBattle(b).battle;
+    const r = resolveTurn(s, { player: act('Close Combat', { target: { side: 'foe', slot: 0 } } as Partial<TurnAction>), player2: skip, foe: act('Splash'), foe2: skip, first: 'auto', remaining: {} } as never);
+    assert.equal(r.error, undefined, r.error);
+    return r;
+  };
+  const traced = run('Trace');
+  assert.equal(traced.battle.team[1].ability, 'Thick Fat');
+  assert.match(texts(traced), /Gardevoir's Trace copies Snorlax's Thick Fat/);
+  const cleaned = run('Screen Cleaner', { isReflect: true });
+  assert.equal(cleaned.battle.foeSide.isReflect, false);
+  assert.match(texts(cleaned), /Screen Cleaner removes the opponent's Reflect/);
+});

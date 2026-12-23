@@ -73,14 +73,18 @@ export function neutralizingGas(b: Battle, out: Mon[], say: (text: string) => vo
       const field = entryFieldAbility(view, m.ability, m.item);
       if (field) say(`${name(m)} · ${field.replace(/\.$/, '')}`);
       leadStatAbility(view, side, say);
+      // Trace, Imposter and Screen Cleaner act again too.
+      trace(view, side, say);
+      imposter(view, side, say);
+      screenCleaner(view, side, say);
       if (second) {
         b.weather = view.weather;
         b.terrain = view.terrain;
         b.effectTurns = view.effectTurns;
+        b.playerSide = view.playerSide;
+        b.foeSide = view.foeSide;
       }
     }
-    const entry = returning.filter((m) => ['Trace', 'Screen Cleaner', 'Imposter'].includes(m.ability));
-    if (entry.length) say(`${entry.map((m) => `${name(m)}'s ${m.ability}`).join(', ')} activate${entry.length > 1 ? '' : 's'} again · not simulated`);
   }
 }
 
