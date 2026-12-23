@@ -214,3 +214,20 @@ test('Leppa Berry: a move that runs out of PP gets 10 back; eaten by Bug Bite it
   const eaten = turn(bite, act('Bug Bite'), act('Splash'));
   assert.deepEqual(eaten.battle.team[0].pp, [20, 11]);
 });
+
+test('Eject Pack: a holder sent in onto Sticky Web after a faint switches straight out; its slot waits for another pick', async () => {
+  const { sendIn, isEmpty } = await import('../src/lyne');
+  const fainted = mon('Pidgeot', 50, ['Gust'], { hp: 0 });
+  const b = battle([fainted, mon('Snorlax', 50, ['Body Slam'], { item: 'Eject Pack' }), mon('Pikachu', 50, ['Spark'])],
+    [mon('Snorlax', 50, ['Splash'])], { playerSide: { isStickyWeb: true }, emptyPlayer: true } as Partial<Battle>);
+  const next = sendIn(b, 'player', 1);
+  assert.equal(next.team[1].item, '');
+  assert.equal(isEmpty(next, 'player'), true);
+  assert.match(next.entryReport!.events.join('\n'), /Snorlax's Eject Pack switches it out · choose who comes in/);
+  const after = sendIn(next, 'player', 2);
+  assert.equal(after.active, 2);
+  assert.equal(isEmpty(after, 'player'), false);
+  // Without a web it stays in.
+  const plain = sendIn({ ...b, playerSide: {} } as Battle, 'player', 1);
+  assert.deepEqual([plain.active, isEmpty(plain, 'player'), plain.team[1].item], [1, false, 'Eject Pack']);
+});

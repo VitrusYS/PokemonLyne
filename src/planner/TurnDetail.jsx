@@ -126,7 +126,7 @@ export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn,on
   const chooser=side=>{const list=side==='player'?battle.team:battle.foes, out=side==='player'?battle.active:battle.opponent;
     return <section className="turn-detail-side turn-detail-empty" aria-label={side==='player'?'Your next Pokémon':'Their next Pokémon'}>
       <h3>{side==='player'?'Who do you send in?':'Who do they send in?'}</h3>
-      <p className="muted">{(list[out]?.nickname||list[out]?.species)+' fainted.'}{side==='foe'?' Pick who you think comes next.':''}</p>
+      <p className="muted">{(list[out]?.nickname||list[out]?.species)+(list[out]?.hp>0?' left the field.':' fainted.')}{side==='foe'?' Pick who you think comes next.':''}</p>
       <div className="turn-detail-switch nodrag">{list.map((m,i)=>i!==out&&<button key={i} disabled={readOnly||m.hp<=0} title={m.hp<=0?m.species+' has fainted':'Send in '+m.species}
         onClick={()=>onSendIn?.(side,i)}><Sprite name={m.species} size={30}/></button>)}</div>
     </section>;};

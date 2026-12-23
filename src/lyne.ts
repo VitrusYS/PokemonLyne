@@ -8,6 +8,7 @@ import { switchEntry } from './battleEffects';
 import { enterField, turnTools } from './turnSteps';
 import type { TurnEvent } from './turns';
 import { restartLeads } from './rnbFields';
+import { benchOf } from './switchMoves';
 
 export type Pos = { x: number; y: number };
 export type Annotation = {
@@ -263,6 +264,17 @@ export function recordedToLyne(
 function entered(next: Battle, side: 'player' | 'foe'): Battle {
   const events: TurnEvent[] = [];
   enterField(next, turnTools(() => next, events), [], side);
+  // An Eject Pack holder sent in onto Sticky Web switches straight out again: its slot waits for another pick.
+  const m = side === 'player' ? next.team[next.active] : next.foes[next.opponent];
+  const fell = !!m?.entryStatFell;
+  if (m) delete m.entryStatFell;
+  if (!next.doubles && fell && m.hp > 0 && m.item === 'Eject Pack' && !m.itemSuppressed && m.ability !== 'Klutz' && !next.magicRoom && benchOf(next, side).length) {
+    m.previousItem = m.item;
+    m.item = '';
+    next[side === 'player' ? 'emptyPlayer' : 'emptyFoe'] = true;
+    const text = `${m.nickname || m.species}'s Eject Pack switches it out · choose who comes in`;
+    if (next.entryReport) next.entryReport = { ...next.entryReport, events: [...(next.entryReport.events ?? []), text] };
+  }
   return next;
 }
 function placeIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0 | 1 = 0): Battle {
