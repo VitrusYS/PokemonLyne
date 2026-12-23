@@ -1,7 +1,7 @@
 import {hitsForRoll} from '../damageMode';
 import {useMemo,useState} from 'react';
 import {choices} from '../catalog';
-import {aiOdds,matchMoves,Result} from '../calculator';
+import {aiOdds,aiSwitchText,matchMoves,Result} from '../calculator';
 import {gen,keyOf} from '../catalog';
 import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
@@ -112,6 +112,7 @@ export function TurnDetail({battle,readOnly,onChange,picks={},onPick,onSendIn,on
         {side==='foe' && <span className="odds" title="Chance the AI picks this move">{chance?Math.round(chance.probability*100)+'%':''}</span>}
       </li>;
     })}</ul>
+    {side==='foe'&&!battle.emptyPlayer&&(()=>{const t=aiSwitchText(battle);return t&&<p className="muted turn-ai-switch">{t}</p>;})()}
     <ChanceChoices battle={battle} side={side} mon={mon} move={picks[side]?.kind==='move'?mon.moves[picks[side].slot]:''} value={picks.assume?.[side]} onChange={onAssume&&(v=>onAssume(side,v))}/>
     {onPick && (()=>{const list=side==='player'?battle.team:battle.foes, active=side==='player'?battle.active:battle.opponent;
       const bench=list.map((m,i)=>[m,i]).filter(([m,i])=>i!==active&&m.hp>0);

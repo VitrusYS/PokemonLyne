@@ -2,6 +2,8 @@ import {DAMAGE_MODES} from './damageMode';
 import {useEffect,useRef,useState} from 'react';
 import {battleSpeeds,damage,makeMon,pokemon} from './engine';
 import {predictEnemyMoves} from './aiPrediction';
+import {hardSwitchOdds} from './aiSwitch';
+import {chanceText} from './switchInAi';
 import {choices,fields,gen,keyOf,statLabels,terrains,types,weather} from './catalog';
 import movePP from './data/move-pp.json';
 import {movePriority,speedOrder} from './speedOrder';
@@ -70,6 +72,21 @@ export function matchMoves(battle,side,crit) {
 export function aiOdds(battle) {
   if(!battle || battle.emptyFoe || battle.emptyPlayer || !battle.team.length || !battle.foes.length)return [];
   try{return predictEnemyMoves(battle,{options:{},excluded:[],acceptUnknown:true}).moves;}catch{return [];}
+}
+/**
+ * The AI's hard switch (AI Document 1.07): when it can only use moves that do nothing, half the time it switches
+ * to the Pokémon its switch-in AI picks. A short line, or '' when it can't switch this turn.
+ */
+export function aiSwitchText(battle) {
+  if(!battle || battle.emptyFoe || battle.emptyPlayer || battle.doubles)return '';
+  let s;
+  try{s=hardSwitchOdds(battle,{options:{},excluded:[],acceptUnknown:true});}catch{return '';}
+  if(!s)return '';
+  const pct=x=>Math.round(x*100)+'%';
+  const chance=s.min===s.max?pct(s.max):`${pct(s.min)}–${pct(s.max)}`;
+  const to=s.to?.sure!==undefined?` · sends in ${battle.foes[s.to.sure].species}`
+    :s.to?.chances?.length?` · switch-in AI: ${s.to.chances.filter(c=>c.max>0).map(c=>`${c.species} ${chanceText(c)}`).join(', ')}`:'';
+  return `Only moves that do nothing are left: it switches out ${chance} of the time${s.unsure.length?' (whether it may depends on a damage roll)':''}${to}.`;
 }
 export const formatOdds=probability=>Number.isFinite(probability)?(probability*100).toFixed(1)+'%':'—';
 export function Result({row}) {
