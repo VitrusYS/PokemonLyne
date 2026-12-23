@@ -94,3 +94,16 @@ test('Using the game team on a battle start redoes the leads\' effects for the n
   const old = { ...b, battleStart: undefined };
   assert.equal(withStartTeam(old, team, []).team[0].boosts.atk, 0);
 });
+
+test('A Neutralizing Gas lead stops the other lead\'s weather and Intimidate at the start (the gas works first)', () => {
+  const r = startOfBattle(battle([mon('Weezing-Galar', 50, ['Tackle'], { ability: 'Neutralizing Gas' })], [mon('Pelipper', 50, ['Surf'], { ability: 'Drizzle' })]));
+  assert.equal(r.battle.weather, '');
+  assert.doesNotMatch(r.events.join('\n'), /Drizzle: Rain/);
+  assert.match(r.events.join('\n'), /Neutralizing Gas: Pelipper's Drizzle stops working/);
+  assert.equal(start(battle([mon('Weezing-Galar', 50, ['Tackle'], { ability: 'Neutralizing Gas' })], [gyarados()])).team[0].boosts.atk, 0);
+  // Picking another lead brings the weather back.
+  const b = start(battle([mon('Weezing-Galar', 50, ['Tackle'], { ability: 'Neutralizing Gas' }), mon('Snorlax', 50, ['Body Slam'])], [mon('Pelipper', 50, ['Surf'], { ability: 'Drizzle' })]));
+  const swapped = sendIn(b, 'player', 1);
+  assert.equal(swapped.weather, 'Rain');
+  assert.equal(swapped.foes[0].ability, 'Drizzle');
+});

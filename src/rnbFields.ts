@@ -106,6 +106,9 @@ export function startOfBattle(start: Battle, trainerId?: string): { battle: Batt
     }
     if (field.notes?.length) b.fieldNotes = [...field.notes];
   }
+  // Neutralizing Gas works before every other switch-in ability at the start (expansion battle_main
+  // ABILITYEFFECT_NEUTRALIZINGGAS runs first), so a gassed lead sets no weather or terrain.
+  if (b.mode === 'rnb' && !b.emptyPlayer && !b.emptyFoe) neutralizingGas(b, pokemonOut(b), (text) => events.push(text + '.'));
   if (b.mode === 'rnb' && b.doubles && !b.emptyPlayer && !b.emptyFoe) {
     // Doubles: all four leads, fastest first (the slowest setter's weather or terrain stays).
     const leads = doublesBoard(b).map((r) => ({ mon: r.attacker.mon, speed: r.speed }));
