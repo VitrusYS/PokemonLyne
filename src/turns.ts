@@ -344,6 +344,8 @@ export function resolveTurn(
   } as unknown as Set<TurnSide>;
   /** Damage each side took from the other's move this turn (Counter, Mirror Coat, Metal Burst). */
   const taken: Partial<Record<string, { amount: number; category: string }>> = {};
+  /** Pokémon that hurt themselves in confusion this turn (Assurance doubles against them, expansion confusionSelfDmg). */
+  const hurtItself = new Set<string>();
   /** Protect, Endure and the other shields that worked this turn. */
   const guards: Partial<Record<string, Guard>> = {};
   const THAW_MOVES = ['Flame Wheel', 'Sacred Fire', 'Flare Blitz', 'Fusion Flare', 'Scald', 'Steam Eruption', 'Burn Up', 'Pyro Ball', 'Scorching Sands'];
@@ -720,6 +722,7 @@ export function resolveTurn(
               event('action', `${name(side)} is confused and hits itself (chosen; ${pct(CONFUSION_SELF_HIT)} chance) · ${dealt} damage · ${info}.`);
               pinchBerry(side);
               stopped[K(side)] = 'unable';
+              if (dealt > 0) hurtItself.add(K(side));
               return;
             }
             event('note', `${name(side)} is confused · ${pct(CONFUSION_SELF_HIT)} chance it hits itself · ${info}.`);
@@ -1052,6 +1055,10 @@ export function resolveTurn(
         // Revenge and Avalanche double when the target's move hurt the user earlier this turn.
         const revenge = ['Revenge', 'Avalanche'].includes(a.move) && !!taken[K(side)];
         if (revenge) event('note', `${a.move} doubles: ${name(target)} hit ${name(side)} earlier this turn.`);
+        // Assurance doubles when the target already took damage from a move this turn or hurt itself in confusion
+        // (expansion EFFECT_ASSURANCE: physicalDmg / specialDmg / confusionSelfDmg) — in doubles, the partner's hit too.
+        const assured = a.move === 'Assurance' && (!!taken[K(target)] || hurtItself.has(K(target)));
+        if (assured) event('note', `Assurance doubles: ${name(target)} was already hurt this turn.`);
         // Stomping Tantrum doubles when the user's last move failed (expansion lastMoveFailed).
         const tantrum = a.move === 'Stomping Tantrum' && !!mon(side).lastMoveFailed;
         if (tantrum) event('note', `Stomping Tantrum doubles: ${name(side)}'s last move failed.`);
@@ -1074,7 +1081,7 @@ export function resolveTurn(
           event('note', `${a.move} hits ${choices.join('–').replace(/–(\d)–\d–/, '–')} times (${choices.map((n) => `${n}: ${Math.round((choices.length === 2 ? 0.5 : MULTI_HIT_ODDS[n]) * 100)}%`).join(', ')}) · planned as ${picked}${a.assume?.hits || set ? ' (chosen)' : ''}.`);
         }
         const r = meFirst ? boostedDamage(b, mon(side), side, a.move, a.critical, 1.5, order)
-          : pursuing || revenge || tantrum || retaliating ? boostedDamage(b, mon(side), side, a.move, a.critical, 2, order)
+          : pursuing || revenge || tantrum || retaliating || assured ? boostedDamage(b, mon(side), side, a.move, a.critical, 2, order)
           : rolling > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, rolling, order)
           : (reach.factor ?? 1) > 1 ? boostedDamage(b, mon(side), side, a.move, a.critical, reach.factor, order)
           : damage(b, side, a.move, a.critical, order);
