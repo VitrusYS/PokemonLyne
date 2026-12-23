@@ -79,6 +79,16 @@ export function confusionOdds(mon: Pick<Mon, 'volatileStatus' | 'confusionTurnsE
 
 export const pct = (p: number) => `${Math.round(p * 100)}%`;
 
+/**
+ * Chance it moves first in its priority bracket: Quick Draw (30%, damaging moves) is rolled first, then Quick Claw
+ * (20%) — both together 44% (expansion GetWhichBattlerFasterArgs). Undefined when neither applies.
+ */
+export function movesFirstOdds(quickDraw: boolean, quickClaw: boolean): { chance: number; why: string } | undefined {
+  if (quickDraw && quickClaw) return { chance: 0.3 + 0.7 * 0.2, why: 'Quick Draw or Quick Claw' };
+  if (quickDraw) return { chance: 0.3, why: 'Quick Draw' };
+  if (quickClaw) return { chance: 0.2, why: 'Quick Claw' };
+}
+
 export type CritOdds = { chance: number; /** Stage 0–4, when a stage decides it. */ stage?: number; why: string };
 const holds = (m: Mon, item: string, b: Battle) => m.item === item && !m.itemSuppressed && m.ability !== 'Klutz' && !b.magicRoom;
 

@@ -8,7 +8,7 @@ import type { TurnInput, TurnSide } from './turns';
 import type { TurnTools } from './turnSteps';
 import { RNB_RULES } from './rnbRules';
 import { belchUnusable } from './berryMoves';
-import { pct } from './chanceOdds';
+import { movesFirstOdds, pct } from './chanceOdds';
 
 export function priorityFor(b: Battle, mon: Mon, move: string): number {
   const gen = generation(b.mode),
@@ -138,7 +138,8 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
   } else if (priorities.player === priorities.foe && rank('player') !== rank('foe')) {
     first = rank('player') > rank('foe') ? 'player' : 'foe';
     const lead = rank(first) > 0 ? first : other(first), r = rank(lead);
-    const why = r === 3 ? 'Quick Draw (chosen; 30% chance)' : r === 2 ? (custap(lead) ? 'its Custap Berry' : 'Quick Claw (chosen; 20% chance)')
+    const odds = movesFirstOdds(quickDraw(lead), quickClaw(lead));
+    const why = r >= 2 && !custap(lead) && odds ? `${odds.why} (chosen; ${pct(odds.chance)} chance)` : r === 2 ? 'its Custap Berry'
       : rank(other(first)) === -1 ? (holds(other(first), 'Lagging Tail') ? 'Lagging Tail' : 'Full Incense') : rank(other(first)) === -2 ? 'Stall' : 'Mycelium Might';
     event('order', `${name(first)} moves first · ${rank(first) > 0 ? `${name(lead)} moves first in its priority bracket: ${why}` : `${name(other(first))} moves last in its priority bracket: ${why}`}.`);
     if (custap(lead) && rank(lead) === 2) {
@@ -165,6 +166,6 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
   }
   for (const s of sides)
     if (priorities.player === priorities.foe && !picked(s) && (quickClaw(s) || quickDraw(s)) && s !== first)
-      event('note', `${pct(quickDraw(s) ? 0.3 : 0.2)} chance ${name(s)} moves first instead (${quickDraw(s) ? 'Quick Draw' : 'Quick Claw'}) · not assumed.`);
+      event('note', `${pct(movesFirstOdds(quickDraw(s), quickClaw(s))!.chance)} chance ${name(s)} moves first instead (${movesFirstOdds(quickDraw(s), quickClaw(s))!.why}) · not assumed.`);
   return { first, priorities };
 }

@@ -6,7 +6,7 @@ import {gen,keyOf} from '../catalog';
 import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
-import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,critOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
+import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,critOdds,movesFirstOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {hitChoices,MULTI_HIT_ODDS} from '../moveExtras';
 import {INFATUATION_BITS} from '../actionChance';
@@ -41,7 +41,8 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   }
   // Quick Claw (20%) / Quick Draw (30%, damaging moves): it may move first in its priority bracket.
   const claw=mon.item==='Quick Claw'&&mon.ability!=='Klutz'&&!mon.itemSuppressed, draw=mon.ability==='Quick Draw'&&move&&gen.moves.get(keyOf(move))?.category!=='Status';
-  if(move&&(claw||draw))add('movesFirst','Moves first',draw?0.3:0.2,`${draw?'Quick Draw':'Quick Claw'} · ${pct(draw?0.3:0.2)} chance it moves first in its priority bracket this turn.`);
+  const first=move&&movesFirstOdds(!!draw,claw);
+  if(first)add('movesFirst','Moves first',first.chance,`${first.why} · ${pct(first.chance)} chance it moves first in its priority bracket this turn.`);
   // A critical hit for the move picked this turn (R&B: 1/16, raised by Scope Lens, high-crit moves, Focus Energy…).
   const crit=move&&critOdds(battle,side,move);
   if(crit)add('crit','Critical hit',crit.chance,crit.chance>=1?`${move} lands a critical hit for sure (${crit.why}).`
