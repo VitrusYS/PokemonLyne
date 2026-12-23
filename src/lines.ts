@@ -23,7 +23,9 @@ const outcomeText: Record<string, string> = { min: 'lowest roll', mid: 'middle r
 export function describeAction(battle: Battle, side: 'player' | 'foe', action: TurnAction, rolls?: number): string {
   if (action.outcome === 'switch') {
     const mon = (side === 'player' ? battle.team : battle.foes)[action.switchIndex ?? -1];
-    return `Switch to ${mon?.nickname || mon?.species || '?'}`;
+    // Onto Sticky Web with an Eject Pack: it switches straight out again.
+    const packed = (side === 'player' ? battle.team : battle.foes)[action.ejectPackIndex ?? -1];
+    return `Switch to ${mon?.nickname || mon?.species || '?'}${packed ? `, Eject Pack brings in ${packed.nickname || packed.species}` : ''}`;
   }
   const details = [
     action.critical && 'crit',

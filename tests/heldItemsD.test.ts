@@ -129,3 +129,57 @@ test('Sticky Barb moves to a contact attacker that holds nothing, and hurts it 1
   const busy = turn(battle([mon('Snorlax', 50, ['Tackle'], { item: 'Leftovers' })], [mon('Ferrothorn', 50, ['Spikes'], { item: 'Sticky Barb' })]), act('Tackle'), act('Spikes'));
   assert.equal(busy.battle.foes[0].item, 'Sticky Barb');
 });
+
+test('Eject Pack: switching in onto Sticky Web switches the holder straight out again (Gen 8); Intimidate on a switch-in too', () => {
+  const b = () => battle([mon('Pidgeot', 50, ['Gust']), mon('Snorlax', 50, ['Body Slam'], { item: 'Eject Pack' }), mon('Pikachu', 50, ['Spark'])],
+    [mon('Snorlax', 50, ['Splash'])], { playerSide: { isStickyWeb: true } } as Partial<Battle>);
+  const r = turn(b(), act('', { outcome: 'switch', switchIndex: 1, ejectPackIndex: 2 } as Partial<TurnAction>), act('Splash'));
+  assert.match(texts(r), /Snorlax · Sticky Web: Speed -1[\s\S]*Snorlax's Eject Pack switches it out/);
+  assert.equal(r.battle.active, 2);
+  assert.equal(r.battle.team[1].item, '');
+  // No pick: it waits for the player's choice.
+  const open = turn(b(), act('', { outcome: 'switch', switchIndex: 1 } as Partial<TurnAction>), act('Splash'));
+  assert.match(texts(open), /Eject Pack switches it out · choose who comes in/);
+  // Heavy-Duty Boots: no web, no switch.
+  const boots = battle([mon('Pidgeot', 50, ['Gust']), mon('Snorlax', 50, ['Body Slam'], { item: 'Eject Pack', ability: 'Clear Body' }), mon('Pikachu', 50, ['Spark'])],
+    [mon('Snorlax', 50, ['Splash'])], { playerSide: { isStickyWeb: true } } as Partial<Battle>);
+  assert.equal(turn(boots, act('', { outcome: 'switch', switchIndex: 1, ejectPackIndex: 2 } as Partial<TurnAction>), act('Splash')).battle.active, 1);
+  // The foe's Eject Pack holder already out, when the player switches in an Intimidate user.
+  const intim = turn(battle([mon('Pidgeot', 50, ['Gust']), mon('Gyarados', 50, ['Waterfall'], { ability: 'Intimidate' })],
+    [mon('Snorlax', 50, ['Body Slam'], { item: 'Eject Pack' }), mon('Pikachu', 50, ['Spark'])]),
+  act('', { outcome: 'switch', switchIndex: 1 } as Partial<TurnAction>), act('Body Slam', { ejectPackIndex: 1 }));
+  assert.match(texts(intim), /Intimidate: Snorlax's Attack -1[\s\S]*Snorlax's Eject Pack switches it out[\s\S]*Snorlax left with its Eject Pack before it could move/);
+  assert.equal(intim.battle.opponent, 1);
+});
+
+test('Planner: a switch onto Sticky Web into an Eject Pack holder plans a branch for each Pokémon that can come in after it', async () => {
+  const { planTurn } = await import('../src/battle-pages.jsx');
+  const b = battle([mon('Pidgeot', 50, ['Gust']), mon('Snorlax', 50, ['Body Slam'], { item: 'Eject Pack' }), mon('Pikachu', 50, ['Spark'])],
+    [mon('Snorlax', 50, ['Splash'])], { playerSide: { isStickyWeb: true } } as Partial<Battle>);
+  const r = planTurn(b, { player: { kind: 'switch', index: 1 }, foe: { kind: 'move', slot: 0 } }, false, 'high');
+  assert.equal(r.error, '');
+  const plans = r.result.map((x: { plan: { player: string } }) => x.plan.player).sort();
+  assert.equal(plans.length, 2);
+  assert.match(plans.join('\n'), /Eject Pack brings in Pidgeot/);
+  assert.match(plans.join('\n'), /Eject Pack brings in Pikachu/);
+});
+
+test('Focus Band on a multi-hit move: not assumed (noted); when picked it holds once, on the first hit that would knock out', () => {
+  const b = () => battle([mon('Cloyster', 60, ['Icicle Spear'], { ability: 'Skill Link' })], [mon('Dragonite', 30, ['Splash'], { item: 'Focus Band', hp: 20 })]);
+  const open = turn(b(), act('Icicle Spear'), act('Splash'));
+  assert.equal(open.battle.foes[0].hp, 0);
+  assert.match(texts(open), /Dragonite's Focus Band: 10% chance it hangs on with 1 HP on the hit that would knock it out · not assumed/);
+  const held = turn(b(), act('Icicle Spear', { assume: { focusBand: true } }), act('Splash'));
+  assert.match(texts(held), /Dragonite hangs on with its Focus Band through hit \d \(chosen; 10% chance\)/);
+  // Later hits KO it again unless they too are lucky (not assumed): with 5 strong hits it still faints.
+  assert.equal(held.battle.foes[0].hp, 0);
+  assert.match(texts(held), /every later hit that would knock it out has its own chance/);
+});
+
+test('resolveHits: a picked Focus Band holds on the last hit that would knock out, leaving 1 HP', async () => {
+  const { resolveHits } = await import('../src/multiHit');
+  const r = resolveHits({ hp: 30, maxHP: 100, perHit: [10, 10, 15], focusBand: true });
+  assert.deepEqual([r.hp, r.banded, r.landed], [1, 3, 3]);
+  const none = resolveHits({ hp: 30, maxHP: 100, perHit: [10, 10, 15] });
+  assert.deepEqual([none.hp, none.banded], [0, undefined]);
+});

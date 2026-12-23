@@ -1,9 +1,12 @@
 // Switch-in abilities beyond Intimidate, Download and weather/terrain, as pokeemerald-expansion 1.6.0 runs them:
 // Neutralizing Gas, Illusion, Trace, Imposter, Screen Cleaner. Each works on the battle as the switch sees it:
 // the Pokémon coming in is the one "out" on its side (b.active / b.opponent), partners in active2 / opponent2.
-import type { Battle, Mon } from './engine';
+import { generation, pokemon, type Battle, type Mon } from './engine';
 import { breakScreens } from './fieldMoves';
 import { transformAction } from './transform';
+import { applyBoosts } from './statusActions';
+import { adrenalineOrb } from './heldItems';
+import { checkDownload, checkIntimidate } from '../vendor/run-and-bun/src/mechanics/util';
 
 type Side = 'player' | 'foe';
 const name = (m: Mon) => m.nickname || m.species;
@@ -134,4 +137,64 @@ export function screenCleaner(b: Battle, side: Side, say: (text: string) => void
   if (own(b, side).ability !== 'Screen Cleaner') return;
   const gone = [...breakScreens(b, 'player').map((s) => `your ${s}`), ...breakScreens(b, 'foe').map((s) => `the opponent's ${s}`)];
   if (gone.length) say(`${name(own(b, side))}'s Screen Cleaner removes ${gone.join(', ')}`);
+}
+
+const STAT_NAMES: Record<string, string> = { atk: 'Attack', def: 'Defense', spa: 'Sp. Atk', spd: 'Sp. Def', spe: 'Speed' };
+/** The foes out opposite `side` (both in doubles). */
+function foesOut(b: Battle, side: Side): Mon[] {
+  const other: Side = side === 'player' ? 'foe' : 'player';
+  return ([0, 1] as const)
+    .filter((slot) => isOut(b, other, slot))
+    .map((slot) => (other === 'player' ? (slot ? b.team[b.active2!] : b.team[b.active]) : (slot ? b.foes[b.opponent2!] : b.foes[b.opponent])))
+    .filter((f): f is Mon => !!f && f.hp > 0);
+}
+
+/**
+ * A lead's Intimidate or Download when the battle starts (a switch-in uses enterField in turnSteps). Intimidate
+ * lowers the Attack of every foe out (Gen 8: Clear Body & co., Inner Focus, Own Tempo, Oblivious, Scrappy stop it;
+ * Contrary/Defiant/Guard Dog raise it; Rattled +1 Speed; Adrenaline Orb +1 Speed). Download compares the foes'
+ * Defense and Sp. Def (summed in doubles). An Eject Pack holder whose Attack fell would switch out: that is a note,
+ * as who comes in is a choice.
+ */
+export function leadStatAbility(b: Battle, side: Side, say: (text: string) => void) {
+  const m = own(b, side);
+  if (!m || m.hp <= 0 || !['Intimidate', 'Download'].includes(m.ability)) return;
+  const foes = foesOut(b, side);
+  if (!foes.length) return;
+  const gen = generation(b.mode);
+  const source = pokemon(m, b.mode);
+  source.abilityOn = true;
+  if (m.ability === 'Download') {
+    const views = foes.map((f) => pokemon(f, b.mode));
+    const def = views.reduce((n, v) => n + v.stats.def, 0), spd = views.reduce((n, v) => n + v.stats.spd, 0);
+    const before = { ...m.boosts };
+    // checkDownload reads one target's stats: hand it the sums.
+    checkDownload(source, { stats: { def, spd } } as never, false);
+    m.boosts = { ...m.boosts, atk: source.boosts.atk, spa: source.boosts.spa };
+    for (const stat of ['atk', 'spa'] as const)
+      if (m.boosts[stat] !== before[stat]) say(`${name(m)}'s Download: ${STAT_NAMES[stat]} +1 (now +${m.boosts[stat]})`);
+    return;
+  }
+  const otherKey = side === 'player' ? 'foeSide' : 'playerSide';
+  for (const f of foes) {
+    const before = { ...f.boosts };
+    const target = pokemon(f, b.mode);
+    checkIntimidate(gen, source, target);
+    f.boosts = { ...f.boosts, atk: target.boosts.atk, spa: target.boosts.spa };
+    const changed = (['atk', 'spa'] as const).filter((stat) => f.boosts[stat] !== before[stat]);
+    if (!changed.length) say(`${name(m)}'s Intimidate: ${name(f)}'s Attack doesn't drop`);
+    for (const stat of changed) {
+      const d = f.boosts[stat] - (before[stat] || 0);
+      say(`${name(m)}'s Intimidate: ${name(f)}'s ${STAT_NAMES[stat]} ${d > 0 ? '+' : ''}${d} (now ${f.boosts[stat] > 0 ? '+' : ''}${f.boosts[stat]})`);
+    }
+    if (f.ability === 'Rattled' && f.boosts.atk < (before.atk || 0))
+      applyBoosts(b, f, f, { spe: 1 }, false, otherKey).forEach((text) => say(`Rattled: ${text}`));
+    adrenalineOrb(b, f, side === 'player' ? 'foe' : 'player', before.atk || 0, say);
+    if (f.item === 'Eject Pack' && !f.itemSuppressed && f.ability !== 'Klutz' && !b.magicRoom && f.boosts.atk < (before.atk || 0)) {
+      const roster = b.team.includes(f) ? b.team : b.foes;
+      const out = pokemonOut(b);
+      if (roster.some((x) => x.hp > 0 && !out.includes(x)))
+        b.fieldNotes = [...(b.fieldNotes ?? []), `${name(f)}'s Eject Pack switches it out at the start (Intimidate lowered its Attack) · pick who comes in as the lead.`];
+    }
+  }
 }

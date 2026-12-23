@@ -7,6 +7,7 @@ import { branchIds, importLine, type PlanNode } from './lines';
 import { switchEntry } from './battleEffects';
 import { enterField, turnTools } from './turnSteps';
 import type { TurnEvent } from './turns';
+import { restartLeads } from './rnbFields';
 
 export type Pos = { x: number; y: number };
 export type Annotation = {
@@ -264,7 +265,7 @@ function entered(next: Battle, side: 'player' | 'foe'): Battle {
   enterField(next, turnTools(() => next, events), [], side);
   return next;
 }
-export function sendIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0 | 1 = 0): Battle {
+function placeIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0 | 1 = 0): Battle {
   const list = side === 'player' ? b.team : b.foes;
   const mon = list[index];
   if (!mon || mon.hp <= 0) return b;
@@ -285,6 +286,15 @@ export function sendIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0
   const empty = side === 'player' ? b.emptyPlayer : b.emptyFoe;
   if (empty) return entered(switchEntry(b, side, index).battle, side);
   return side === 'player' ? { ...b, active: index } : { ...b, opponent: index };
+}
+/**
+ * Choose which Pokémon is out on a side (see placeIn). Before the first turn of a battle that startOfBattle set up,
+ * a new lead also redoes the leads' entry effects.
+ */
+export function sendIn(b: Battle, side: 'player' | 'foe', index: number, slot: 0 | 1 = 0): Battle {
+  const next = placeIn(b, side, index, slot);
+  const wasEmpty = side === 'player' ? (slot ? b.emptyPlayer2 : b.emptyPlayer) : (slot ? b.emptyFoe2 : b.emptyFoe);
+  return next === b || wasEmpty ? next : restartLeads(next);
 }
 /** True when that side's slot waits for a replacement. */
 export const isEmpty = (b: Battle, side: 'player' | 'foe') =>

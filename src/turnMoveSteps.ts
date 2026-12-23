@@ -1,6 +1,7 @@
 // Steps of a planned turn that several moves share: multi-hit damage, self-KO moves,
 // Destiny Bond and Grudge, pivot switches and dragging moves. Used by resolveTurn in turns.ts.
 import { moveEffects } from './moveEffects';
+import { FOCUS_BAND_CHANCE, pct } from './chanceOdds';
 import { resolveHits, splitHits } from './multiHit';
 import { applyBaton, batonState, benchOf, dragBlocked } from './switchMoves';
 import { bondTriggers, grudgeTriggers } from './faintMoves';
@@ -20,7 +21,9 @@ export function turnMoveSteps(getB: () => Battle, setB: (next: Battle) => void, 
       defender.ability === 'Sturdy' &&
       !['Mold Breaker', 'Teravolt', 'Turboblaze'].includes(mon(side).ability);
     const berryItem = defender.item;
+    const band = getB().mode === 'rnb' && defender.item === 'Focus Band' && tools.holdsItem(target) && !getB().magicRoom && a.outcome !== 'manual';
     const result = resolveHits({
+      focusBand: band && !!a.assume?.focusBand,
       hp: before,
       maxHP: maxHP(target),
       perHit: splitHits(amount, hits),
@@ -38,6 +41,10 @@ export function turnMoveSteps(getB: () => Battle, setB: (next: Battle) => void, 
       'action',
       `${name(side)} uses ${moveName}${a.critical ? ' · critical hit' : ''} · ${a.outcome} roll, ${count}: ${result.dealt} HP (${((result.dealt / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, result.hp)}${!result.hp ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
     );
+    if (result.banded)
+      event('action', `${name(target)} hangs on with its Focus Band through hit ${result.banded} (chosen; ${pct(FOCUS_BAND_CHANCE)} chance)${result.landed > result.banded ? ' · every later hit that would knock it out has its own chance, not assumed' : ''}.`);
+    else if (band && !result.hp)
+      event('note', `${name(target)}'s Focus Band: ${pct(FOCUS_BAND_CHANCE)} chance it hangs on with 1 HP on the hit that would knock it out · not assumed.`);
     if (result.endured) {
       event('action', `${name(target)} · ${result.endured} holds on through the first hit${result.landed > 1 ? ', not the next one' : ''}.`);
       if (result.endured === 'Focus Sash') {

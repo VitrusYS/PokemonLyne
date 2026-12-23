@@ -17,6 +17,7 @@ import {edgeTypes} from './StepsEdge';
 import {TrainerPicker} from './TrainerPicker';
 import {addLyne,lyneUpdater} from './ops';
 import {planFor} from './planFor';
+import {withStartTeam} from '../rnbFields';
 import {planTurn} from '../battle-pages';
 import {aiOdds,DamageModeSelect} from '../calculator';
 import {openDatabase} from '../storage';
@@ -126,7 +127,7 @@ function Canvas({ws,update,party,box,setUndo,planFrom,confirm}) {
   const actions={
     rename:(id,name)=>updateLyne(id,l=>({...l,name,updatedAt:now()})),
     planFrom,
-    useGameTeam:id=>updateLyne(id,l=>({...l,updatedAt:now(),start:{...l.start,battle:{...l.start.battle,team:structuredClone(party),box:structuredClone(box),active:0}}}),'Team replaced with the game team'),
+    useGameTeam:id=>updateLyne(id,l=>({...l,updatedAt:now(),start:{...l.start,battle:withStartTeam(l.start.battle,structuredClone(party),structuredClone(box))}}),'Team replaced with the game team'),
     exportLyne:lyne=>navigator.clipboard?.writeText(exportLyne(lyne)).then(()=>{setCopied(lyne.id);setTimeout(()=>setCopied(null),2000);}),
     removeLyne:async lyne=>{if(await confirm(`Delete the lyne “${lyne.name}” with ${lyne.nodes.length} planned turns?`,'Delete lyne',true))updateLyne(lyne.id,()=>null,'Lyne deleted');},
     removeTurn:(lyneId,id)=>updateLyne(lyneId,l=>removeTurns(l,id,now()),'Planned turns deleted'),

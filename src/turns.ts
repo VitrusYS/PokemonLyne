@@ -528,9 +528,13 @@ export function resolveTurn(
     const ejectPack = (before: Snapshot, actor: TurnSide) => {
       for (const holderSide of [actor === 'player' ? 'foe' : 'player', actor] as TurnSide[]) {
         const m = mon(holderSide);
-        if (!m || m.id !== before[holderSide].id || !hp(holderSide) || ejected.has(K(holderSide))) continue;
+        // A holder that just came in (a switch onto Sticky Web) counts only the drop on its way in.
+        const entered = !!m && m.id !== before[holderSide].id;
+        const fellOnEntry = !!m?.entryStatFell;
+        if (m) delete m.entryStatFell;
+        if (!m || (entered && !fellOnEntry) || !hp(holderSide) || ejected.has(K(holderSide))) continue;
         if (m.item !== 'Eject Pack' || m.itemSuppressed || m.ability === 'Klutz' || b.magicRoom) continue;
-        if (!statsOf(m).some((n, i) => n < before[holderSide].stats[i])) continue;
+        if (!entered && !statsOf(m).some((n, i) => n < before[holderSide].stats[i])) continue;
         if (holderSide !== actor && usedMove[K(actor)] === 'Parting Shot' && benchOf(b, actor).length) continue;
         if (!benchOf(b, holderSide).length) continue;
         m.previousItem = m.item;

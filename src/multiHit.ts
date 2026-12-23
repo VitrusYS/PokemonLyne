@@ -22,6 +22,8 @@ export interface HitSequence {
   berryHeal?: number;
   /** False Swipe and Hold Back leave at least this much HP. */
   minimumHP?: number;
+  /** The player picked that the Focus Band holds: once, on the first hit that would knock the holder out. */
+  focusBand?: boolean;
   /** The attacker's HP and what Rough Skin, Iron Barbs and Rocky Helmet take from it per hit. */
   recoil?: { hp: number; perHit: number };
 }
@@ -34,6 +36,8 @@ export interface HitResult {
   dealt: number;
   /** Set when Focus Sash or Sturdy held on the first hit. */
   endured?: string;
+  /** The hit (1-based) the Focus Band held on. */
+  banded?: number;
   /** The hit after which the berry was eaten (1-based), and the HP it gave. */
   berry?: { afterHit: number; gain: number };
   /** True when the attacker fainted to contact damage before all hits were used. */
@@ -45,6 +49,7 @@ export function resolveHits(s: HitSequence): HitResult {
     landed = 0,
     dealt = 0;
   let endured: string | undefined;
+  let banded: number | undefined;
   let berry: HitResult['berry'];
   let attackerHP = s.recoil?.hp ?? Infinity;
   let attackerFainted = false;
@@ -55,7 +60,11 @@ export function resolveHits(s: HitSequence): HitResult {
       break;
     }
     let after = Math.max(s.minimumHP ?? 0, hp - damage);
-    if (i === 0 && s.endure && hp === s.maxHP && after === 0) {
+    // Focus Band is checked before Focus Sash and Sturdy (expansion), each hit on its own.
+    if (after === 0 && s.focusBand && banded === undefined) {
+      after = 1;
+      banded = i + 1;
+    } else if (i === 0 && s.endure && hp === s.maxHP && after === 0) {
       after = 1;
       endured = s.endure;
     }
@@ -69,5 +78,8 @@ export function resolveHits(s: HitSequence): HitResult {
     }
     if (s.recoil?.perHit) attackerHP -= s.recoil.perHit;
   }
-  return attackerFainted ? { hp, landed, dealt, endured, berry, attackerFainted } : { hp, landed, dealt, endured, berry };
+  const out: HitResult = { hp, landed, dealt, endured, berry };
+  if (banded !== undefined) out.banded = banded;
+  if (attackerFainted) out.attackerFainted = true;
+  return out;
 }

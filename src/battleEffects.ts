@@ -225,6 +225,8 @@ export function switchEntry(b: Battle, side: 'player' | 'foe', index: number) {
       else {
         m.boosts.spe = m.ability === 'Contrary' ? 1 : m.ability === 'Simple' ? -2 : -1;
         report.events.push(`Sticky Web: Speed ${m.boosts.spe > 0 ? '+' : ''}${m.boosts.spe}`);
+        // Eject Pack reads this right after the switch (turns.ts ejectPack); transient.
+        if (m.boosts.spe < 0) m.entryStatFell = true;
         if (m.ability === 'Defiant') {
           m.boosts.atk = 2;
           report.events.push('Defiant: Attack +2');

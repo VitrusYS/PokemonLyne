@@ -6,7 +6,7 @@
 // Gym trainers stand in its underground snow.
 import { doublesBoard } from './doubles';
 import { battleSpeeds, type Battle, type Mon } from './engine';
-import { illusion, imposter, neutralizingGas, pokemonOut, screenCleaner, trace } from './entryAbilities';
+import { illusion, imposter, leadStatAbility, neutralizingGas, pokemonOut, screenCleaner, trace } from './entryAbilities';
 import { entryFieldAbility } from './turnSteps';
 import { entryForms } from './formChanges';
 import { fieldItems } from './heldItems';
@@ -84,7 +84,9 @@ export function fieldSummary(field: BattleField): { label: string; kind: string 
  */
 export function startOfBattle(start: Battle, trainerId?: string): { battle: Battle; events: string[] } {
   const b = structuredClone(start);
+  delete b.battleStart;
   const events: string[] = [];
+  b.battleStart = startSnapshot(b, trainerId);
   const field = trainerId ? RNB_TRAINER_FIELDS[trainerId] : undefined;
   if (field) {
     if (field.weather) {
@@ -149,6 +151,7 @@ function leadAbilities(b: Battle, order: Mon[], events: string[]) {
     entryForms(view, m, say);
     illusion(view, side, say);
     trace(view, side, say);
+    leadStatAbility(view, side, say);
     imposter(view, side, say);
     screenCleaner(view, side, say);
     if (second) {
@@ -158,4 +161,63 @@ function leadAbilities(b: Battle, order: Mon[], events: string[]) {
     }
   }
   fieldItems(b, pokemonOut(b), say);
+}
+
+/** What the leads' entry effects can change: the field, and on the Pokémon out these keys. */
+const START_FIELD_KEYS = ['weather', 'terrain', 'effectTurns', 'playerSide', 'foeSide', 'fieldNotes', 'trickRoom'] as const;
+const START_MON_KEYS = ['boosts', 'item', 'previousItem', 'ability', 'originalAbility', 'gasAbility', 'abilityOn', 'species', 'illusion',
+  'transformed', 'currentTypes', 'battleStats', 'accuracy', 'evasion', 'mimicked', 'moves', 'pp', 'ateBerry'] as const;
+function startSnapshot(b: Battle, trainerId?: string): NonNullable<Battle['battleStart']> {
+  const pick = (o: object, keys: readonly string[]) =>
+    Object.fromEntries(keys.filter((k) => (o as Record<string, unknown>)[k] !== undefined).map((k) => [k, structuredClone((o as Record<string, unknown>)[k])]));
+  const out = [b.team[b.active], b.foes[b.opponent], b.doubles ? b.team[b.active2 ?? -1] : undefined, b.doubles ? b.foes[b.opponent2 ?? -1] : undefined];
+  return {
+    trainerId,
+    turn: b.turn ?? 1,
+    field: pick(b, START_FIELD_KEYS),
+    mons: Object.fromEntries(out.filter((m): m is Mon => !!m).map((m) => [m.id, pick(m, START_MON_KEYS)])),
+  };
+}
+
+/** Keys Imposter's Transform changes: put back only on a transformed Pokémon, so edits to a lead's moves stay. */
+const TRANSFORM_KEYS = ['moves', 'pp', 'battleStats', 'currentTypes', 'mimicked', 'transformed', 'species'];
+
+/**
+ * The battle before its leads' entry effects (Intimidate, weather, Download, items used up, Trace, Imposter …), as
+ * startOfBattle found it. A battle past its first turn (or saved before this existed) is returned as it is.
+ */
+export function revertStart(b: Battle): Battle {
+  const s = b.battleStart;
+  if (!s || (b.turn ?? 1) !== s.turn) return b;
+  const next = structuredClone(b) as Battle & Record<string, unknown>;
+  for (const k of START_FIELD_KEYS) {
+    if (k in s.field) next[k] = structuredClone(s.field[k]);
+    else delete next[k];
+  }
+  for (const m of [...next.team, ...next.foes]) {
+    const was = s.mons[m.id];
+    if (!was) continue;
+    const base = (name: unknown) => String(name ?? '').split('-')[0];
+    for (const k of START_MON_KEYS) {
+      if (TRANSFORM_KEYS.includes(k) && !m.transformed && !(k === 'species' && base(was.species) === base(m.species))) continue;
+      if (k in was) (m as unknown as Record<string, unknown>)[k] = structuredClone(was[k]);
+      else delete (m as unknown as Record<string, unknown>)[k];
+    }
+  }
+  delete next.battleStart;
+  return next;
+}
+
+/** Another lead was picked before the first turn: undo the old leads' entry effects and start again with the new ones. */
+export function restartLeads(b: Battle): Battle {
+  const s = b.battleStart;
+  if (!s || (b.turn ?? 1) !== s.turn) return b;
+  return startOfBattle(revertStart(b), s.trainerId).battle;
+}
+
+/** The start of a battle with another team (the game team): the leads' entry effects are redone for the new lead. */
+export function withStartTeam(b: Battle, team: Mon[], box: Mon[]): Battle {
+  const s = b.battleStart;
+  if (!s || (b.turn ?? 1) !== s.turn) return { ...b, team, box, active: 0 };
+  return startOfBattle({ ...revertStart(b), team, box, active: 0 }, s.trainerId).battle;
 }

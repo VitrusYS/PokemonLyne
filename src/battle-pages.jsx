@@ -96,7 +96,15 @@ const actionOptions = (battle,side,action,crit,mode) => {
   const own=benchOf(battle,side), holder=activeMon(battle,side);
   const pack=holder?.item==='Eject Pack'&&holder.ability!=='Klutz'&&!holder.itemSuppressed&&!battle.magicRoom&&own.length?own:null;
   const options=moveOptions(battle,side,action,crit,mode);
-  return pack?options.flatMap(a=>a.outcome==='switch'?[a]:pack.map(ejectPackIndex=>({...a,ejectPackIndex}))):options;
+  // A switch onto Sticky Web: an Eject Pack holder coming in switches straight out again (Gen 8).
+  const roster=side==='player'?battle.team:battle.foes, active=side==='player'?battle.active:battle.opponent;
+  const web=!!battle[side==='player'?'playerSide':'foeSide']?.isStickyWeb;
+  const comingIn=a=>{const m=roster[a.switchIndex];return web&&m?.item==='Eject Pack'&&m.ability!=='Klutz'&&!battle.magicRoom
+    &&!['Clear Body','White Smoke','Full Metal Body','Contrary','Mirror Armor'].includes(m.ability)?[...own.filter(i=>i!==a.switchIndex),...(roster[active]?.hp>0?[active]:[])]:[];};
+  return options.flatMap(a=>{
+    if(a.outcome==='switch'){const next=comingIn(a);return next.length?next.map(ejectPackIndex=>({...a,ejectPackIndex})):[a];}
+    return pack?pack.map(ejectPackIndex=>({...a,ejectPackIndex})):[a];
+  });
 };
 const moveOptions = (battle,side,action,crit,mode) => actionChoices(battle,side,action,crit,mode).flatMap(a=>{
   if(!a.move)return [a];
@@ -203,7 +211,7 @@ export function planTurn(battle,actions,crit,mode) {
         const describe=(turn,side,action)=>describeAction(clean,side,{...action,
           ejectIndex:turn.events.some(e=>/(Eject Button|Emergency Exit|Wimp Out) switches it out/.test(e.text))?action.ejectIndex:undefined,
           redCardIndex:turn.events.some(e=>/Red Card sends/.test(e.text))?action.redCardIndex:undefined,
-          ejectPackIndex:turn.events.some(e=>/Eject Pack switches it out/.test(e.text)&&e.text.startsWith(activeMon(clean,side)?.nickname||activeMon(clean,side)?.species))?action.ejectPackIndex:undefined},
+          ejectPackIndex:turn.events.some(e=>/Eject Pack switches it out/.test(e.text)&&[activeMon(clean,side),(side==='player'?clean.team:clean.foes)[action.outcome==='switch'?action.switchIndex:-1]].some(m=>m&&e.text.startsWith(m.nickname||m.species)))?action.ejectPackIndex:undefined},
           matchMoves(clean,side,crit)[actions[side].slot]?.rolls?.length);
         for(const turn of turns){
           if(turn.error){errors.push(turn.error);continue;}

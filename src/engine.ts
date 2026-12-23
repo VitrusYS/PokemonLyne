@@ -149,6 +149,8 @@ export type Mon = {
   /** Protecting moves in a row that worked (planned turns); see protect.ts. */
   protectStreak?: number;
   previousItem?: string;
+  /** Transient: Sticky Web lowered its Speed as it came in (Eject Pack switches it out right after the switch). */
+  entryStatFell?: boolean;
   /**
    * Whether it has eaten a berry this battle, any berry including a resist berry or one taken with
    * Bug Bite/Pluck (Belch needs one; it stays after switching). Unknown in positions read from Live.
@@ -202,6 +204,11 @@ export type Battle = {
   fieldNotes?: string[];
   /** Run & Bun's Groudon room (Magma Hideout): permanent Magma Storm on every Pokémon of the player's side. */
   playerMagmaStorm?: boolean;
+  /**
+   * Set by startOfBattle on the battle as it starts: what the leads' entry effects changed, so picking another lead
+   * before the first turn can redo them (restartLeads in rnbFields). Only valid while `turn` is still this one.
+   */
+  battleStart?: { trainerId?: string; turn: number; field: Record<string, unknown>; mons: Record<string, Record<string, unknown>> };
   active: number;
   opponent: number;
   /** Double battles: team / foes index of the second Pokémon out on each side (none when it fainted with no one left). */
