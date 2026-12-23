@@ -195,3 +195,9 @@ test('Burn Up: the user stops being a Fire type, so a second Burn Up fails (and 
   const r2 = resolveTurn(r1.battle, { player: a('Growl', 'skip'), foe: a('Burn Up'), first: 'auto', remaining: {} });
   assert.match(r2.events.map((e) => e.text).join('\n'), /it fails: Arcanine isn't a Fire type/);
 });
+
+test('Natural Gift that has no effect keeps the berry (Custap Berry = Ghost vs a Normal type)', () => {
+  const r = turn(battle(mon('Snorlax', ['Bulk Up']), mon('Donphan', ['Natural Gift'], { item: 'Custap Berry' })), act('Bulk Up'), act('Natural Gift'));
+  assert.equal(r.battle.foes[0].item, 'Custap Berry');
+  assert.match(texts(r), /Natural Gift · it doesn't affect Snorlax/);
+});

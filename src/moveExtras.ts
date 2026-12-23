@@ -195,7 +195,8 @@ export function hitExtras(
       }
       break;
     case 'Natural Gift':
-      if (user.item) {
+      // The berry is used up only when the move had an effect (expansion: jumpifmovehadnoeffect before removeitem).
+      if (user.item && (actual > 0 || hit.intoSubstitute)) {
         event('action', `${name(side)}'s ${user.item} is used up by Natural Gift.`);
         user.previousItem = user.item;
         user.item = '';
