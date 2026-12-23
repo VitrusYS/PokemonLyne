@@ -828,8 +828,13 @@ export function resolveTurn(
       if (['Protean', 'Libero'].includes(mon(side).ability) && a.move !== 'Struggle') {
         // Gen 8 Protean / Libero: the user becomes the type of the move it is about to use (expansion
         // ProteanTryChangeType, in attackcanceler), every time, until it switches out.
-        const type = mon(side).moveEdits?.[a.move]?.type ?? generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.type;
-        const types = pokemon(mon(side), b.mode).types as string[];
+        // The move's type as used (expansion GET_MOVE_TYPE: Weather Ball, Revelation Dance, Terrain Pulse, -ate abilities …).
+        let used: string | undefined;
+        try {
+          used = damage(b, side, a.move, a.critical).type || undefined;
+        } catch {}
+        const type = mon(side).moveEdits?.[a.move]?.type ?? used ?? generation(b.mode).moves.get(a.move.toLowerCase().replace(/[^a-z0-9]/g, ''))?.type;
+        const types = (mon(side).currentTypes ?? pokemon(mon(side), b.mode).types) as string[];
         if (type && (types.length !== 1 || types[0] !== type)) {
           mon(side).currentTypes = [type];
           event('action', `${name(side)}'s ${mon(side).ability}: it becomes ${type} type.`);
