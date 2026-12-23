@@ -58,3 +58,11 @@ test('Roger & Koji: Grimmsnarl’s Prankster Swagger works on its Dark-type part
   const r = turn(b, skip(), skip(), act('Swagger', ['foe', 1]), skip());
   assert.equal(r.battle.foes[1].boosts.atk, 2);
 });
+
+test('Aidan & Athena: Feint hits through Protect and lifts it, so the partner’s Retaliate hits too', () => {
+  const b = start([own('Snorlax', 89, { moves: ['Protect'], pp: [10] }), own('Machamp', 89), own('Pikachu', 89)], foesOf('Bird Keeper Aidan & Athena', [4, 2]), 'juan:route127:birdkeeperaidancooltrainerathena:double').battle;
+  const r = turn(b, act('Protect'), skip(), act('Feint', ['player', 0]), act('Retaliate', ['player', 0]));
+  const t = texts(r);
+  assert.match(t, /Snorlax's protection is lifted by Feint/);
+  assert.match(t, /Hitmonlee uses Retaliate · max roll/);
+});

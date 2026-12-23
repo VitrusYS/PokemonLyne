@@ -206,3 +206,9 @@ test('Scale Shot raises the user’s Speed and lowers its Defense once after its
   const r = turn(battle(mon('Snorlax', ['Bulk Up']), mon('Garchomp', ['Scale Shot'])), act('Bulk Up'), act('Scale Shot', { assume: { hits: 5 } } as Partial<TurnAction>));
   assert.deepEqual([r.battle.foes[0].boosts.spe, r.battle.foes[0].boosts.def], [1, -1]);
 });
+
+test('Feint hits a Pokémon behind Protect', () => {
+  const r = turn(battle(mon('Snorlax', ['Protect']), mon('Machamp', ['Feint']), {}), act('Protect'), act('Feint'));
+  assert.match(texts(r), /protection is lifted by Feint/);
+  assert.ok(r.battle.team[0].hp < 100);
+});

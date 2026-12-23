@@ -1286,6 +1286,11 @@ export function resolveTurn(
         `${name(side)} uses ${a.move}${a.critical ? ' · critical hit' : ''} · ${a.outcome === 'manual' ? 'manual damage' : counter ? `${counter.factor}× the damage it took` : `${a.outcome} roll`}: ${actual} HP (${((actual / maxHP(target)) * 100).toFixed(1)}%) to ${name(target)}. ${hpText(target, before, hp(target))}${!hp(target) ? ' · fainted' : ''}${a.note ? ` · ${a.note}` : ''}`,
       );
       if (guards[K(target)] === 'Endure' && amount >= before && before > 1) event('action', `${name(target)} endures the hit.`);
+      // Feint lifts the target's Protect, Detect, King's Shield … for the rest of the turn (Gen 6+).
+      if (a.move === 'Feint' && !immune && !absorbed && guards[K(target)] && guards[K(target)] !== 'Endure') {
+        delete guards[K(target)];
+        event('action', `${name(target)}'s protection is lifted by Feint.`);
+      }
       if (amount === 0 && a.outcome !== 'manual' && !counter) crash(side, a.move);
       if (amount > 0 && moveEffects(a.move)?.flags?.recharge) {
         mon(side).volatileStatus = ((mon(side).volatileStatus ?? 0) | MUST_RECHARGE) >>> 0;
