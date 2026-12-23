@@ -223,7 +223,7 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       events.push({ phase: 'timer', text: `${label(s)} · Speed Boost: Speed +1 (now +${m.boosts.spe}).` });
     }
     if (hp(s) > 0 && m.ability === 'Moody')
-      events.push({ phase: 'note', text: `${label(s)} · Moody raises one stat by 2 and lowers another (Accuracy and Evasion included in Run & Bun) · not simulated.` });
+      events.push({ phase: 'note', text: `${label(s)} · Moody: one random stat +2 and a different one −1 (Attack, Defense, Sp. Atk, Sp. Def, Speed, Accuracy or Evasion in Run & Bun; 1 in 7 each, skipping stats already at the limit) · not assumed.` });
     // Harvest: a used-up berry grows back at the end of the turn, always in sun, else half the time
     // (pokeemerald-expansion ABILITY_HARVEST). It is eaten as usual once its condition is met.
     if (hp(s) > 0 && m.ability === 'Harvest' && !m.item && / Berry$/.test(m.previousItem ?? '')) {
