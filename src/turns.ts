@@ -1414,13 +1414,16 @@ export function resolveTurn(
         if (p) return p;
         const vx = speed.get(keyOf(x))!, vy = speed.get(keyOf(y))!;
         if (vx !== vy) return b.trickRoom ? vx - vy : vy - vx;
+        // A tie the player decided (`assume.tieFirst`: this one wins it), else yours first, left before right.
+        const wins = (s: Seat) => (actionOf(s)?.assume?.tieFirst ? 1 : 0);
+        if (wins(x) !== wins(y)) return wins(y) - wins(x);
         return (x.side === 'player' ? 0 : 2) + x.slot - ((y.side === 'player' ? 0 : 2) + y.slot);
       });
       event('order', `Order: ${queue.map((s) => `${label(s)} (${speed.get(keyOf(s))})`).join(' → ')}${b.trickRoom ? ' · Trick Room: slowest first' : ''}.`);
       for (let i = 1; i < queue.length; i++) {
         const x = queue[i - 1], y = queue[i];
         if (prio.get(keyOf(x)) === prio.get(keyOf(y)) && speed.get(keyOf(x)) === speed.get(keyOf(y)))
-          event('note', `${label(x)} and ${label(y)} tie on Speed: which goes first is random · planned with ${label(x)} first.`);
+          event('note', `${label(x)} and ${label(y)} tie on Speed: which goes first is random · planned with ${label(x)} first${actionOf(x)?.assume?.tieFirst && !actionOf(y)?.assume?.tieFirst ? ' (chosen; 50% chance)' : ''}.`);
       }
 
       const acted = new Set<string>();

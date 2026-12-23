@@ -102,3 +102,12 @@ test('Ripen doubles a Sitrus Berry’s healing (1/2); Cheek Pouch also heals aft
   const t = texts(turn(r, act('Mud-Slap', ['foe', 0]), skip(), skip(), skip()));
   assert.match(t, /Dedenne ate its Shuca Berry: the Ground hit was weakened\.\nDedenne · Cheek Pouch: \+22 HP/);
 });
+
+test('Gina & Mia: Abra and Togedemaru tie on Speed; the plan keeps the left one first unless the tie is picked for the other', () => {
+  const b = start(team(), foesOf('Twins Gina And Mia', [2, 3, 0, 1]), GM).battle;
+  const plain = turn(b, skip(), skip(), act('Psybeam', ['player', 0]), act('Zing Zap', ['player', 0]));
+  assert.match(texts(plain), /Abra and Togedemaru tie on Speed: which goes first is random · planned with Abra first\./);
+  const picked = turn(b, skip(), skip(), act('Psybeam', ['player', 0]), { ...act('Zing Zap', ['player', 0]), assume: { tieFirst: true } } as TurnAction);
+  assert.match(texts(picked), /Togedemaru and Abra tie on Speed: which goes first is random · planned with Togedemaru first \(chosen; 50% chance\)\./);
+  assert.ok(texts(picked).indexOf('Togedemaru uses Zing Zap') < texts(picked).indexOf('Abra uses Psybeam'));
+});

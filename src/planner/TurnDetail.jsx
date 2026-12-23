@@ -10,6 +10,7 @@ import {hitOdds} from '../accuracy';
 import {addedEffectOdds,flinchOdds} from '../effectOdds';
 import {contactOptions,contactWhat} from '../statusActions';
 import {makesContact} from '../turnSteps';
+import {slotSpeeds} from '../doubles';
 import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,RAMPAGE_END_CHANCE,critOdds,movesFirstOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {hitChoices,hitCountOdds,TRIPLE_KICKS} from '../moveExtras';
@@ -73,6 +74,12 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
     add('harvest','Berry grows back',0.5,`Harvest · 50% chance its ${mon.previousItem} grows back at the end of this turn · not assumed.`);
   // Moody: at the end of the turn one random stat +2 and a different one −1 (R&B: accuracy and evasion too).
   if(mon.ability==='Moody'&&mon.hp>0)rows.push({key:'moody',moody:true,info:`Moody · at the end of this turn one random stat +2 and a different one −1 (1 in 7, then 1 in 6) · not assumed.`});
+  // Doubles: a Speed tie with another Pokémon out is random; the player can let this one win it.
+  if(battle.doubles){
+    const speeds=slotSpeeds(battle), own=speeds.find(x=>x.slot.mon===mon);
+    const tied=own&&speeds.filter(x=>x.slot.mon!==mon&&x.speed===own.speed).map(x=>x.slot.mon.nickname||x.slot.mon.species);
+    if(tied?.length)add('tieFirst','Wins the tie',0.5,`Ties on Speed (${own.speed}) with ${tied.join(' and ')} · 50% chance it moves first if their moves have the same priority · not assumed.`);
+  }
   // Doubles: Healer, 30% to cure the partner's status at the end of the turn.
   const partner=battle.doubles&&(side==='player'?(battle.emptyPlayer2?undefined:battle.team[battle.active2]):(battle.emptyFoe2?undefined:battle.foes[battle.opponent2]));
   if(mon.ability==='Healer'&&partner&&partner!==mon&&partner.hp>0&&partner.status)

@@ -56,6 +56,22 @@ export function pairView(b: Battle, playerIndex: number, foeIndex: number): Batt
   return { ...b, active: playerIndex, opponent: foeIndex, emptyPlayer: false, emptyFoe: false };
 }
 
+/** Speed of each Pokémon out (Tailwind, paralysis, boosts …), as the turn order uses it. */
+export function slotSpeeds(b: Battle): { slot: Slot; speed: number }[] {
+  const slots = activeSlots(b);
+  return slots.map((s) => {
+    const other = slots.find((o) => o.side !== s.side);
+    if (!other) return { slot: s, speed: NaN };
+    const view = s.side === 'player' ? pairView(b, s.index, other.index) : pairView(b, other.index, s.index);
+    try {
+      const [ps, fs] = battleSpeeds(view);
+      return { slot: s, speed: s.side === 'player' ? ps : fs };
+    } catch {
+      return { slot: s, speed: NaN };
+    }
+  });
+}
+
 export type BoardCell = { target: Slot; best?: Damage & { name: string }; ko: string };
 export type BoardRow = { attacker: Slot; speed: number; cells: BoardCell[] };
 
