@@ -1482,6 +1482,7 @@ export function resolveTurn(
         let a = actionOf(user)!;
         const mark = events.length;
         const before = seatIds();
+        const itemsBefore = seatItems();
         const facing = opposite(user);
         if (a.outcome === 'switch' || a.outcome === 'skip' || !facing) {
           const r = facing ? hit(user, facing, a, false, true) : undefined;
@@ -1714,6 +1715,7 @@ export function resolveTurn(
         if (used === 'Wide Guard' && !failedNow(mark, user)) wideGuard.add(user.side);
         if (used === 'Quick Guard' && !failedNow(mark, user)) quickGuard.add(user.side);
         afterAction(user, mark);
+        symbiosis(itemsBefore);
         acted.add(keyOf(user));
         entries(before);
         receivers();
@@ -1734,6 +1736,26 @@ export function resolveTurn(
           if (!heir || !alive(p) || !['Receiver', 'Power of Alchemy'].includes(heir.ability) || NOT_COPIED.includes(m.ability)) continue;
           event('action', `${label(p)}'s ${heir.ability}: it takes ${label(s)}'s ${m.ability}.`);
           heir.ability = m.ability;
+        }
+      }
+      function seatItems(): Record<string, string | undefined> {
+        return Object.fromEntries(seats.map((s) => [at(s)?.id ?? keyOf(s), at(s)?.item]));
+      }
+      /**
+       * Symbiosis (expansion TrySymbiosis): when a Pokémon uses up its held item (eaten, a Gem, Weakness Policy …), the
+       * partner with Symbiosis passes it its own item at once. Not when the item was knocked off or stolen.
+       */
+      function symbiosis(itemsBefore: Record<string, string | undefined>) {
+        for (const s of seats) {
+          const m = at(s);
+          if (!m || !alive(s) || m.item || !itemsBefore[m.id] || m.previousItem !== itemsBefore[m.id]) continue;
+          const p: Seat = { side: s.side, slot: (1 - s.slot) as 0 | 1 };
+          const giver = at(p);
+          if (!giver || !alive(p) || giver.ability !== 'Symbiosis' || !giver.item || b.magicRoom) continue;
+          m.item = giver.item;
+          giver.previousItem = giver.item;
+          giver.item = '';
+          event('action', `${label(p)}'s Symbiosis: it passes its ${m.item} to ${label(s)}.`);
         }
       }
       function seatIds(): Record<string, string | undefined> {

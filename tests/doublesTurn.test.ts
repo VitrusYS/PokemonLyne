@@ -293,3 +293,13 @@ test('Flower Veil keeps a Grass-type partner from stat drops and status; Mirror 
   assert.equal(snorlax.boosts.atk, -1);
   assert.match(texts2.join(' '), /Mirror Armor reflects/);
 });
+
+test('Symbiosis passes the partner its item once the partner used its own up', () => {
+  const b = battle([mon('Machamp', 50, ['Close Combat']), mon('Pikachu', 50, ['Growl'])],
+    [mon('Snorlax', 50, ['Splash'], { item: 'Chople Berry' }), mon('Oranguru', 50, ['Splash'], { ability: 'Symbiosis', item: 'Sitrus Berry' })]);
+  const r = turn(b, act('Close Combat', ['foe', 0]), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.match(texts(r), /Oranguru's Symbiosis: it passes its Sitrus Berry to Snorlax/);
+  assert.equal(r.battle.foes[1].item, '');
+  assert.ok(['Sitrus Berry', ''].includes(r.battle.foes[0].item));
+});
