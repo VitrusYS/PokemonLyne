@@ -1190,8 +1190,19 @@ export function resolveTurn(
         const perHit = moveData?.multihit && hits > 1 ? splitHits(amount, hits) : [amount];
         event('action', `${name(side)} uses ${a.move} · ${name(target)}'s ${shield} takes ${perHit.length > 1 ? 'the first hit' : 'the hit'} and breaks: no damage${shield === 'Disguise' ? ' (Run & Bun)' : ''}.`);
         if (perHit.length > 1) {
-          if (shield === 'Ice Face') warnings.push(`${a.move}: the later hits are worked out against ${name(target)}'s Ice Face defenses; its Noice Face has lower Defense.`);
           amount = perHit.slice(1).reduce((x, y) => x + y, 0);
+          if (shield === 'Ice Face') {
+            // The later hits land on Noice Face (lower Defense): scale them by what the form change does to the damage.
+            try {
+              const iced = structuredClone(b);
+              const ice = target === 'player' ? iced.team[iced.active] : iced.foes[iced.opponent];
+              ice.species = 'Eiscue';
+              const was = damage(iced, side, a.move, a.critical).max, now = damage(b, side, a.move, a.critical).max;
+              if (was > 0 && now > 0) amount = Math.floor((amount * now) / was);
+            } catch {
+              warnings.push(`${a.move}: the later hits are worked out against ${name(target)}'s Ice Face defenses; its Noice Face has lower Defense.`);
+            }
+          }
           hits = perHit.length - 1;
         } else {
           selfKO(side, a.move, true);

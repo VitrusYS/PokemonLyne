@@ -109,3 +109,14 @@ test('Forecast: Castform takes the weather\'s type (status and hail immunity fol
   const ends = turn(battle([mon('Zigzagoon', 50, ['Growl'])], [castform()], { weather: 'Rain', effectTurns: { weather: 1 } } as Partial<Battle>), act('Growl'), act('Splash'));
   assert.equal(ends.battle.foes[0].species, 'Castform');
 });
+
+test('Ice Face vs a multi-hit physical move: the first hit breaks it, the later hits land on Noice Face\'s lower Defense', () => {
+  const b = () => battle([mon('Cloyster', 50, ['Icicle Spear'], { ability: 'Skill Link' })], [mon('Eiscue', 60, ['Splash'], { ability: 'Ice Face' })]);
+  const r = turn(b(), act('Icicle Spear'), act('Splash'));
+  assert.match(texts(r), /Ice Face takes the first hit and breaks/);
+  assert.doesNotMatch(r.warnings.join('\n'), /Ice Face defenses/);
+  // The 4 later hits equal 4 hits against Noice Face (the same move planned on Noice Face from the start), not Ice Face.
+  const noice = turn(battle([mon('Cloyster', 50, ['Icicle Spear'], { ability: 'Skill Link' })], [mon('Eiscue', 60, ['Splash'], { ability: 'Ice Face', species: 'Eiscue-Noice' })]), act('Icicle Spear'), act('Splash'));
+  const lost = (x: typeof r) => 100 - x.battle.foes[0].hp;
+  assert.ok(Math.abs(lost(r) - lost(noice) * 4 / 5) < 1.5, `${lost(r)} vs ${lost(noice)}`);
+});
