@@ -120,3 +120,24 @@ test('Ice Face vs a multi-hit physical move: the first hit breaks it, the later 
   const lost = (x: typeof r) => 100 - x.battle.foes[0].hp;
   assert.ok(Math.abs(lost(r) - lost(noice) * 4 / 5) < 1.5, `${lost(r)} vs ${lost(noice)}`);
 });
+
+test('damage shown before the turn: an unbroken Disguise / Ice Face takes the first hit; Mold Breaker and a busted Mimikyu see normal damage', async () => {
+  const { damage } = await import('../src/engine');
+  const { shieldedRow } = await import('../src/formChanges');
+  const row = (user: Mon, target: Mon, move: string) => {
+    const b = battle([user], [target]);
+    return shieldedRow(damage(b, 'player', move) as any, target, user, move);
+  };
+  const mimikyu = () => mon('Mimikyu', 50, ['Splash'], { ability: 'Disguise' });
+  const one = row(mon('Machamp', 50, ['Crunch']), mimikyu(), 'Crunch');
+  assert.equal(one.max, 0);
+  assert.match(one.note!, /Disguise takes the hit \(no damage in Run & Bun\)/);
+  const multi = row(mon('Cloyster', 50, ['Icicle Spear'], { ability: 'Skill Link' }), mimikyu(), 'Icicle Spear');
+  const plain = damage(battle([mon('Cloyster', 50, ['Icicle Spear'], { ability: 'Skill Link' })], [mimikyu()]), 'player', 'Icicle Spear') as any;
+  assert.equal(multi.max, Math.floor(plain.max * 4 / 5)); // 4 of 5 hits land
+  assert.ok(row(mon('Machamp', 50, ['Crunch'], { ability: 'Mold Breaker' }), mimikyu(), 'Crunch').max > 0);
+  assert.ok(row(mon('Machamp', 50, ['Crunch']), mon('Mimikyu-Busted', 50, ['Splash'], { ability: 'Disguise' }), 'Crunch').max > 0);
+  const eiscue = () => mon('Eiscue', 50, ['Splash'], { ability: 'Ice Face' });
+  assert.equal(row(mon('Machamp', 50, ['Close Combat']), eiscue(), 'Close Combat').max, 0);
+  assert.ok(row(mon('Alakazam', 50, ['Psychic']), eiscue(), 'Psychic').max > 0); // special: Ice Face doesn't take it
+});

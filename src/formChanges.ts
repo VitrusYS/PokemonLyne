@@ -36,16 +36,35 @@ export function battleStartSpecies(species: string, ability: string) {
  * Returns the ability that took the hit, after changing the form.
  */
 export function formTakesHit(target: Mon, attacker: Mon, category: string | undefined): string | undefined {
-  if (target.transformed || MOLD_BREAKERS.includes(attacker.ability)) return;
-  if (target.species === 'Mimikyu' && target.ability === 'Disguise') {
-    target.species = 'Mimikyu-Busted';
-    return 'Disguise';
-  }
-  if (target.species === 'Eiscue' && target.ability === 'Ice Face' && category === 'Physical') {
+  const shield = formShield(target, attacker, category);
+  if (shield === 'Disguise') target.species = 'Mimikyu-Busted';
+  if (shield === 'Ice Face') {
     target.species = 'Eiscue-Noice';
     delete target.battleStats;
-    return 'Ice Face';
   }
+  return shield;
+}
+
+/** The form that would take this hit (Disguise or Ice Face), without breaking it; for damage shown before a turn. */
+export function formShield(target: Mon, attacker: Mon, category: string | undefined): 'Disguise' | 'Ice Face' | undefined {
+  if (!target || !attacker || target.transformed || MOLD_BREAKERS.includes(attacker.ability) || !category || category === 'Status') return;
+  if (target.species === 'Mimikyu' && target.ability === 'Disguise') return 'Disguise';
+  if (target.species === 'Eiscue' && target.ability === 'Ice Face' && category === 'Physical') return 'Ice Face';
+}
+
+/**
+ * Damage shown before a turn against an unbroken Disguise / Ice Face: the first hit does nothing (Run & Bun: no
+ * damage when Disguise breaks), later hits of a multi-hit move land. Returns the row unchanged otherwise.
+ */
+export function shieldedRow<R extends { min: number; max: number; mid?: number; minPercent?: number; maxPercent?: number; hits?: number; category?: string; note?: string }>(row: R, target: Mon, attacker: Mon, move: string): R {
+  const shield = row && !('error' in row && (row as any).error) && formShield(target, attacker, row.category);
+  if (!shield || !(row.max > 0)) return row;
+  const hits = Math.max(1, row.hits ?? 1);
+  // Share of the damage the later hits deal: Triple Axel 20+40+60, Triple Kick 10+20+30, others equal hits.
+  const later = hits <= 1 ? 0 : move === 'Triple Axel' || move === 'Triple Kick' ? (hits === 2 ? 2 / 3 : 5 / 6) : (hits - 1) / hits;
+  const f = (n?: number) => (n === undefined ? n : Math.floor(n * later));
+  const note = `${shield} takes ${hits > 1 ? 'the first hit' : 'the hit'}${shield === 'Disguise' ? ' (no damage in Run & Bun)' : ''}`;
+  return { ...row, min: f(row.min)!, max: f(row.max)!, mid: f(row.mid), minPercent: (row.minPercent ?? 0) * later, maxPercent: (row.maxPercent ?? 0) * later, note: row.note ? `${note} · ${row.note}` : note, shield };
 }
 
 /** Shields Down: Meteor Form above half HP, Core Form at half or below (on entry and at the end of each turn). */
