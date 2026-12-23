@@ -303,3 +303,16 @@ test('Symbiosis passes the partner its item once the partner used its own up', (
   assert.equal(r.battle.foes[1].item, '');
   assert.ok(['Sitrus Berry', ''].includes(r.battle.foes[0].item));
 });
+
+test('Flower Shield raises the Defense of every Grass type out; Rototiller only grounded ones', () => {
+  const b = battle([mon('Venusaur', 50, ['Flower Shield']), mon('Sceptile', 50, ['Splash'])],
+    [mon('Snorlax', 50, ['Splash']), mon('Leafeon', 50, ['Splash'])]);
+  const r = turn(b, act('Flower Shield'), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  assert.doesNotMatch(texts(r), /isn't simulated/);
+  assert.deepEqual([r.battle.team[0].boosts.def, r.battle.team[1].boosts.def, r.battle.foes[0].boosts.def, r.battle.foes[1].boosts.def], [1, 1, 0, 1]);
+  const till = battle([mon('Venusaur', 50, ['Rototiller']), mon('Tropius', 50, ['Splash'])],
+    [mon('Snorlax', 50, ['Splash']), mon('Leafeon', 50, ['Splash'])]);
+  const t = turn(till, act('Rototiller'), skip(), skip(), skip());
+  assert.deepEqual([t.battle.team[0].boosts.atk, t.battle.team[1].boosts.atk, t.battle.foes[1].boosts.atk], [1, 0, 1]);
+});

@@ -140,3 +140,14 @@ test('Innards Out after a multi-hit move: the attacker loses the HP the first hi
   const total = Number(/to Pyukumuku/.test(t) && /: (\d+) HP \(/.exec(t)?.[1]);
   assert.ok(lost > 0 && lost < total, `first hit ${lost} of ${total}`);
 });
+
+test('Dancer copies a damaging dance right away: it hits back with the planned roll and spends no PP', () => {
+  const b = battle(mon('Volcarona', 50, ['Fiery Dance']), mon('Oricorio', 50, ['Air Slash'], { ability: 'Dancer' }));
+  const r = turn(b, act('Fiery Dance'), act('Air Slash'));
+  const t = texts(r);
+  assert.match(t, /Oricorio's Dancer copies Fiery Dance\.\nOricorio uses Fiery Dance/);
+  assert.doesNotMatch(t, /isn't simulated/);
+  assert.ok(r.battle.team[0].hp < 100);
+  assert.deepEqual(r.battle.foes[0].pp, [9]);
+  assert.equal(r.battle.foes[0].previousMove, 'Air Slash');
+});

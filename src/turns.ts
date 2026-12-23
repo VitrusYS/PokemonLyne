@@ -1714,8 +1714,16 @@ export function resolveTurn(
           const aimed = a.target && a.target.side !== user.side ? a.target.slot : (opposite(user)?.slot ?? 0);
           b[sideKey(otherSide(user.side))] = { ...b[sideKey(otherSide(user.side))], futureSlot: aimed };
         }
-        if ((used === 'Flower Shield' || used === 'Rototiller') && !failedNow(mark, user))
-          event('note', `${used} on the other Pokémon out isn't simulated.`);
+        if ((used === 'Flower Shield' || used === 'Rototiller') && !failedNow(mark, user)) {
+          // The move ran on the user and one Pokémon out; the other Grass types out get the boost too.
+          const boost = used === 'Flower Shield' ? { def: 1 } : { atk: 1, spa: 1 };
+          for (const s of seats) {
+            const m = at(s);
+            if (!m || !alive(s) || (s.side === user.side && s.slot === user.slot) || (targets[0] && s.side === targets[0].side && s.slot === targets[0].slot)) continue;
+            if (!(m.currentTypes ?? (pokemon(m, b.mode).types as string[])).includes('Grass') || (used === 'Rototiller' && !grounded(b, m))) continue;
+            applyBoosts(b, m, at(user)!, boost, s.side !== user.side, sideKey(s.side)).forEach((text) => event('action', `${used} · ${text}.`));
+          }
+        }
         if (used === 'Wide Guard' && !failedNow(mark, user)) wideGuard.add(user.side);
         if (used === 'Quick Guard' && !failedNow(mark, user)) quickGuard.add(user.side);
         afterAction(user, mark);
@@ -1975,7 +1983,14 @@ export function resolveTurn(
         else if (DANCE_MOVES.includes(danced)) {
           const effect = moveEffects(danced)?.category === 'Status' ? statusAction(b, dancer, danced, false, true) : undefined;
           if (effect) effect.forEach((text) => event('action', `${name(dancer)}'s Dancer copies ${danced} · ${text}.`));
-          else event('note', `${name(dancer)}'s Dancer copies ${danced} right after · its damage isn't simulated.`);
+          else if (danced === 'Petal Dance') event('note', `${name(dancer)}'s Dancer copies Petal Dance right after (no lock-in) · set its damage by hand if it matters.`);
+          else {
+            // A damaging dance (Fiery Dance, Revelation Dance, Aqua Step): it hits the dancer's user back at once,
+            // with the planned-damage roll, spending no PP.
+            event('action', `${name(dancer)}'s Dancer copies ${danced}.`);
+            const stop = act(dancer, { move: danced, outcome: rollFor(input.damageMode, dancer), critical: false, manualDamage: 0, note: '' } as TurnAction, true, true);
+            if (stop) return stop;
+          }
         }
       }
       for (const each of ['player', 'foe'] as TurnSide[]) whiteHerb(tools, each);
