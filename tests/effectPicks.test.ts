@@ -89,3 +89,14 @@ test('Tri Attack: the burn, paralysis or freeze happens only when picked', () =>
   assert.equal(par.battle.foes[0].status, 'par');
   assert.match(texts(par), /Tri Attack \(chosen; 7% chance\)/);
 });
+
+test('Moody: a note by default; the picked +2 / −1 pair happens (accuracy and evasion count in R&B)', () => {
+  const b = () => battle([mon('Snorlax', 50, ['Splash'], { ability: 'Thick Fat' })], [mon('Octillery', 50, ['Splash'], { ability: 'Moody' })]);
+  const plain = turn(b(), act('Splash'), act('Splash'));
+  assert.match(texts(plain), /Moody: one random stat \+2 and a different one −1/);
+  assert.deepEqual(plain.battle.foes[0].boosts, { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 });
+  const picked = turn(b(), act('Splash'), act('Splash', { assume: { moody: 'evasion:def' } }));
+  assert.equal(picked.battle.foes[0].evasion, 2);
+  assert.equal(picked.battle.foes[0].boosts.def, -1);
+  assert.match(texts(picked), /Moody \(chosen\)/);
+});

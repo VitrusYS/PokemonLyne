@@ -2,7 +2,7 @@ import { landFuture } from './moveExtras';
 import { type Battle, type Mon, battleSpeeds, clone, pokemon } from './engine';
 import { BINDING_SHORT_CHANCE, pct, type Assume } from './chanceOdds';
 import { fieldUnknown, grounded, residualDamage } from './battleEffects';
-import { inflict, statusBlocked } from './statusActions';
+import { applyBoosts, inflict, statusBlocked } from './statusActions';
 import { bigRoot } from './recovery';
 import { octolockDrop } from './conditionMoves';
 import { endTurnForms } from './formChanges';
@@ -103,7 +103,7 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       delete m.toxicCounter;
       delete m.sleepTurnsElapsed;
       delete m.sleepTurnsRemaining;
-    } else if (m.ability === 'Shed Skin' && picks[s]?.shedSkin && !suppressed) {
+    } else if (m.ability === 'Shed Skin' && picks[s]?.shedSkin) {
       events.push({ phase: 'timer', text: `${label(s)} · Shed Skin cures its ${CURED[m.status]} (chosen; 1 in 3 chance).` });
       m.status = '';
       delete m.toxicCounter;
@@ -228,7 +228,11 @@ export function resolveEndTurn(start: Battle, range: 'min' | 'max' = 'max', pick
       m.boosts.spe++;
       events.push({ phase: 'timer', text: `${label(s)} · Speed Boost: Speed +1 (now +${m.boosts.spe}).` });
     }
-    if (hp(s) > 0 && m.ability === 'Moody')
+    const moody = picks[s]?.moody?.split(':');
+    if (hp(s) > 0 && m.ability === 'Moody' && moody && moody[0] !== moody[1]) {
+      const texts = applyBoosts(battle, m, m, { [moody[0]]: 2, [moody[1]]: -1 }, false, s === 'player' ? 'playerSide' : 'foeSide');
+      events.push({ phase: 'timer', text: `${label(s)} · Moody (chosen): ${texts.join(' · ')}.` });
+    } else if (hp(s) > 0 && m.ability === 'Moody')
       events.push({ phase: 'note', text: `${label(s)} · Moody: one random stat +2 and a different one −1 (Attack, Defense, Sp. Atk, Sp. Def, Speed, Accuracy or Evasion in Run & Bun; 1 in 7 each, skipping stats already at the limit) · not assumed.` });
     // Harvest: a used-up berry grows back at the end of the turn, always in sun, else half the time
     // (pokeemerald-expansion ABILITY_HARVEST). It is eaten as usual once its condition is met.

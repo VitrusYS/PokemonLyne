@@ -71,6 +71,8 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   if(mon.ability==='Shed Skin'&&mon.status&&mon.hp>0)add('shedSkin','Shed Skin cures it',1/3,`Shed Skin · 1 in 3 chance to cure its status at the end of this turn · not assumed.`);
   if(mon.ability==='Harvest'&&!mon.item&&/ Berry$/.test(mon.previousItem||'')&&!['Sun','Harsh Sunshine'].includes(battle.weather)&&mon.hp>0)
     add('harvest','Berry grows back',0.5,`Harvest · 50% chance its ${mon.previousItem} grows back at the end of this turn · not assumed.`);
+  // Moody: at the end of the turn one random stat +2 and a different one −1 (R&B: accuracy and evasion too).
+  if(mon.ability==='Moody'&&mon.hp>0)rows.push({key:'moody',moody:true,info:`Moody · at the end of this turn one random stat +2 and a different one −1 (1 in 7, then 1 in 6) · not assumed.`});
   // Doubles: Healer, 30% to cure the partner's status at the end of the turn.
   const partner=battle.doubles&&(side==='player'?(battle.emptyPlayer2?undefined:battle.team[battle.active2]):(battle.emptyFoe2?undefined:battle.foes[battle.opponent2]));
   if(mon.ability==='Healer'&&partner&&partner!==mon&&partner.hp>0&&partner.status)
@@ -107,6 +109,10 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
       <span className="muted">{r.info}</span>
       {onChange && r.hits && <span className="turn-hit-choice" role="group" aria-label="Hits">{r.hits.map(n=><button key={n} type="button" aria-pressed={value.hits===n}
         title={value.hits===n?'Picked (click to undo)':`Plan ${n} hits`} onClick={()=>onChange({...value,hits:value.hits===n?undefined:n})}>{n} <b>{pct(r.odds[n])}</b></button>)}</span>}
+      {onChange && r.moody && (()=>{const [up='',down='']=(value.moody||'').split(':');
+        const set=(u,d)=>onChange({...value,moody:u||d?`${u}:${d}`:undefined});
+        const pick=(v,on,label)=><select aria-label={label} value={v} onChange={e=>on(e.target.value)}><option value="">{label}</option>{MOODY_STATS.map(([k,n])=><option key={k} value={k}>{n}</option>)}</select>;
+        return <span className="turn-moody">{pick(up,u=>set(u,down),'+2')} {pick(down,d=>set(up,d),'−1')}</span>;})()}
       {onChange && r.can && (()=>{const on=r.value!==undefined?value[r.key]===r.value:!!value[r.key];
         return <button type="button" aria-pressed={on} title={on?'Picked for this turn (click to undo)':'Pick this for the planned turn'}
         onClick={()=>onChange({...value,[r.key]:on?undefined:(r.value??true)})}>{r.label} <b>{pct(r.chance)}</b></button>;})()}
@@ -114,6 +120,7 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   </div>;
 }
 
+const MOODY_STATS=[['atk','Attack'],['def','Defense'],['spa','Sp. Atk'],['spd','Sp. Def'],['spe','Speed'],['accuracy','Accuracy'],['evasion','Evasion']];
 const STATUSES=[['','Healthy'],['psn','Poisoned'],['tox','Badly poisoned'],['brn','Burned'],['par','Paralysed'],['slp','Asleep'],['frz','Frozen']];
 const typeOf=move=>gen.moves.get(keyOf(move))?.type||'Normal';
 
