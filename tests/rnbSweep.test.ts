@@ -16,6 +16,7 @@ export const VERIFIED_TRAINERS = [
   'Youngster Joey', 'Lass Janice', 'Rich Boy Dawson', 'Bug Catcher Jose', 'Lady Sarah', 'School Kid Karen', 'Hiker Clark', 'Hiker Devan',
   'Youngster Josh', 'Youngster Tommy', 'Hiker Marc', 'Leader Roxanne',
   'Hiker Mike', 'Breeder Lydia', 'Breeder Corgi', 'Battle Girl Luna', 'Triathlete Dylan', 'Triathlete Maria', 'Breeder Isaac', 'Trainer Chelle Daycare',
+  'Picnicker Bianca', 'Kindler Hayden', 'Fisherman Dale', 'Psychic Edward', 'Guitarist Kirk', 'Battle Girl Vivian', 'Youngster Ben', 'Leader Wattson',
 ];
 const GAPS = /isn't simulated|not simulated yet|not modeled/;
 

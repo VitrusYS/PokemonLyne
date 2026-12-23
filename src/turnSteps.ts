@@ -629,6 +629,11 @@ export function afterHit(
     }
   }
   if (a.move === 'Surf' && actual > 0 && !hit.intoSubstitute) catchPrey(t, side);
+  // Plasma Fists (expansion applyplasmafists, after the hit): Normal moves are Electric for the rest of the turn, as Ion Deluge.
+  if (a.move === 'Plasma Fists' && (actual > 0 || hit.intoSubstitute) && !b.ionDeluge) {
+    b.ionDeluge = true;
+    event('action', 'Plasma Fists: Normal-type moves become Electric type for the rest of the turn.');
+  }
   // A Fire move, or Scald / Steam Eruption / Scorching Sands (Gen 6+), thaws a frozen target (expansion MOVEEND_DEFROST).
   if ((actual > 0 || hit.intoSubstitute) && mon(target).status === 'frz' && hp(target) > 0 &&
     (hit.moveType === 'Fire' || ['Scald', 'Steam Eruption', 'Scorching Sands', 'Sandsear Storm'].includes(a.move))) {
