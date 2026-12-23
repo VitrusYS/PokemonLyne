@@ -88,3 +88,21 @@ test('Rose & Deandre / Rival on the bridge: Lightning Rod draws your Electric mo
   const m = turn(s.battle, act('Thunderbolt', ['foe', 1]), skip(), skip(), skip());
   assert.equal(m.battle.foes[0].boosts.spa, 1);
 });
+
+test('Rival on the bridge (Swampert): Gyarados’s Intimidate hits both leads; Mega Swampert’s Swift Swim in rain; Earthquake skips Flying Gyarados', () => {
+  const s = start([own('Snorlax', 66), own('Machamp', 66)], foesOf('Trainer Rival Bridge Swampert', [0, 1]), 'winona:route119:trainerrivalbridgeswampert:double');
+  assert.deepEqual([s.battle.team[0].boosts.atk, s.battle.team[1].boosts.atk], [-1, -1]);
+  const r = turn(s.battle, skip(), skip(), act('Earthquake'), skip());
+  assert.match(texts(r), /Order: Swampert-Mega \(\d+\)/);
+  assert.match(texts(r), /Earthquake doesn't affect Gyarados/);
+});
+
+test('Mel & Paul: Nidoking’s Thrash picks a random opponent (noted) and locks it in; Dragonair’s Heal Bell cures its partner', () => {
+  const b = start([own('Snorlax', 40), own('Machamp', 40), own('Pikachu', 40)], foesOf('Young Couple Mel And Paul', [0, 2, 1]), 'winona:route109:youngcouplemelandpaul:double').battle;
+  const r = turn(b, skip(), skip(), act('Thrash', ['player', 0]), skip());
+  assert.match(texts(r), /Thrash hits a random opponent \(50% each\)/);
+  assert.ok(r.battle.foes[0].rampage);
+  b.foes[0].status = 'par';
+  const bell = turn(b, skip(), skip(), skip(), act('Heal Bell'));
+  assert.equal(bell.battle.foes[0].status, '');
+});
