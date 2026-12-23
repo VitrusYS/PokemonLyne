@@ -1,0 +1,49 @@
+// Chance rule: a move's added effect and its flinch chance are never assumed; the player can pick them.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeMon, type Battle, type Mon } from '../src/engine';
+import { resolveTurn, type TurnAction } from '../src/turns';
+import { addedEffectOdds, flinchOdds } from '../src/effectOdds';
+
+const act = (move: string, extra: Partial<TurnAction> = {}): TurnAction => ({ move, outcome: 'max', critical: false, manualDamage: 0, note: '', ...extra } as TurnAction);
+const mon = (species: string, level: number, moves: string[], extra: Record<string, unknown> = {}) =>
+  makeMon(species, 'rnb', { level, moves, pp: moves.map(() => 10), ...extra });
+const battle = (team: Mon[], foes: Mon[]): Battle => ({
+  mode: 'rnb', turn: 1, team, foes, box: [], active: 0, opponent: 0, weather: '', terrain: '', doubles: false,
+  trickRoom: false, gravity: false, playerSide: {}, foeSide: {},
+} as unknown as Battle);
+const turn = (b: Battle, p: TurnAction, f: TurnAction) => {
+  const r = resolveTurn(b, { player: p, foe: f, first: 'auto', remaining: {} });
+  assert.equal(r.error, undefined, r.error);
+  return r;
+};
+const texts = (r: { events: { text: string }[] }) => r.events.map((e) => e.text).join('\n');
+
+test('odds: Scald 30% burn, Crunch 20% Defense drop, Rock Slide 30% flinch; Serene Grace doubles; Shield Dust, Inner Focus and Sheer Force remove them', () => {
+  const b = battle([], []);
+  const foe = (extra = {}) => mon('Snorlax', 50, ['Splash'], extra);
+  assert.deepEqual(addedEffectOdds(b, mon('Milotic', 50, ['Scald']), foe(), 'Scald'), { chance: 0.3, what: 'Snorlax gets burned' });
+  assert.equal(addedEffectOdds(b, mon('Milotic', 50, ['Scald']), foe({ status: 'par' }), 'Scald'), undefined);
+  assert.equal(addedEffectOdds(b, mon('Milotic', 50, ['Scald']), foe({ ability: 'Shield Dust' }), 'Scald'), undefined);
+  assert.equal(addedEffectOdds(b, mon('Milotic', 50, ['Scald'], { ability: 'Sheer Force' }), foe(), 'Scald'), undefined);
+  assert.equal(addedEffectOdds(b, mon('Togekiss', 50, ['Air Slash'], { ability: 'Serene Grace' }), foe(), 'Air Slash'), undefined); // flinch only
+  assert.deepEqual(flinchOdds(b, mon('Togekiss', 50, ['Air Slash'], { ability: 'Serene Grace' }), foe(), 'Air Slash'), { chance: 0.6, what: 'Snorlax flinches' });
+  assert.match(addedEffectOdds(b, mon('Mightyena', 50, ['Crunch']), foe(), 'Crunch')!.what, /Snorlax's DEF -1/);
+  assert.equal(flinchOdds(b, mon('Golem', 50, ['Rock Slide']), foe({ ability: 'Inner Focus' }), 'Rock Slide'), undefined);
+  assert.deepEqual(flinchOdds(b, mon('Golem', 50, ['Earthquake'], { item: "King's Rock" }), foe(), 'Earthquake'), { chance: 0.1, what: "Snorlax flinches (King's Rock)" });
+});
+
+test('planned turn: the burn and the flinch happen only when picked', () => {
+  const b = () => battle([mon('Milotic', 50, ['Scald'])], [mon('Snorlax', 50, ['Body Slam'])]);
+  const plain = turn(b(), act('Scald'), act('Body Slam'));
+  assert.match(texts(plain), /30% chance Snorlax gets burned · not assumed/);
+  assert.equal(plain.battle.foes[0].status, '');
+  const burned = turn(b(), act('Scald', { assume: { effect: true } }), act('Body Slam'));
+  assert.match(texts(burned), /Snorlax gets burned: chosen \(30% chance\)/);
+  assert.equal(burned.battle.foes[0].status, 'brn');
+  const slide = () => battle([mon('Aerodactyl', 50, ['Rock Slide'])], [mon('Snorlax', 50, ['Body Slam'])]);
+  const flinched = turn(slide(), act('Rock Slide', { assume: { flinch: true } }), act('Body Slam'));
+  assert.match(texts(flinched), /Snorlax flinches \(chosen; 30% chance\)/);
+  assert.equal(flinched.battle.team[0].hp, 100);
+  assert.ok(turn(slide(), act('Rock Slide'), act('Body Slam')).battle.team[0].hp < 100);
+});

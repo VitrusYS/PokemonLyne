@@ -481,12 +481,18 @@ export function afterHit(
       else if (chance >= 100) {
         flinched.add(target);
         event('action', `${name(target)} flinches.`);
+      } else if (a.assume?.flinch) {
+        flinched.add(target);
+        event('action', `${name(target)} flinches (chosen; ${chance}% chance).`);
       } else event('note', `${chance}% chance ${name(target)} flinches · not assumed.`);
     }
     // Stench: 10% flinch on damaging moves (Serene Grace doesn't double it); Gen 8: not on a move that can already flinch.
     if (source.ability === 'Stench' && data?.category !== 'Status') {
       const blocker = (['Inner Focus', 'Shield Dust'].includes(mon(target).ability) && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
-      if (!blocker && !flinch) event('note', `10% chance ${name(target)} flinches (Stench) · not assumed.`);
+      if (!blocker && !flinch && a.assume?.flinch) {
+        flinched.add(target);
+        event('action', `${name(target)} flinches (Stench; chosen, 10% chance).`);
+      } else if (!blocker && !flinch) event('note', `10% chance ${name(target)} flinches (Stench) · not assumed.`);
     }
     // King's Rock / Razor Fang: 10% per hit (20% with Serene Grace); Gen 8: not with Stench or on a move that can
     // already flinch.
@@ -495,7 +501,10 @@ export function afterHit(
       const blocker = (['Inner Focus', 'Shield Dust'].includes(mon(target).ability) && !breaks) || (mon(target).item === 'Covert Cloak' && holdsItem(target));
       const per = KINGS_ROCK_CHANCE * (source.ability === 'Serene Grace' ? 2 : 1);
       const chance = 1 - (1 - per) ** landed;
-      if (!blocker) event('note', `${pct(chance)} chance ${name(target)} flinches (${rock}${landed > 1 ? `, ${landed} hits` : ''}) · not assumed.`);
+      if (!blocker && a.assume?.flinch) {
+        flinched.add(target);
+        event('action', `${name(target)} flinches (${rock}; chosen, ${pct(chance)} chance).`);
+      } else if (!blocker) event('note', `${pct(chance)} chance ${name(target)} flinches (${rock}${landed > 1 ? `, ${landed} hits` : ''}) · not assumed.`);
     }
   }
   // Fell Stinger: +3 Attack when it knocks the target out (expansion, Gen 7+), not through a substitute.
@@ -530,7 +539,8 @@ export function afterHit(
         if (!what) continue;
         // A status the target can't get (already statused, type or ability immunity) isn't a chance at all.
         if (sec.status && !onSelf && statusBlocked(b, source, mon(target), sec.status, a.move)) continue;
-        if (chance < 100) { event('note', `${chance}% chance ${what} · not assumed.`); continue; }
+        if (chance < 100 && !a.assume?.effect) { event('note', `${chance}% chance ${what} · not assumed.`); continue; }
+        if (chance < 100) event('note', `${what}: chosen (${chance}% chance).`);
         if (sec.status) {
           const why = statusBlocked(b, source, mon(target), sec.status, a.move);
           if (!why) event('action', inflict(mon(target), sec.status, source, b) + '.');

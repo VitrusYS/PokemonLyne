@@ -7,6 +7,7 @@ import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
 import {hitOdds} from '../accuracy';
+import {addedEffectOdds,flinchOdds} from '../effectOdds';
 import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,RAMPAGE_END_CHANCE,critOdds,movesFirstOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {hitChoices,hitCountOdds,TRIPLE_KICKS} from '../moveExtras';
@@ -59,6 +60,11 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   // Accuracy: a hit is planned; a miss is the player's pick.
   const aim=move&&target&&hitOdds(battle,mon,target,move);
   if(aim)add('miss','Misses',1-aim.chance,`${move} · ${pct(aim.chance)} chance to hit${aim.why?` (${aim.why})`:''} · a hit is planned.`);
+  // The move's added effect and flinch chance: never assumed, the player can pick them.
+  const added=move&&target&&addedEffectOdds(battle,mon,target,move);
+  if(added)add('effect',added.what,added.chance,`${move} · ${pct(added.chance)} chance ${added.what} · not assumed.`);
+  const flinch=move&&target&&flinchOdds(battle,mon,target,move);
+  if(flinch)add('flinch','Flinches',flinch.chance,`${move} · ${pct(flinch.chance)} chance ${flinch.what} if it moves first · not assumed.`);
   // The target's Focus Band: 10% chance to hang on with 1 HP after a hit that would knock it out.
   if(move&&target&&target.item==='Focus Band'&&target.ability!=='Klutz'&&!target.itemSuppressed&&!battle.magicRoom&&gen.moves.get(keyOf(move))?.category!=='Status')
     add('focusBand','Focus Band holds',FOCUS_BAND_CHANCE,`${target.nickname||target.species}'s Focus Band · ${pct(FOCUS_BAND_CHANCE)} chance it hangs on with 1 HP if ${move} would knock it out.`);
