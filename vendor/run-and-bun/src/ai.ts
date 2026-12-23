@@ -1076,7 +1076,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
 
             // Pokémon Lyne: a damaging move that can't hurt the target (type or ability immunity) is a useless move
             // (AI Document 1.07 "basic function to check if a move is useless"; expansion AI_CheckBadMove −20).
-            if (!moveIsStatus && !anyValidDamageRolls && !isNamed(moveName, "Counter", "Mirror Coat", "Metal Burst", "Bide", "(No Move)")) {
+            if (!moveIsStatus && !anyValidDamageRolls && !isNamed(moveName, "Counter", "Mirror Coat", "Metal Burst", "Bide", "(No Move)", "Fissure", "Guillotine", "Horn Drill", "Sheer Cold")) {
                 moveStringsToAdd.push({ move: moveName, score: -20, rate: 1 });
             }
 

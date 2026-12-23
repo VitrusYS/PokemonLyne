@@ -433,6 +433,8 @@ export type Damage = {
  * `order`: whether the attacker acts before ('first') or after ('last') the target this turn, when a
  * planned turn knows it (Payback, Bolt Beak, Fishious Rend, Analytic); otherwise the calculator guesses from Speed.
  */
+/** One-hit KO moves. */
+export const OHKO_MOVES = ['Fissure', 'Guillotine', 'Horn Drill', 'Sheer Cold'];
 export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit = false, order?: 'first' | 'last'): Damage {
   const empty: Damage = {
     move: moveName,
@@ -582,6 +584,28 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       rolls = Array.from({ length: 101 }, (_, r) => Math.floor((a.level * (r + 50)) / 100));
       [min, max] = [rolls[0], rolls[100]];
     }
+    // One-hit KO moves (expansion Cmd_tryKO, Gen 7+): no effect on a higher-level target, through Sturdy (Mold Breaker
+    // ignores it), Sheer Cold on Ice types, or a type / Levitate / Air Balloon immunity; otherwise the hit takes all the
+    // target's HP. Accuracy (30% + the level difference) isn't simulated: a planned turn assumes the hit, a miss is a pick.
+    let ohkoNote = '';
+    if (b.mode === 'rnb' && OHKO_MOVES.includes(resolved.name)) {
+      const types = d.types as string[];
+      const chart = gen.types.get(standard.toID(resolved.type) as any)?.effectiveness as Record<string, number> | undefined;
+      const breaks = ['Mold Breaker', 'Teravolt', 'Turboblaze'].includes(a.ability as string);
+      const why =
+        types.some((t) => chart?.[t] === 0) ? 'it doesn\'t affect the target'
+        : resolved.name === 'Sheer Cold' && types.includes('Ice') ? 'Ice types aren\'t affected by Sheer Cold'
+        : resolved.type === 'Ground' && ((d.ability === 'Levitate' && !breaks) || (target.item === 'Air Balloon' && !target.itemSuppressed)) ? 'the target isn\'t on the ground'
+        : d.level > a.level ? 'the target is a higher level'
+        : d.ability === 'Sturdy' && !breaks ? 'Sturdy stops one-hit KO moves'
+        : '';
+      if (why) return { ...empty, type: resolved.type, category: resolved.category, hits: 1, note: `${resolved.name} has no effect: ${why}.` };
+      min = max = d.originalCurHP;
+      rolls = [max];
+      weighted = undefined;
+      mid = max;
+      ohkoNote = `${resolved.name} knocks the target out if it hits (${Math.min(100, 30 + a.level - d.level)}% chance to hit) · planned as a hit.`;
+    }
     if (mid === undefined) mid = rolls.length ? middle(rolls) : Math.floor((min + max) / 2);
     const rollOdds: [number, number][] = weighted
       ? [...weighted].sort((x, y) => x[0] - y[0])
@@ -591,11 +615,11 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
     let ko = '';
     try {
       // The calculator's KO chance doesn't include the extra multiplier.
-      if (extra.factor === 1 && !psywave) ko = result.kochance().text || '';
+      if (extra.factor === 1 && !psywave && !ohkoNote) ko = result.kochance().text || '';
     } catch {}
     let description = '';
     try {
-      description = psywave ? `Psywave: ${min}–${max} damage (random 50–150% of the user's level).` : result.desc();
+      description = psywave ? `Psywave: ${min}–${max} damage (random 50–150% of the user's level).` : ohkoNote || result.desc();
     } catch {
       description = `${resolved.name}: ${min}–${max} damage.`;
     }
@@ -616,6 +640,7 @@ export function damage(b: Battle, side: 'player' | 'foe', moveName: string, crit
       note:
         [
           hits > 1 ? `${hits} hits, assuming all connect. Range bars show total damage bounds, not outcome probabilities.` : '',
+          ohkoNote,
           extra.reasons.length ? `${extra.reasons.join(' · ')}.` : '',
         ].filter(Boolean).join(' ') || undefined,
     };

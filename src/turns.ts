@@ -28,6 +28,7 @@ import { benchOf, forcesSwitch, selfSwitches, switchMoveWorked } from './switchM
 import { endBond, escapeBlocked, faintMoveFailed, trappingAbility } from './faintMoves';
 import { neutralizingGas, pokemonOut } from './entryAbilities';
 import { forecast, formTakesHit } from './formChanges';
+import { OHKO_MOVES } from './engine';
 import { grounded } from './battleEffects';
 import {
   battleSpeeds,
@@ -1078,6 +1079,15 @@ export function resolveTurn(
         if (r.error) return fail(r.error);
         moveType = r.type;
         category = r.category;
+        // One-hit KO moves: no effect (higher level, Sturdy, immunity) ends the move; a hit is planned, its accuracy noted.
+        if (OHKO_MOVES.includes(a.move) && a.outcome !== 'manual' && !r.error) {
+          if (!r.max && r.note) {
+            event('action', `${name(side)} uses ${a.move} · it ${r.note.replace(/^.*? has no effect: /, 'has no effect: ')}`);
+            if (!/Sturdy/.test(r.note)) failed[K(side)] = true;
+            return;
+          }
+          if (r.note) event('note', r.note.replace(/^.*?(knocks the target out)/, `${a.move} $1`));
+        }
         if (r.category === 'Status' && aimsAtFoe(a.move) && absorbMove(tools, side, a.move, r.type)) return;
         if (r.category === 'Status') {
           const effect = a.move === 'Acupressure' ? acupressure(b, side, a.raisedStat) : statusAction(b, side, a.move, false, side !== first);
