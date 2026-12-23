@@ -86,3 +86,31 @@ test('Neutralizing Gas: a Pokémon that switches in while it is out gets no swit
   assert.equal(r.battle.foes[0].boosts.atk ?? 0, 0);
   assert.equal(r.battle.team[1].gasAbility, 'Intimidate');
 });
+
+test('Neutralizing Gas leaving: the returning weather (and Intimidate/Download) abilities activate again (expansion NeutralizingGasExits)', () => {
+  const rain = battle([mon('Pelipper', 50, ['Hurricane'], { ability: 'Drizzle' })],
+    [mon('Weezing', 5, ['Splash'], { ability: 'Neutralizing Gas' }), mon('Snorlax', 50, ['Rest'])]);
+  const start = startOfBattle(rain).battle;
+  assert.equal(start.weather, '');
+  const r = turn(start, act('Hurricane'), act('Splash'));
+  assert.equal(r.battle.foes[0].hp, 0);
+  assert.equal(r.battle.weather, 'Rain');
+  assert.match(texts(r), /Pelipper · Drizzle/);
+});
+
+test('Doubles: when the Neutralizing Gas faints, a returning Intimidate lowers the foe still out', async () => {
+  const { withDefaultLeads } = await import('../src/doubles');
+  const b = withDefaultLeads(battle(
+    [mon('Machamp', 80, ['Close Combat']), mon('Gyarados', 50, ['Splash'], { ability: 'Intimidate' })],
+    [mon('Weezing', 5, ['Splash'], { ability: 'Neutralizing Gas' }), mon('Snorlax', 50, ['Rest'])],
+    { doubles: true } as Partial<Battle>,
+  ));
+  const s = startOfBattle(b).battle;
+  assert.equal(s.foes[1].boosts.atk ?? 0, 0);
+  const skip = { move: '', outcome: 'skip', critical: false, manualDamage: 0, note: '' } as TurnAction;
+  const r = resolveTurn(s, { player: act('Close Combat', { target: { side: 'foe', slot: 0 } } as Partial<TurnAction>), player2: skip, foe: act('Splash'), foe2: skip, first: 'auto', remaining: {} } as never);
+  assert.equal(r.error, undefined, r.error);
+  assert.equal(r.battle.foes[0].hp, 0);
+  assert.equal(r.battle.foes[1].boosts.atk, -1);
+  assert.match(texts(r), /Gyarados's Intimidate: Snorlax's Attack -1/);
+});

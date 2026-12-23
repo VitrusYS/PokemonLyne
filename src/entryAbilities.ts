@@ -6,10 +6,12 @@ import { breakScreens } from './fieldMoves';
 import { transformAction } from './transform';
 import { applyBoosts } from './statusActions';
 import { adrenalineOrb } from './heldItems';
+import { entryFieldAbility } from './turnSteps';
 import { checkDownload, checkIntimidate } from '../vendor/run-and-bun/src/mechanics/util';
 
 type Side = 'player' | 'foe';
 const name = (m: Mon) => m.nickname || m.species;
+
 /** Stands in for a suppressed ability (an empty one would fall back to the species' default). */
 const GASSED = '(No Ability)';
 
@@ -61,7 +63,23 @@ export function neutralizingGas(b: Battle, out: Mon[], say: (text: string) => vo
   const returning = back.filter((m) => out.includes(m));
   if (returning.length) {
     say(`The Neutralizing Gas is gone: ${returning.map((m) => `${name(m)}'s ${m.ability}`).join(', ')} work${returning.length > 1 ? '' : 's'} again`);
-    const entry = returning.filter((m) => ['Intimidate', 'Download', 'Trace', 'Drizzle', 'Drought', 'Sand Stream', 'Snow Warning', 'Electric Surge', 'Psychic Surge', 'Grassy Surge', 'Misty Surge', 'Screen Cleaner', 'Imposter'].includes(m.ability));
+    // Their switch-in abilities activate again, battler by battler (expansion BattleScript_NeutralizingGasExits:
+    // switchinabilities for every battler): Intimidate, Download, weather and terrain here.
+    for (const m of out.filter((x) => returning.includes(x))) {
+      const side: Side = b.team.includes(m) ? 'player' : 'foe';
+      const key = side === 'player' ? 'active' : 'opponent', key2 = side === 'player' ? 'active2' : 'opponent2';
+      const second = b.doubles && (side === 'player' ? b.team : b.foes)[b[key2] ?? -1] === m;
+      const view = (second ? { ...b, [key]: b[key2], [key2]: b[key] } : b) as Battle;
+      const field = entryFieldAbility(view, m.ability, m.item);
+      if (field) say(`${name(m)} · ${field.replace(/\.$/, '')}`);
+      leadStatAbility(view, side, say);
+      if (second) {
+        b.weather = view.weather;
+        b.terrain = view.terrain;
+        b.effectTurns = view.effectTurns;
+      }
+    }
+    const entry = returning.filter((m) => ['Trace', 'Screen Cleaner', 'Imposter'].includes(m.ability));
     if (entry.length) say(`${entry.map((m) => `${name(m)}'s ${m.ability}`).join(', ')} activate${entry.length > 1 ? '' : 's'} again · not simulated`);
   }
 }
