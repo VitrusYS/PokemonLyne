@@ -163,7 +163,7 @@ export function turnOrder(b: Battle, input: TurnInput, tools: TurnTools): { firs
           : 'foe';
     event(
       'order',
-      `${name(first)} moves first · ${priorities.player !== priorities.foe ? `${input[first].move} priority ${priorities[first] >= 0 ? '+' : ''}${priorities[first]} (${priorities.player} vs ${priorities.foe})` : `${b.trickRoom ? 'Trick Room, ' : ''}speed ${ps} vs ${fs}`}.`,
+      `${name(first)} moves first · ${priorities.player !== priorities.foe ? `${input[first].move} priority ${priorities[first] >= 0 ? '+' : ''}${priorities[first]} (${priorities[first]} vs ${priorities[first === 'player' ? 'foe' : 'player']})` : `${b.trickRoom ? 'Trick Room, ' : ''}speed ${first === 'player' ? ps : fs} vs ${first === 'player' ? fs : ps}`}.`,
     );
   }
   for (const s of sides)
