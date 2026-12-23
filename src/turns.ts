@@ -265,7 +265,7 @@ export function validateTurnInput(input: any): input is TurnInput {
       (a.protect === undefined || ['works', 'fails'].includes(a.protect)) &&
       (a.assume === undefined ||
         (typeof a.assume === 'object' && a.assume !== null && !Array.isArray(a.assume) &&
-          Object.entries(a.assume).every(([k, v]) => (k === 'hits' ? Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 : k === 'contact' ? typeof v === 'string' && /^(attacker|defender):(par|brn|psn|slp|attract)$/.test(v) : k === 'triAttack' ? typeof v === 'string' && /^(brn|par|frz)$/.test(v) : k === 'moody' ? typeof v === 'string' && /^(atk|def|spa|spd|spe|accuracy|evasion):(atk|def|spa|spd|spe|accuracy|evasion)$/.test(v) : (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean')))) &&
+          Object.entries(a.assume).every(([k, v]) => (k === 'hits' ? Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 5 : k === 'contact' ? typeof v === 'string' && /^(attacker|defender):(par|brn|psn|slp|attract)$/.test(v) : k === 'triAttack' ? typeof v === 'string' && /^(brn|par|frz)$/.test(v) : k === 'metronome' ? typeof v === 'string' && v.length < 40 : k === 'moody' ? typeof v === 'string' && /^(atk|def|spa|spd|spe|accuracy|evasion):(atk|def|spa|spd|spe|accuracy|evasion)$/.test(v) : (ASSUME_KEYS as readonly string[]).includes(k) && typeof v === 'boolean')))) &&
       Number.isInteger(a.manualDamage) &&
       a.manualDamage >= 0 &&
       a.manualDamage <= 10000 &&
@@ -808,7 +808,7 @@ export function resolveTurn(
         event('action', `${name(side)} uses Sleep Talk · calls ${a.calledMove} (1 in ${callable.length}).`);
         a = { ...a, move: a.calledMove, calledMove: undefined };
       }
-      const call = resolveCall(b, side, a.move, a.calledMove, ownPrevious);
+      const call = resolveCall(b, side, a.move, a.calledMove ?? (a.move === 'Metronome' ? a.assume?.metronome : undefined), ownPrevious);
       if (call) {
         event(call.kind, `${name(side)} uses ${a.move} · ${call.text}.`);
         if (!call.called) return;

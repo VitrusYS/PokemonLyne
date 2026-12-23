@@ -100,3 +100,14 @@ test('Moody: a note by default; the picked +2 / −1 pair happens (accuracy and 
   assert.equal(picked.battle.foes[0].boosts.def, -1);
   assert.match(texts(picked), /Moody \(chosen\)/);
 });
+
+test('Metronome: a random move is never assumed; the move the player names is planned', () => {
+  const b = () => battle([mon('Clefairy', 50, ['Metronome'])], [mon('Snorlax', 50, ['Splash'], { ability: 'Thick Fat' })]);
+  const plain = turn(b(), act('Metronome'), act('Splash'));
+  assert.match(texts(plain), /it calls a random move · not assumed/);
+  const named = turn(b(), act('Metronome', { assume: { metronome: 'Flamethrower' } }), act('Splash'));
+  assert.match(texts(named), /calls Flamethrower/);
+  assert.ok(named.battle.foes[0].hp < 100);
+  const typing = turn(b(), act('Metronome', { assume: { metronome: 'Flameth' } }), act('Splash'));
+  assert.match(texts(typing), /random move · not assumed/);
+});

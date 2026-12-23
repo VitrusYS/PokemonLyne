@@ -11,6 +11,7 @@ import {addedEffectOdds,flinchOdds} from '../effectOdds';
 import {contactOptions,contactWhat} from '../statusActions';
 import {makesContact} from '../turnSteps';
 import {slotSpeeds} from '../doubles';
+import {metronomeCalls} from '../callMoves';
 import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,RAMPAGE_END_CHANCE,critOdds,movesFirstOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {hitChoices,hitCountOdds,TRIPLE_KICKS} from '../moveExtras';
@@ -72,6 +73,8 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   if(mon.ability==='Shed Skin'&&mon.status&&mon.hp>0)add('shedSkin','Shed Skin cures it',1/3,`Shed Skin · 1 in 3 chance to cure its status at the end of this turn · not assumed.`);
   if(mon.ability==='Harvest'&&!mon.item&&/ Berry$/.test(mon.previousItem||'')&&!['Sun','Harsh Sunshine'].includes(battle.weather)&&mon.hp>0)
     add('harvest','Berry grows back',0.5,`Harvest · 50% chance its ${mon.previousItem} grows back at the end of this turn · not assumed.`);
+  // Metronome: any move it can call, at random; the player can name one to plan the turn with.
+  if(move==='Metronome')rows.push({key:'metronome',metronome:true,info:`Metronome calls a random move · not assumed${value.metronome?` · planned: ${value.metronome}`:''}.`});
   // Moody: at the end of the turn one random stat +2 and a different one −1 (R&B: accuracy and evasion too).
   if(mon.ability==='Moody'&&mon.hp>0)rows.push({key:'moody',moody:true,info:`Moody · at the end of this turn one random stat +2 and a different one −1 (1 in 7, then 1 in 6) · not assumed.`});
   // Doubles: a Speed tie with another Pokémon out is random; the player can let this one win it.
@@ -116,6 +119,9 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
       <span className="muted">{r.info}</span>
       {onChange && r.hits && <span className="turn-hit-choice" role="group" aria-label="Hits">{r.hits.map(n=><button key={n} type="button" aria-pressed={value.hits===n}
         title={value.hits===n?'Picked (click to undo)':`Plan ${n} hits`} onClick={()=>onChange({...value,hits:value.hits===n?undefined:n})}>{n} <b>{pct(r.odds[n])}</b></button>)}</span>}
+      {onChange && r.metronome && <input className="turn-metronome" list="lyne-metronome" aria-label="Move Metronome calls" placeholder="Called move" value={value.metronome||''}
+        onChange={e=>{const v=e.target.value;onChange({...value,metronome:v||undefined});}}/>}
+      {r.metronome && <datalist id="lyne-metronome">{METRONOME_MOVES.map(m=><option key={m} value={m}/>)}</datalist>}
       {onChange && r.moody && (()=>{const [up='',down='']=(value.moody||'').split(':');
         const set=(u,d)=>onChange({...value,moody:u||d?`${u}:${d}`:undefined});
         const pick=(v,on,label)=><select aria-label={label} value={v} onChange={e=>on(e.target.value)}><option value="">{label}</option>{MOODY_STATS.map(([k,n])=><option key={k} value={k}>{n}</option>)}</select>;
@@ -127,6 +133,7 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   </div>;
 }
 
+const METRONOME_MOVES=(choices.moves||[]).filter(m=>metronomeCalls(m));
 const MOODY_STATS=[['atk','Attack'],['def','Defense'],['spa','Sp. Atk'],['spd','Sp. Def'],['spe','Speed'],['accuracy','Accuracy'],['evasion','Evasion']];
 const STATUSES=[['','Healthy'],['psn','Poisoned'],['tox','Badly poisoned'],['brn','Burned'],['par','Paralysed'],['slp','Asleep'],['frz','Frozen']];
 const typeOf=move=>gen.moves.get(keyOf(move))?.type||'Normal';

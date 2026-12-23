@@ -167,7 +167,7 @@ function planDoublesTurn(battle,actions,crit,mode) {
   const options=seats.map(s=>{
     const pick=actions[s.key];
     const assume=actions.assume?.[s.key];
-    const cleanAssume=assume&&Object.fromEntries(Object.entries(assume).filter(([k,v])=>v===true||(k==='hits'&&Number.isInteger(v))||(['contact','triAttack'].includes(k)&&typeof v==='string')||(k==='moody'&&/^[a-z]+:[a-z]+$/.test(v)&&v.split(':')[0]!==v.split(':')[1])));
+    const cleanAssume=assume&&Object.fromEntries(Object.entries(assume).filter(([k,v])=>v===true||(k==='hits'&&Number.isInteger(v))||(['contact','triAttack','metronome'].includes(k)&&typeof v==='string'&&!!v)||(k==='moody'&&/^[a-z]+:[a-z]+$/.test(v)&&v.split(':')[0]!==v.split(':')[1])));
     return actionChoices({...s.view,liveInfo:undefined},s.side,pick,crit,mode).slice(0,4).map(a=>({
       ...a,...(pick.target?{target:pick.target}:{}),...(cleanAssume&&Object.keys(cleanAssume).length&&a.outcome!=='switch'?{assume:cleanAssume}:{}),
     }));
@@ -200,7 +200,7 @@ export function planTurn(battle,actions,crit,mode) {
   const wild=battle.liveInfo?.battleType==='wild';
   const clean={...battle,liveInfo:wild?{session:'',sequence:0,phase:'',battleType:'wild',unknown:[],warnings:[]}:undefined};
   // Chance outcomes the player picked (wake, thaw, self-hit …) go with each side's action.
-  const withAssume=(list,side)=>{const a=actions.assume?.[side];const clean=a&&Object.fromEntries(Object.entries(a).filter(([k,v])=>v===true||(k==='hits'&&Number.isInteger(v))||(['contact','triAttack'].includes(k)&&typeof v==='string')||(k==='moody'&&/^[a-z]+:[a-z]+$/.test(v)&&v.split(':')[0]!==v.split(':')[1])));
+  const withAssume=(list,side)=>{const a=actions.assume?.[side];const clean=a&&Object.fromEntries(Object.entries(a).filter(([k,v])=>v===true||(k==='hits'&&Number.isInteger(v))||(['contact','triAttack','metronome'].includes(k)&&typeof v==='string'&&!!v)||(k==='moody'&&/^[a-z]+:[a-z]+$/.test(v)&&v.split(':')[0]!==v.split(':')[1])));
     return clean&&Object.keys(clean).length?list.map(x=>x.outcome==='switch'?x:{...x,assume:clean}):list;};
   for (const player of withAssume(actionOptions(clean,'player',actions.player,crit,mode),'player')) {
     for (const foe of withAssume(actionOptions(clean,'foe',actions.foe,crit,mode),'foe')) {
