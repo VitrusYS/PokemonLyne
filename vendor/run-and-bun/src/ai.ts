@@ -1447,7 +1447,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                 }
             }
 
-            // Fling, Role Play, doubles weakness policy, magnitude, eq is just for doubles, so leave it for now
+            // Fling, Role Play and the doubles Weakness Policy plans aim at the AI's own partner: Lyne scores them in src/aiDoubles.ts (partnerScore); Earthquake / Magnitude below
 
             // Imprison
             // One move in common +9, else -20

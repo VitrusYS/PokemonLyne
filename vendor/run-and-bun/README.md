@@ -21,3 +21,5 @@ Local AI adaptation (2026-12-23), checked against Run & Bun's AI Document (1.07)
 Local AI adaptation (2026-12-23): a damaging move that can't hurt the target (type or ability immunity; not Counter, Mirror Coat, Metal Burst, Bide or the one-hit KO moves, whose damage the model doesn't know) scores −20 as a useless move, so the hard-switch check ("only ineffective moves") can see it.
 
 Local adaptation (2026-12-23): Triple Axel / Triple Kick keep a hit count passed in `hits` (1–3; each hit checks accuracy and the move stops at the first miss), and Triple Kick's 3-hit total uses 20 per hit (10 + 20 + 30), not 30 (move.ts, gen789.ts).
+
+Local note (2026-12-23): moves the AI aims at its own partner in doubles (Fling, Role Play, the Weakness Policy priority plans) are scored outside the model, in src/aiDoubles.ts `partnerScore`; only a comment in ai.ts changed.
