@@ -1979,8 +1979,16 @@ export function resolveTurn(
       const residualOrder = [...seats].filter((s) => at(s) && alive(s)).sort((x, y) => (speed.get(keyOf(y)) ?? 0) - (speed.get(keyOf(x)) ?? 0));
       for (const s of residualOrder) {
         const p: Seat = { side: s.side, slot: (1 - s.slot) as 0 | 1 };
-        if (at(s)!.ability === 'Healer' && alive(p) && at(p)!.status)
-          event('note', `${label(s)}'s Healer: 30% chance to cure ${label(p)}'s status at the end of the turn · not assumed.`);
+        if (at(s)!.ability === 'Healer' && alive(p) && at(p)!.status) {
+          if (actionOf(s)?.assume?.healer) {
+            const m = at(p)!;
+            event('timer', `${label(s)}'s Healer cures ${label(p)}'s status (chosen; 30% chance).`);
+            m.status = '';
+            delete m.toxicCounter;
+            delete m.sleepTurnsElapsed;
+            delete m.sleepTurnsRemaining;
+          } else event('note', `${label(s)}'s Healer: 30% chance to cure ${label(p)}'s status at the end of the turn · not assumed.`);
+        }
       }
       for (const s of residualOrder) {
         const t = opposite(s);

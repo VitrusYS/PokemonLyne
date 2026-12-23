@@ -244,7 +244,7 @@ test('Ally Switch swaps the two places; Instruct on the partner repeats its move
   assert.equal(ins.battle.team[0].hp, 100);
 });
 
-test('Receiver takes the fainted partner’s ability; Telepathy dodges the partner’s Earthquake; Healer is only noted', () => {
+test('Receiver takes the fainted partner’s ability; Telepathy dodges the partner’s Earthquake; Healer is noted, and cures only when picked', () => {
   const b = battle([mon('Garchomp', 80, ['Dragon Claw']), mon('Pikachu', 30, ['Growl'])],
     [{ ...mon('Hariyama', 20, ['Splash']), ability: 'Thick Fat' }, mon('Passimian', 50, ['Splash'], { ability: 'Receiver' })]);
   const r = turn(b, act('Dragon Claw', ['foe', 0]), skip(), skip(), skip());
@@ -257,6 +257,10 @@ test('Receiver takes the fainted partner’s ability; Telepathy dodges the partn
   const h = turn(heal, skip(), skip(), skip(), skip());
   assert.match(texts(h), /Healer: 30% chance to cure Pikachu/);
   assert.equal(h.battle.team[1].status, 'par');
+  // Picked: Audino's Healer cures it.
+  const picked = turn(heal, act('Growl', undefined, { assume: { healer: true } }), skip(), skip(), skip());
+  assert.match(texts(picked), /Audino's Healer cures Pikachu's status \(chosen; 30% chance\)/);
+  assert.equal(picked.battle.team[1].status, '');
 });
 
 test('planner: four picks make the planned turn; a replacement goes into the slot that fainted', async () => {

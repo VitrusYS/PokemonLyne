@@ -51,8 +51,10 @@ export type Assume = {
   cursedBody?: boolean;
   /** Tri Attack's added effect, one of the three: 'brn', 'par' or 'frz'. */
   triAttack?: string;
+  /** Doubles: its Healer cures the partner's status at the end of this turn (30%). */
+  healer?: boolean;
 };
-export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand', 'rampageEnds', 'miss', 'effect', 'flinch', 'shedSkin', 'harvest', 'cursedBody'] as const;
+export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand', 'rampageEnds', 'miss', 'effect', 'flinch', 'shedSkin', 'harvest', 'cursedBody', 'healer'] as const;
 /** A rampage lasts 2 or 3 turns, 1 in 2 each (expansion RNG_RAMPAGE_TURNS). */
 export const RAMPAGE_END_CHANCE = 0.5;
 /** Focus Band: 10% chance to hang on with 1 HP (expansion HOLD_EFFECT_FOCUS_BAND, param 10). */

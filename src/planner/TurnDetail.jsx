@@ -71,6 +71,10 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   if(mon.ability==='Shed Skin'&&mon.status&&mon.hp>0)add('shedSkin','Shed Skin cures it',1/3,`Shed Skin · 1 in 3 chance to cure its status at the end of this turn · not assumed.`);
   if(mon.ability==='Harvest'&&!mon.item&&/ Berry$/.test(mon.previousItem||'')&&!['Sun','Harsh Sunshine'].includes(battle.weather)&&mon.hp>0)
     add('harvest','Berry grows back',0.5,`Harvest · 50% chance its ${mon.previousItem} grows back at the end of this turn · not assumed.`);
+  // Doubles: Healer, 30% to cure the partner's status at the end of the turn.
+  const partner=battle.doubles&&(side==='player'?(battle.emptyPlayer2?undefined:battle.team[battle.active2]):(battle.emptyFoe2?undefined:battle.foes[battle.opponent2]));
+  if(mon.ability==='Healer'&&partner&&partner!==mon&&partner.hp>0&&partner.status)
+    add('healer','Healer cures it',0.3,`Healer · 30% chance to cure ${partner.nickname||partner.species}'s status at the end of this turn · not assumed.`);
   // The target's Cursed Body: 1 in 3 to disable the move that hit it.
   if(move&&target&&target.ability==='Cursed Body'&&gen.moves.get(keyOf(move))?.category!=='Status'&&!mon.disabledMove&&!mon.disableTurnsRemaining&&mon.ability!=='Aroma Veil')
     add('cursedBody','Gets disabled',1/3,`${target.nickname||target.species}'s Cursed Body · 1 in 3 chance ${move} gets disabled for 4 turns · not assumed.`);
