@@ -171,6 +171,12 @@ const SEEDS: Record<string, [string, 'def' | 'spd']> = {
  * Items that react to the field, checked for every Pokémon out (on entry and whenever the field changes): a
  * terrain Seed (+1 Defense or Sp. Def on its terrain) and Room Service (−1 Speed in Trick Room). Both are used up.
  */
+/** Unburden doubles Speed once its holder's item is used up (also at the start of a battle, e.g. a Seed). */
+function unburdened(m: Mon, item: string, say: (text: string) => void) {
+  if (m.ability !== 'Unburden' || m.abilityOn || m.item) return;
+  m.abilityOn = true;
+  say(`${m.nickname || m.species}'s Unburden: its Speed doubles now that it lost its ${item}`);
+}
 export function fieldItems(b: Battle, out: Mon[], say: (text: string) => void) {
   for (const m of out) {
     if (m.hp <= 0) continue;
@@ -179,10 +185,12 @@ export function fieldItems(b: Battle, out: Mon[], say: (text: string) => void) {
       const item = m.item;
       useUp(m);
       say(`${m.nickname || m.species}'s ${item} · ${applyBoosts(b, m, m, { [seed[1]]: 1 }, false, sideOf(b, m)).join(' · ')}`);
+      unburdened(m, item, say);
     }
     if (holds(b, m, 'Room Service') && b.trickRoom && (m.boosts.spe ?? 0) > -6) {
       useUp(m);
       say(`${m.nickname || m.species}'s Room Service · ${applyBoosts(b, m, m, { spe: -1 }, false, sideOf(b, m)).join(' · ')}`);
+      unburdened(m, 'Room Service', say);
     }
     // Leppa Berry: a move with no PP left gets 10 back (Ripen 20), up to its max (expansion ItemRestorePp).
     if (holds(b, m, 'Leppa Berry') && !out.some((x) => x.hp > 0 && sideOf(b, x) !== sideOf(b, m) && UNNERVE.includes(x.ability))) {

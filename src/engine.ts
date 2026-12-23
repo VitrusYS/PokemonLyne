@@ -210,6 +210,8 @@ export type Battle = {
   holdSelfKO?: boolean;
   heldSelfKO?: boolean;
   /** Double battles, transient: a spread move is still hitting its targets; its once-per-move user effects wait here. */
+  /** Double battles, transient: Dragon Darts is hitting each opponent once. */
+  dartsSplit?: boolean;
   spreadMove?: { selfBoosts?: Record<string, number>; lifeOrb?: boolean; throatSpray?: boolean };
   /**
    * Set by startOfBattle on the battle as it starts: what the leads' entry effects changed, so picking another lead

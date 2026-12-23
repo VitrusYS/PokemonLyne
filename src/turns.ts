@@ -1152,7 +1152,12 @@ export function resolveTurn(
                 ? r.mid ?? r.min
                 : r.max;
         hits = r.hits ?? 1;
-        if (r.hits && r.hits > 1)
+        // Dragon Darts split between two opponents in doubles: one hit each (see the doubles target choice).
+        if (a.move === 'Dragon Darts' && b.dartsSplit && hits > 1) {
+          amount = Math.floor(amount / hits);
+          hits = 1;
+        }
+        if (hits > 1)
           warnings.push(
             `${a.move}: all ${r.hits} selected hits are assumed to connect; source-engine multi-hit limitations apply.`,
           );
@@ -1691,6 +1696,17 @@ export function resolveTurn(
           acted.add(keyOf(user));
           continue;
         }
+        // Dragon Darts with two opponents out hits each of them once; it hits one twice when the other can't be hit
+        // (fainted, immune, protected) (Gen 8, expansion).
+        if (a.move === 'Dragon Darts' && targets.length === 1 && targets[0].side !== user.side) {
+          const other = foesAlive.find((x) => x.slot !== targets[0].slot);
+          const guard = other && guards['id:' + at(other)!.id];
+          if (other && typeFactor(b, at(user)!, at(other)!, 'Dragon') > 0 && !(guard && guard !== 'Endure')) {
+            targets = [targets[0], other];
+            b.dartsSplit = true;
+            event('note', `Dragon Darts hits each opponent once.`);
+          }
+        }
         const spread = kind === 'foes' || kind === 'foesAndAlly';
         let first_ = true, blocked = false;
         // Explosion and its kind hit every target; the user faints once the move is over (expansion).
@@ -1716,13 +1732,17 @@ export function resolveTurn(
             continue;
           }
           const result = hit(user, target, a, !first_, !spread || targets.filter(alive).length < 2);
-          if (result) return result;
+          if (result) {
+            for (const k of ['dartsSplit', 'spreadMove', 'holdSelfKO', 'heldSelfKO'] as const) delete (result.battle as Battle)[k];
+            return result;
+          }
           if (first_) {
             first_ = false;
             // Didn't get to use the move (asleep, flinched, fully paralyzed …): no other targets.
             if (usedMove[K(user.side)] !== a.move) break;
           }
         }
+        delete b.dartsSplit;
         if (b.spreadMove) {
           const pending = b.spreadMove;
           const against = targets.find((x) => x.side !== user.side && at(x)) ?? opposite(user);

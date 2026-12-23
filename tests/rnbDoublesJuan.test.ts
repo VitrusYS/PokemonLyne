@@ -66,3 +66,21 @@ test('Aidan & Athena: Feint hits through Protect and lifts it, so the partner’
   assert.match(t, /Snorlax's protection is lifted by Feint/);
   assert.match(t, /Hitmonlee uses Retaliate · max roll/);
 });
+
+test('Drake (double): Dragapult’s Dragon Darts hits each of your two Pokémon once; with one able target it hits it twice', () => {
+  const b = start(team(99), foesOf('Elite Four DrakeDouble', [0, 1]), 'league::elitefourdrake:double').battle;
+  const r = turn(b, skip(), skip(), act('Dragon Darts', ['player', 0]), skip());
+  const t = texts(r);
+  assert.match(t, /Dragon Darts hits each opponent once/);
+  assert.match(t, /Dragon Darts · max roll: \d+ HP \([\d.]+%\) to Snorlax/);
+  assert.match(t, /Dragon Darts · max roll: \d+ HP \([\d.]+%\) to Machamp/);
+  assert.equal(r.battle.dartsSplit, undefined);
+  const fairy = start([own('Snorlax', 99), own('Clefable', 99)], foesOf('Elite Four DrakeDouble', [0, 1]), 'x').battle;
+  assert.match(texts(turn(fairy, skip(), skip(), act('Dragon Darts', ['player', 0]), skip())), /max roll, 2 hits: \d+ HP/);
+});
+
+test('Cameron & Kindra: Thievul’s Psychic Seed is used at the start in Psychic Terrain and Unburden doubles its Speed', () => {
+  const s = start(team(95), foesOf('Psychic Cameron & Kindra', [3, 2]), 'victory-road:route123optional:psychiccameronhexmaniackindra:double');
+  assert.equal(s.battle.foes[1].abilityOn, true);
+  assert.match(s.events.join(' '), /Thievul's Unburden: its Speed doubles/);
+});
