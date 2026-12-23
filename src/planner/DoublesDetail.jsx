@@ -55,7 +55,7 @@ export function DoublesDetail({battle,readOnly,picks={},onPick,onSendIn,onAssume
           title={onPick&&move?(picked?'Picked for this turn (click to unpick)':'Use this move this turn'):undefined}>
           <span className="move-name">{move||'—'}{second&&!second.error&&second.maxPercent>0&&other&&<small className="muted doubles-second"><Sprite name={other.mon.species} size={18}/>{name(other.mon)} {second.minPercent.toFixed(0)}–{second.maxPercent.toFixed(0)}%</small>}</span>
           <Result row={row}/>
-          {side==='foe'&&<span className="odds" title={chance?.targets?Object.entries(chance.targets).map(([k,p])=>`${name(battle.team[slotIndex(battle,'player',+k)])}: ${pct(p)}`).join(' · '):'Chance the AI picks this move'}>{chance?pct(chance.probability):''}</span>}
+          {side==='foe'&&<span className="odds" title={chance?.targets||chance?.ally?[...Object.entries(chance.targets||{}).map(([k,p])=>`${name(battle.team[slotIndex(battle,'player',+k)])}: ${pct(p)}`),...(chance.ally?[`its partner: ${pct(chance.ally)}`]:[])].join(' · '):'Chance the AI picks this move'}>{chance?pct(chance.probability):''}</span>}
         </li>;})}</ul>
       {pick?.kind==='move'&&['selected','random'].includes(kindOf(seat.mon.moves[pick.slot]))&&<div className="turn-detail-switch nodrag doubles-targets"><span className="muted">{kindOf(seat.mon.moves[pick.slot])==='random'?'Random target (50%), planned on':'Target'}</span>
         {targets.map(t=>{const on=pick.target&&pick.target.side===t.side&&pick.target.slot===t.slot;

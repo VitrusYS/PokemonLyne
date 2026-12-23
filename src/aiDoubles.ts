@@ -6,6 +6,7 @@ import { aiInputs, type PredictionSettings } from './aiPrediction';
 import { generateMoveScores } from '../vendor/run-and-bun/src/ai';
 import { battleSpeeds, generation, pokemon, type Battle, type Mon } from './engine';
 import { grounded } from './battleEffects';
+import { typeFactor } from './heldItems';
 import { pairView, slotIndex } from './doubles';
 import MOVE_TARGETS from './data/move-targets.json';
 
@@ -16,6 +17,8 @@ export type DoublesMoveOdds = {
   unavailable: boolean;
   /** Single-target moves: the chance per target (your slot 0 / 1). */
   targets?: Partial<Record<0 | 1, number>>;
+  /** Chance it aims this move at its own partner (Weakness Policy plans, Fling, Role Play). */
+  ally?: number;
 };
 export type DoublesPrediction = {
   enemies: { slot: 0 | 1; species: string; moves: DoublesMoveOdds[] }[];
@@ -53,6 +56,22 @@ export function combineTargets(tables: Table[], moves: number): number[][] {
   };
   walk(0, [], 1);
   return out;
+}
+
+/** A score that never wins: moves the AI doesn't aim at its partner. */
+const NEVER = -1000;
+const WP_PRIORITY = ['Shadow Sneak', 'Aqua Jet', 'Ice Shard'];
+const PARTNER_POWER = ['Huge Power', 'Pure Power', 'Protean', 'Tough Claws'];
+/** The AI Document's score for `move` aimed at the AI mon's own partner, or undefined when it never does that. */
+export function partnerScore(b: Battle, enemy: Mon, partner: Mon | undefined, move: string): number | undefined {
+  if (!partner || partner.hp <= 0) return undefined;
+  const typeOf = (m: string) => generation(b.mode).moves.get(moveId(m) as any)?.type ?? 'Normal';
+  const policy = partner.item === 'Weakness Policy' && !partner.itemSuppressed && partner.ability !== 'Klutz';
+  const superEffective = (m: string) => typeFactor(b, enemy, partner, typeOf(m)) > 1;
+  if (WP_PRIORITY.includes(move)) return policy && superEffective(move) ? 12 : undefined;
+  if (move === 'Fling') return enemy.item === 'Salac Berry' && enemy.ability !== 'Klutz' ? (policy && superEffective(move) ? 12 : 9) : undefined;
+  if (move === 'Role Play') return PARTNER_POWER.includes(partner.ability) && !PARTNER_POWER.includes(enemy.ability) ? 9 : -20;
+  return undefined;
 }
 
 export function predictDoublesEnemyMoves(b: Battle, settings: PredictionSettings): DoublesPrediction {
@@ -103,6 +122,17 @@ export function predictDoublesEnemyMoves(b: Battle, settings: PredictionSettings
       slots = inputs.slots;
       tables.push(generateMoveScores(inputs.damageResults, { ...inputs.options, ...extra }));
     }
+    // Moves aimed at its own partner (AI Document 1.07, special cases): a priority move on a Weakness Policy
+    // partner it hits super effectively +12; Fling with a speed-raising berry +9 (+12 onto a Weakness Policy
+    // partner it hits super effectively); Role Play +9 when the partner has Huge Power, Pure Power, Protean or
+    // Tough Claws and the AI mon has none of them, else −20. Other moves are never aimed at the partner.
+    const allyScores = available!.map((m) => partnerScore(b, enemy, partner, m.name));
+    for (const table of tables)
+      for (const row of table)
+        available!.forEach((m, k) => {
+          if (m.name === 'Role Play') row.scores[k] = -20;
+        });
+    if (partner && allyScores.some((x) => x !== undefined)) tables.push([{ scores: allyScores.map((x) => x ?? NEVER), p: 1 }]);
     const pairs = combineTargets(tables, available!.length);
     const total = pairs.flat().reduce((x, y) => x + y, 0);
     if (!Number.isFinite(total) || Math.abs(total - 1) > 0.0001)
@@ -111,10 +141,11 @@ export function predictDoublesEnemyMoves(b: Battle, settings: PredictionSettings
       const k = available!.findIndex((a) => a.slot === m.slot);
       const row = k < 0 ? [] : pairs[k];
       const probability = row.reduce((x, y) => x + y, 0);
-      const targets = !m.unavailable && singleTarget(m.name) && aliveOwn.length > 1
+      const ally = row[aliveOwn.length] ?? 0;
+      const targets = !m.unavailable && singleTarget(m.name) && (aliveOwn.length > 1 || ally > 0)
         ? Object.fromEntries(aliveOwn.map((t, ti) => [t, row[ti] ?? 0])) as Partial<Record<0 | 1, number>>
         : undefined;
-      return { ...m, probability: m.unavailable ? 0 : probability, ...(targets ? { targets } : {}) };
+      return { ...m, probability: m.unavailable ? 0 : probability, ...(targets ? { targets } : {}), ...(ally > 0 && !m.unavailable ? { ally } : {}) };
     });
   };
 
@@ -135,7 +166,8 @@ export function predictDoublesEnemyMoves(b: Battle, settings: PredictionSettings
         const o = blocked[i];
         const mix = (x: number, y: number) => x * (1 - firstStatus) + y * firstStatus;
         const targets = m.targets && { ...Object.fromEntries(Object.entries(m.targets).map(([k, v]) => [k, mix(v!, o.targets?.[+k as 0 | 1] ?? 0)])) };
-        return { ...m, probability: mix(m.probability, o.probability), ...(targets ? { targets } : {}) };
+        const ally = mix(m.ally ?? 0, o.ally ?? 0);
+        return { ...m, probability: mix(m.probability, o.probability), ...(targets ? { targets } : {}), ...(ally > 0 ? { ally } : {}) };
       });
     }
     enemies.push({ slot: aSlot, species: enemy.species, moves });
@@ -144,7 +176,7 @@ export function predictDoublesEnemyMoves(b: Battle, settings: PredictionSettings
     enemies,
     warnings: [
       'Double battles: each move is scored against each of your Pokémon and the best move and target wins (AI Document 1.07).',
-      'Not included yet: moves aimed at the AI’s own partner (Weakness Policy plans, Fling, Role Play), and Magnet Rise for Earthquake.',
+      'Not included yet: Magnet Rise for Earthquake.',
       'Uses the bundled SylmarDev model with the doubles rules added; compatibility with this ROM’s exact AI is unverified.',
     ],
   };

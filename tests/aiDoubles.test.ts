@@ -54,3 +54,23 @@ test('Protect has no first-turn −1 in doubles', () => {
   const protect = p.enemies[0].moves.find((m) => m.name === 'Protect')!;
   assert.ok(protect.probability > 0.4, String(protect.probability));
 });
+
+test('AI Document: moves aimed at its own partner — Ice Shard onto a Weakness Policy partner, Fling Salac, Role Play', () => {
+  const ownSide = [mon('Pikachu', 40, ['Growl']), mon('Raichu', 40, ['Growl'])];
+  // Ice Shard is super effective on the Weakness Policy Garchomp next to it: +12 at the partner.
+  const wp = battle(ownSide, [mon('Weavile', 40, ['Ice Shard', 'Night Slash']), mon('Garchomp', 40, ['Dragon Claw'], { item: 'Weakness Policy' })]);
+  const shard = predictDoublesEnemyMoves(wp, settings).enemies[0].moves.find((m) => m.name === 'Ice Shard')!;
+  assert.ok((shard.ally ?? 0) > 0.95, JSON.stringify(shard));
+  const noWp = battle(ownSide, [mon('Weavile', 40, ['Ice Shard', 'Night Slash']), mon('Garchomp', 40, ['Dragon Claw'])]);
+  assert.equal(predictDoublesEnemyMoves(noWp, settings).enemies[0].moves.find((m) => m.name === 'Ice Shard')!.ally, undefined);
+  // Fling with a Salac Berry: +9 at the partner (+12 with a Weakness Policy partner it hits super effectively).
+  const fling = battle(ownSide, [mon('Gengar', 40, ['Fling', 'Shadow Ball'], { item: 'Salac Berry' }), mon('Snorlax', 40, ['Body Slam'])]);
+  const f = predictDoublesEnemyMoves(fling, settings).enemies[0].moves.find((m) => m.name === 'Fling')!;
+  assert.ok((f.ally ?? 0) > 0.5, JSON.stringify(f));
+  // Role Play: +9 onto a Huge Power partner, −20 otherwise.
+  const huge = battle(ownSide, [mon('Passimian', 40, ['Role Play', 'Splash']), mon('Azumarill', 40, ['Aqua Tail'], { ability: 'Huge Power' })]);
+  const rp = predictDoublesEnemyMoves(huge, settings).enemies[0].moves.find((m) => m.name === 'Role Play')!;
+  assert.ok((rp.ally ?? 0) > 0.95, JSON.stringify(rp));
+  const plain = battle(ownSide, [mon('Passimian', 40, ['Role Play', 'Splash']), mon('Azumarill', 40, ['Aqua Tail'], { ability: 'Thick Fat' })]);
+  assert.ok(predictDoublesEnemyMoves(plain, settings).enemies[0].moves.find((m) => m.name === 'Role Play')!.probability < 0.05);
+});

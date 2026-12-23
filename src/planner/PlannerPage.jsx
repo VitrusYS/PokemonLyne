@@ -426,7 +426,9 @@ function defaultEnemyPicks(battle) {
       const best=e.moves.reduce((top,m)=>!top||m.probability>top.probability?m:top,null);
       if(!best||!(best.probability>0))continue;
       const target=best.targets&&Object.entries(best.targets).reduce((t,x)=>!t||x[1]>t[1]?x:t,null);
-      picks[e.slot?'foe2':'foe']={kind:'move',slot:best.slot,...(target?{target:{side:'player',slot:+target[0]}}:{})};
+      // Aimed at its own partner (Weakness Policy plan, Fling, Role Play) more often than at either of yours.
+      const atAlly=best.ally>0&&(!target||best.ally>target[1]);
+      picks[e.slot?'foe2':'foe']={kind:'move',slot:best.slot,...(atAlly?{target:{side:'foe',slot:e.slot?0:1}}:target?{target:{side:'player',slot:+target[0]}}:{})};
     }
     return picks;
   }
