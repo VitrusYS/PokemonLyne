@@ -268,3 +268,14 @@ test('Dewford Gym: the AI odds run for every Pokémon', () => {
       assert.ok(odds.moves.length > 0, `${trainer} ${m.species}`);
     }
 });
+
+test('Laura: the 2-turn Outrage is never assumed; the player can pick that it ends after the second turn (50%)', () => {
+  const t1 = turn(battle(own('Marshtomp', { moves: ['Water Gun'] }), foeOf(LAURA, 'Mankey')), act('Water Gun', 'skip'), act('Outrage'));
+  const ends = { ...act('Outrage'), assume: { rampageEnds: true } };
+  const t2 = turn(t1.battle, act('Water Gun', 'skip'), ends);
+  assert.match(texts(t2), /Outrage ends after two turns \(chosen; 50% chance\) · confused from fatigue/);
+  assert.equal(t2.battle.foes[0].rampage, undefined);
+  // Not picked: it goes on for a third turn.
+  const t2b = turn(t1.battle, act('Water Gun', 'skip'), act('Outrage'));
+  assert.deepEqual(t2b.battle.foes[0].rampage, { move: 'Outrage', left: 1 });
+});

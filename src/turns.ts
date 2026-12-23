@@ -1889,7 +1889,7 @@ export function resolveTurn(
         if (hp(side)) {
           const used = usedMove[k];
           const result: RampageTurn | undefined = stopped[k] ?? (used ? (struck[k] ? 'hit' : 'no effect') : undefined);
-          updateRampage(b, mon(side), mon(otherSide(side)), used, result).forEach((text) => event('timer', text));
+          updateRampage(b, mon(side), mon(otherSide(side)), used, result, !!actionOf(s)?.assume?.rampageEnds).forEach((text) => event('timer', text));
         }
         const charged = chargingAtStart[k];
         if (charged && mon(side).chargingMove === charged) {
@@ -2052,7 +2052,7 @@ export function resolveTurn(
       if (!mon(side) || !hp(side)) continue;
       const used = usedMove[K(side)];
       const result: RampageTurn | undefined = stopped[K(side)] ?? (used ? (struck[K(side)] ? 'hit' : 'no effect') : undefined);
-      updateRampage(b, mon(side), mon(side === 'player' ? 'foe' : 'player'), used, result).forEach((text) => event('timer', text));
+      updateRampage(b, mon(side), mon(side === 'player' ? 'foe' : 'player'), used, result, !!input[side].assume?.rampageEnds).forEach((text) => event('timer', text));
     }
     for (const side of ['player', 'foe'] as TurnSide[]) {
       // It couldn't release the move (asleep, flinched, paralyzed…): the charge is lost.

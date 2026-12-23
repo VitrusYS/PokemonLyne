@@ -6,10 +6,11 @@ import {gen,keyOf} from '../catalog';
 import {colorStyle,Sprite} from '../shared';
 import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
-import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,critOdds,movesFirstOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
+import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,RAMPAGE_END_CHANCE,critOdds,movesFirstOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {hitChoices,MULTI_HIT_ODDS} from '../moveExtras';
 import {INFATUATION_BITS} from '../actionChance';
+import {lockedRampage} from '../rampageMoves';
 
 /**
  * Chances that decide whether this Pokémon acts. Nothing is assumed: the status goes on until
@@ -39,6 +40,11 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
     if(mon.trappingUnsure&&held===2)add('freed','Freed now',BINDING_SHORT_CHANCE,`${what} · lasts 4–5 turns · ${pct(BINDING_SHORT_CHANCE)} chance it ends at the end of this turn, 1 more turn at most.`);
     else rows.push({key:'trapped',info:`${what} · ${mon.trappingUnsure?`lasts 4–5 turns · can't switch out for ${held} more turn${held===1?'':'s'} at most`:`can't switch out for ${held} more turn${held===1?'':'s'}`}.`,can:false});
   }
+  // A rampage (Outrage, Thrash …) on its second turn: 2 or 3 turns in all, the short one is never assumed.
+  const rampage=lockedRampage(mon);
+  if(rampage)rampage.left===undefined
+    ?add('rampageEnds','Rampage ends',RAMPAGE_END_CHANCE,`Locked into ${rampage.move} · lasts 2–3 turns · ${pct(RAMPAGE_END_CHANCE)} chance it ends after this turn (then confused), 1 more turn at most.`)
+    :rows.push({key:'rampage',info:`Locked into ${rampage.move} · ${rampage.left===1?'this is its last turn':`${rampage.left} more turns`}, then confused.`,can:false});
   // Quick Claw (20%) / Quick Draw (30%, damaging moves): it may move first in its priority bracket.
   const claw=mon.item==='Quick Claw'&&mon.ability!=='Klutz'&&!mon.itemSuppressed, draw=mon.ability==='Quick Draw'&&move&&gen.moves.get(keyOf(move))?.category!=='Status';
   const first=move&&movesFirstOdds(!!draw,claw);

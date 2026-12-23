@@ -34,7 +34,7 @@ export type RampageTurn = 'hit' | 'no effect' | 'unable' | 'asleep';
  * After the actions of a turn (before end-of-turn effects): start, count down or end the lock.
  * `used` is the rampage move it chose this turn, or undefined when it used none. Returns event texts.
  */
-export function updateRampage(b: Battle, m: Mon, opponent: Mon, used: string | undefined, result: RampageTurn | undefined): string[] {
+export function updateRampage(b: Battle, m: Mon, opponent: Mon, used: string | undefined, result: RampageTurn | undefined, endsNow = false): string[] {
   const name = m.nickname || m.species;
   const lock = lockedRampage(m);
   const clear = () => {
@@ -64,7 +64,11 @@ export function updateRampage(b: Battle, m: Mon, opponent: Mon, used: string | u
     return [`${name}'s ${lock.move} ends · ${fatigue(b, m, opponent)}.`];
   }
   if (lock.left === undefined) {
-    // 2 or 3 turns in all: after the second turn it ends or goes on, 1 in 2 each.
+    // 2 or 3 turns in all: after the second turn it ends or goes on, 1 in 2 each. Only the player picks the end.
+    if (endsNow) {
+      clear();
+      return [`${name}'s ${lock.move} ends after two turns (chosen; 50% chance) · ${fatigue(b, m, opponent)}.`];
+    }
     m.rampage = { move: lock.move, left: 1 };
     return [`${name}'s ${lock.move} may end now (1 in 2) and leave it confused · assumed it goes on for a third turn.`];
   }
