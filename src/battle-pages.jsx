@@ -1,4 +1,5 @@
 import {slotIndex} from './doubles';
+import {DoublesDetail} from './planner/DoublesDetail';
 import {rollFor} from './damageMode';
 import {nextPlannedMove} from './readiness';
 import {holdSettled} from './liveHold';
@@ -366,7 +367,7 @@ function DoublesNote({battle}) {
   const name=m=>m&&(m.nickname||m.species);
   const p=battle.liveInfo?.partners||{};
   const others=[name(battle.team[p.player]),name(battle.foes[p.foe])].filter(Boolean);
-  return <p className="doubles-note muted" role="status">Double battle{others.length?' · also out: '+others.join(' and '):''}. Damage and speed order only count the two shown; AI odds need a single battle.</p>;
+  return <p className="doubles-note muted" role="status">Double battle{others.length?' · also out: '+others.join(' and '):''}. The two in front are each side's left Pokémon; all four, with damage per target and the AI's odds, are below.</p>;
 }
 
 export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,planned,load,useLive,setLive,edit,lyne}) {
@@ -399,6 +400,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
         <div className="calc-columns"><LiveMon {...{battle,swap,setSwap}} side="player"/><LiveMon {...{battle,swap,setSwap}} side="foe"/></div>
         <SpeedOrderLine battle={battle}/>
       </div>
+      {battle.doubles?<div className="live-doubles"><DoublesDetail battle={battle} readOnly/></div>:
       <div className="calc-columns live-results">{['player','foe'].map(side=>{
         const cue=actionCue(activeMon(battle,side)||{species:''},{selfHit:selfHitRange(battle,side)});
         const showOdds=side==='foe'&&!wild&&!battle.doubles&&!cue?.noChoice, odds=showOdds?aiOdds(battle):[];
@@ -410,7 +412,7 @@ export function LivePage({feed,run,change,crit,setCrit,openCalculator,observed,p
             <span>{row.name}<PriorityMark battle={battle} side={side} move={row.name}/><small>{row.pp??'—'} PP</small></span><Result row={row}/>
             {showOdds&&<span className="ai" title="Estimated AI move choice">{formatOdds(odds.find(o=>o.slot===row.slot&&!o.unavailable)?.probability)}</span>}
           </div>)}</div>;
-      })}</div>
+      })}</div>}
       {switchBattle&&<SwitchPreview battle={battle} index={swap} crit={crit} onClose={()=>setSwap(null)}/>}
       <BattleLine {...{observed,planned,edit}} onLoad={load}/>
     </>:<>{useLive&&['waiting','Connecting','Bridge unavailable'].includes(feed.label)&&<LuaSetup/>}{feed.label==='stale'&&!feed.reminded&&<p className="muted">The game stopped sending updates. It may be paused or closed.</p>}<div className="route-grid"><section className="panel stack"><h2>Current route</h2>{area?<><a href={pathFor('route',area.id)}>{area.name}</a>
