@@ -47,3 +47,20 @@ test('planned turn: the burn and the flinch happen only when picked', () => {
   assert.equal(flinched.battle.team[0].hp, 100);
   assert.ok(turn(slide(), act('Rock Slide'), act('Body Slam')).battle.team[0].hp < 100);
 });
+
+test('contact abilities: Static / Effect Spore / Poison Touch chances can be picked; only the picked one happens', () => {
+  const b = () => battle([mon('Machamp', 50, ['Close Combat'])], [mon('Breloom', 50, ['Splash'], { ability: 'Effect Spore' })]);
+  const plain = turn(b(), act('Close Combat'), act('Splash'));
+  assert.match(texts(plain), /11% chance Machamp falls asleep \(Effect Spore\) · not assumed/);
+  assert.equal(plain.battle.team[0].status, '');
+  const slept = turn(b(), act('Close Combat', { assume: { contact: 'attacker:slp' } }), act('Splash'));
+  assert.match(texts(slept), /Effect Spore \(chosen; 11% chance\) · Machamp: asleep/);
+  assert.equal(slept.battle.team[0].status, 'slp');
+  assert.doesNotMatch(texts(slept), /11% chance Machamp falls asleep/);
+  const touch = turn(battle([mon('Toxicroak', 50, ['Drain Punch'], { ability: 'Poison Touch' })], [mon('Snorlax', 50, ['Splash'], { ability: 'Thick Fat' })]),
+    act('Drain Punch', { assume: { contact: 'defender:psn' } }), act('Splash'));
+  assert.equal(touch.battle.foes[0].status, 'psn');
+  // A pick that doesn't apply (no contact) changes nothing.
+  const special = turn(battle([mon('Machamp', 50, ['Focus Blast'])], [mon('Pikachu', 50, ['Splash'], { ability: 'Static' })]), act('Focus Blast', { assume: { contact: 'attacker:par' } }), act('Splash'));
+  assert.equal(special.battle.team[0].status, '');
+});

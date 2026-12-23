@@ -1,4 +1,4 @@
-import { applyBoosts, confuse, contactChances, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
+import { applyBoosts, attract, confuse, contactChances, contactOptions, inflict, statusBlocked, STATUS_NAMES } from './statusActions';
 import { grounded, switchEntry } from './battleEffects';
 import { eatBerry, isBerry, stealBerry, PINCH_BERRIES } from './berryMoves';
 import { absorbMove, MOLD_BREAKERS, onHitAbility } from './abilityTriggers';
@@ -619,10 +619,20 @@ export function afterHit(
   )
     lose(side, Math.round((actual * data.recoil[0]) / data.recoil[1]), `${a.move} recoil`);
   const contact = actual > 0 && !hit.intoSubstitute && makesContact(b, source, a.move);
-  if (contact && hp(side) > 0)
-    contactChances(b, source, mon(target), hp(target) > 0).forEach((note) =>
-      event('note', landed > 1 ? note.replace(' · not assumed.', `, on each of ${landed} hits · not assumed.`) : note),
-    );
+  if (contact && hp(side) > 0) {
+    // A contact ability's effect the player picked for this turn (`assume.contact` = "attacker:par" …) happens once.
+    const options = contactOptions(b, source, mon(target), hp(target) > 0);
+    const picked = options.find((c) => `${c.on}:${c.effect}` === a.assume?.contact);
+    if (picked) {
+      const who = picked.on === 'attacker' ? source : mon(target);
+      const by = picked.on === 'attacker' ? mon(target) : source;
+      event('action', `${picked.why} (chosen; ${picked.chance}% chance) · ${picked.effect === 'attract' ? attract(b, by, who) : inflict(who, picked.effect, by, b)}.`);
+    }
+    contactChances(b, source, mon(target), hp(target) > 0).forEach((note, i) => {
+      if (picked && options[i] === picked) return;
+      event('note', landed > 1 ? note.replace(' · not assumed.', `, on each of ${landed} hits · not assumed.`) : note);
+    });
+  }
   // Cursed Body (expansion ABILITYEFFECT_MOVE_END: Random() % 3, so 1 in 3, not Gen 8's 30%): any damaging
   // hit may disable the move for 4 turns, unless the attacker already has a disabled move.
   if (actual > 0 && !hit.intoSubstitute && hp(side) > 0 && mon(target).ability === 'Cursed Body' && source.ability !== 'Aroma Veil' && !source.disabledMove && !source.disableTurnsRemaining)

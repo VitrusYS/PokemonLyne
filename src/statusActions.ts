@@ -205,10 +205,22 @@ export function attract(b: Battle, own: Mon, target: Mon): string {
  * each. Nothing is applied; only chances that can still land are listed. The caller checks contact,
  * Long Reach and Protective Pads.
  */
-export function contactChances(b: Battle, attacker: Mon, defender: Mon, defenderAlive: boolean): string[] {
-  const notes: string[] = [];
+export type ContactChance = {
+  /** What happens: a status ('par', 'brn', 'psn', 'slp') or 'attract'. */
+  effect: string;
+  /** Who gets it. */
+  on: 'attacker' | 'defender';
+  /** Chance in percent (1 in 3 = 33, Effect Spore 11 each). */
+  chance: number;
+  why: string;
+  /** Cute Charm when the genders aren't known. */
+  ifGendersDiffer?: boolean;
+};
+/** The contact-ability chances that can still land (see contactChances). */
+export function contactOptions(b: Battle, attacker: Mon, defender: Mon, defenderAlive: boolean): ContactChance[] {
+  const out: ContactChance[] = [];
   const status = (by: Mon, on: Mon, s: string, chance: number, why: string) => {
-    if (!statusBlocked(b, by, on, s, '')) notes.push(`${chance}% chance ${name(on)} ${s === 'slp' ? 'falls asleep' : 'gets ' + STATUS_NAMES[s]} (${why}) · not assumed.`);
+    if (!statusBlocked(b, by, on, s, '')) out.push({ effect: s, on: on === attacker ? 'attacker' : 'defender', chance, why });
   };
   const ability = defender.ability;
   if (ability === 'Static') status(defender, attacker, 'par', 33, ability);
@@ -225,11 +237,27 @@ export function contactChances(b: Battle, attacker: Mon, defender: Mon, defender
   }
   if (ability === 'Cute Charm' && !((attacker.volatileStatus ?? 0) & INFATUATION_BITS) && !['Oblivious', 'Aroma Veil'].includes(attacker.ability)) {
     const opposite = RNB_RULES.infatuationIgnoresGender || oppositeGenders(attacker, defender);
-    if (opposite) notes.push(`33% chance ${name(attacker)} gets infatuated (Cute Charm) · not assumed.`);
-    else if (opposite === undefined) notes.push(`33% chance ${name(attacker)} gets infatuated (Cute Charm) if their genders differ · not assumed.`);
+    if (opposite !== false) out.push({ effect: 'attract', on: 'attacker', chance: 33, why: 'Cute Charm', ...(opposite === undefined ? { ifGendersDiffer: true } : {}) });
   }
   if (attacker.ability === 'Poison Touch' && defenderAlive) status(attacker, defender, 'psn', 33, 'Poison Touch');
-  return notes;
+  return out;
+}
+/** Wording of a contact chance's result, e.g. "Pikachu gets paralyzed". */
+export function contactWhat(c: ContactChance, attacker: Mon, defender: Mon): string {
+  const who = c.on === 'attacker' ? attacker : defender;
+  return c.effect === 'attract' ? `${name(who)} gets infatuated` : `${name(who)} ${c.effect === 'slp' ? 'falls asleep' : 'gets ' + STATUS_NAMES[c.effect]}`;
+}
+/**
+ * Chance notes for abilities that trigger on contact: the defender's Static, Flame Body, Poison
+ * Point, Effect Spore and Cute Charm hit the attacker; the attacker's Poison Touch hits the
+ * defender. In pokeemerald-expansion each is a 1 in 3 roll (RandomWeighted(…, 2, 1) / Random() % 3, not
+ * Gen 8's 30%); Effect Spore picks poison, paralysis or sleep (1 in 3) and then rolls 1 in 3, so 1 in 9
+ * each. Nothing is applied here; only chances that can still land are listed. The caller checks contact,
+ * Long Reach and Protective Pads.
+ */
+export function contactChances(b: Battle, attacker: Mon, defender: Mon, defenderAlive: boolean): string[] {
+  return contactOptions(b, attacker, defender, defenderAlive).map((c) =>
+    `${c.chance}% chance ${contactWhat(c, attacker, defender)} (${c.why})${c.ifGendersDiffer ? ' if their genders differ' : ''} · not assumed.`);
 }
 export type Restriction = 'taunt' | 'encore' | 'disable' | 'torment' | 'healblock';
 const RESTRICTION_MOVES: Record<Restriction, string> = { taunt: 'Taunt', encore: 'Encore', disable: 'Disable', torment: 'Torment', healblock: 'Heal Block' };

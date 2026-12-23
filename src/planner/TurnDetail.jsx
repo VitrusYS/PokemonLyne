@@ -8,6 +8,8 @@ import {MonSheet} from './sheets';
 import {abilitiesFor} from '../learnsets';
 import {hitOdds} from '../accuracy';
 import {addedEffectOdds,flinchOdds} from '../effectOdds';
+import {contactOptions,contactWhat} from '../statusActions';
+import {makesContact} from '../turnSteps';
 import {BINDING_SHORT_CHANCE,FOCUS_BAND_CHANCE,RAMPAGE_END_CHANCE,critOdds,movesFirstOdds,confusionOdds,CONFUSION_SELF_HIT,FULL_PARA_CHANCE,INFATUATION_CHANCE,pct,sleepOdds,THAW_CHANCE} from '../chanceOdds';
 import {confusionCount} from '../activation';
 import {hitChoices,hitCountOdds,TRIPLE_KICKS} from '../moveExtras';
@@ -65,6 +67,13 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
   if(added)add('effect',added.what,added.chance,`${move} · ${pct(added.chance)} chance ${added.what} · not assumed.`);
   const flinch=move&&target&&flinchOdds(battle,mon,target,move);
   if(flinch)add('flinch','Flinches',flinch.chance,`${move} · ${pct(flinch.chance)} chance ${flinch.what} if it moves first · not assumed.`);
+  // Contact abilities (Static, Flame Body, Poison Point, Effect Spore, Cute Charm; the user's Poison Touch).
+  if(move&&target&&gen.moves.get(keyOf(move))?.category!=='Status'&&makesContact(battle,mon,move))
+    for(const c of contactOptions(battle,mon,target,target.hp>0)){
+      const what=contactWhat(c,mon,target);
+      rows.push({key:'contact',value:`${c.on}:${c.effect}`,label:what,chance:c.chance/100,can:true,
+        info:`${move} · ${c.chance}% chance ${what} (${c.why})${c.ifGendersDiffer?' if their genders differ':''} · not assumed.`});
+    }
   // The target's Focus Band: 10% chance to hang on with 1 HP after a hit that would knock it out.
   if(move&&target&&target.item==='Focus Band'&&target.ability!=='Klutz'&&!target.itemSuppressed&&!battle.magicRoom&&gen.moves.get(keyOf(move))?.category!=='Status')
     add('focusBand','Focus Band holds',FOCUS_BAND_CHANCE,`${target.nickname||target.species}'s Focus Band · ${pct(FOCUS_BAND_CHANCE)} chance it hangs on with 1 HP if ${move} would knock it out.`);
@@ -77,12 +86,13 @@ export function ChanceChoices({battle,side,mon,move,value={},onChange}) {
     :`${move} hits ${hitOptions[0]}–${hitOptions[hitOptions.length-1]} times · planned as ${value.hits??'the planned damage says'} (High: ${hitsForRoll(hitOptions,'max')}, Average: ${hitsForRoll(hitOptions,'mid')}, Low: ${hitsForRoll(hitOptions,'min')}).`,hits:hitOptions});
   if(!rows.length)return null;
   return <div className="turn-chances nodrag" aria-label="Chances this turn">
-    {rows.map(r=><div key={r.key} className="turn-chance">
+    {rows.map(r=><div key={r.key+(r.value??'')} className="turn-chance">
       <span className="muted">{r.info}</span>
       {onChange && r.hits && <span className="turn-hit-choice" role="group" aria-label="Hits">{r.hits.map(n=><button key={n} type="button" aria-pressed={value.hits===n}
         title={value.hits===n?'Picked (click to undo)':`Plan ${n} hits`} onClick={()=>onChange({...value,hits:value.hits===n?undefined:n})}>{n} <b>{pct(r.odds[n])}</b></button>)}</span>}
-      {onChange && r.can && <button type="button" aria-pressed={!!value[r.key]} title={value[r.key]?'Picked for this turn (click to undo)':'Pick this for the planned turn'}
-        onClick={()=>onChange({...value,[r.key]:!value[r.key]||undefined})}>{r.label} <b>{pct(r.chance)}</b></button>}
+      {onChange && r.can && (()=>{const on=r.value!==undefined?value[r.key]===r.value:!!value[r.key];
+        return <button type="button" aria-pressed={on} title={on?'Picked for this turn (click to undo)':'Pick this for the planned turn'}
+        onClick={()=>onChange({...value,[r.key]:on?undefined:(r.value??true)})}>{r.label} <b>{pct(r.chance)}</b></button>;})()}
     </div>)}
   </div>;
 }

@@ -41,6 +41,8 @@ export type Assume = {
   effect?: boolean;
   /** The target flinches (the move's own chance, Stench or King's Rock; see flinchOdds). */
   flinch?: boolean;
+  /** A contact ability's effect happens: "attacker:par", "defender:psn", "attacker:attract" … (see contactOptions). */
+  contact?: string;
 };
 export const ASSUME_KEYS = ['wake', 'thaw', 'snapOut', 'selfHit', 'fullPara', 'infatuated', 'crit', 'freed', 'movesFirst', 'focusBand', 'rampageEnds', 'miss', 'effect', 'flinch'] as const;
 /** A rampage lasts 2 or 3 turns, 1 in 2 each (expansion RNG_RAMPAGE_TURNS). */
