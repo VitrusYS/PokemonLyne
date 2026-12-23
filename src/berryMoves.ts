@@ -6,6 +6,7 @@ import { applyBoosts, confuse } from './statusActions';
 import { isConfused } from './actionChance';
 import { FOCUS_ENERGY_BIT } from './changeMoves';
 import { RNB_RULES } from './rnbRules';
+import movePP from './data/move-pp.json';
 
 type Side = 'player' | 'foe';
 const name = (m: Mon) => m.nickname || m.species;
@@ -40,7 +41,6 @@ const NOTE_ONLY: Record<string, string> = {
   'Starf Berry': 'a random stat +2 · not assumed',
   'Micle Berry': 'its next move is more accurate',
   'Custap Berry': 'it moves first next turn',
-  'Leppa Berry': 'restores 10 PP to a move · not simulated',
 };
 
 export const isBerry = (item: string) => / Berry$/.test(item);
@@ -118,6 +118,14 @@ export function eatBerry(b: Battle, m: Mon, opponent: Mon | undefined): string {
   } else if (berry === 'Lansat Berry') {
     m.volatileStatus = ((m.volatileStatus ?? 0) | FOCUS_ENERGY_BIT) >>> 0;
     parts.push('Lansat Berry: critical hits much more likely');
+  } else if (berry === 'Leppa Berry') {
+    // Eaten through Bug Bite, Pluck or Fling: the first move missing PP gets 10 back (expansion ItemRestorePp).
+    const maxOf = (move: string) => (movePP as Record<string, number>)[move.toLowerCase().replace(/[^a-z0-9]/g, '')] ?? 5;
+    const slot = m.pp?.findIndex((pp, i) => !!m.moves[i] && pp < maxOf(m.moves[i])) ?? -1;
+    if (slot >= 0) {
+      m.pp![slot] = Math.min(maxOf(m.moves[slot]), m.pp![slot] + 10 * ripen);
+      parts.push(`Leppa Berry: ${m.moves[slot]} back to ${m.pp![slot]} PP`);
+    } else parts.push('Leppa Berry: no PP to restore');
   } else parts.push(`${berry}${NOTE_ONLY[berry] ? `: ${NOTE_ONLY[berry]}` : ': no effect now'}`);
   if (m.ability === 'Cheek Pouch') heal(max / 3, 'Cheek Pouch');
   return `${name(m)} eats its ${berry} · ${parts.join(' · ')}`;

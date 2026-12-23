@@ -5,6 +5,7 @@ import { extraEffectiveness, generation, pokemon, type Battle, type Mon } from '
 import { applyBoosts } from './statusActions';
 import { eatBerry, isBerry } from './berryMoves';
 import type { TurnSide } from './turns';
+import movePP from './data/move-pp.json';
 import type { TurnTools } from './turnSteps';
 
 export const RESIST_BERRIES: Record<string, string> = {
@@ -182,6 +183,17 @@ export function fieldItems(b: Battle, out: Mon[], say: (text: string) => void) {
     if (holds(b, m, 'Room Service') && b.trickRoom && (m.boosts.spe ?? 0) > -6) {
       useUp(m);
       say(`${m.nickname || m.species}'s Room Service · ${applyBoosts(b, m, m, { spe: -1 }, false, sideOf(b, m)).join(' · ')}`);
+    }
+    // Leppa Berry: a move with no PP left gets 10 back (Ripen 20), up to its max (expansion ItemRestorePp).
+    if (holds(b, m, 'Leppa Berry') && !out.some((x) => x.hp > 0 && sideOf(b, x) !== sideOf(b, m) && UNNERVE.includes(x.ability))) {
+      const slot = m.pp?.findIndex((pp, i) => pp === 0 && !!m.moves[i]) ?? -1;
+      if (slot >= 0) {
+        const max = (movePP as Record<string, number>)[m.moves[slot].toLowerCase().replace(/[^a-z0-9]/g, '')] ?? 5;
+        m.pp![slot] = Math.min(max, m.ability === 'Ripen' ? 20 : 10);
+        useUp(m);
+        m.ateBerry = true;
+        say(`${m.nickname || m.species}'s Leppa Berry · ${m.moves[slot]} gets ${m.pp![slot]} PP back`);
+      }
     }
   }
 }

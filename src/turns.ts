@@ -1736,6 +1736,27 @@ export function resolveTurn(
             applyBoosts(b, m, at(user)!, boost, s.side !== user.side, sideKey(s.side)).forEach((text) => event('action', `${used} · ${text}.`));
           }
         }
+        // Dancer (expansion MOVEEND_DANCER): every other Pokémon out with Dancer copies a dance that worked, the
+        // slowest first, at the dance's target (the user instead when that target is on the dancer's side).
+        if (used && DANCE_MOVES.includes(used) && !failedNow(mark, user)) {
+          const aimed = targets[0] ?? user;
+          const dancers = seats.filter((s) => alive(s) && !(s.side === user.side && s.slot === user.slot) && at(s)!.ability === 'Dancer')
+            .sort((x, y) => (speed.get(keyOf(x)) ?? 0) - (speed.get(keyOf(y)) ?? 0));
+          for (const d of dancers) {
+            if (!alive(d) || at(d)!.ability !== 'Dancer') continue;
+            if (used === 'Lunar Dance' || used === 'Petal Dance') {
+              event('note', `${label(d)}'s Dancer copies ${used}${used === 'Lunar Dance' ? ' (it faints)' : ' (no lock-in)'} · set it by hand if it matters.`);
+              continue;
+            }
+            const self = moveInfo(used)?.target === 'self';
+            const foesOfD = seats.filter((s) => s.side !== d.side && alive(s));
+            const toward = self ? foesOfD[0] : aimed.side === d.side ? user : aimed;
+            if (!toward || !alive(toward)) continue;
+            event('action', `${label(d)}'s Dancer copies ${used}.`);
+            const result = hit(d, toward, { move: used, outcome: rollFor(input.damageMode, d.side), critical: false, manualDamage: 0, note: '' } as TurnAction, true, true, true);
+            if (result) return result;
+          }
+        }
         if (used === 'Wide Guard' && !failedNow(mark, user)) wideGuard.add(user.side);
         if (used === 'Quick Guard' && !failedNow(mark, user)) quickGuard.add(user.side);
         afterAction(user, mark);

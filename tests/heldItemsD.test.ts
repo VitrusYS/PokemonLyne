@@ -199,3 +199,18 @@ test('Mirror Armor onto Sticky Web (grounded by an Iron Ball): the Speed drop go
   assert.deepEqual([later.battle.foes[0].boosts.spe, later.battle.foes[1].boosts.spe], [0, 0]);
   assert.match(texts(later), /the Pokémon that set it is gone · no Speed drop/);
 });
+
+test('Leppa Berry: a move that runs out of PP gets 10 back; eaten by Bug Bite it refills the first move missing PP', () => {
+  const b = battle([mon('Machamp', 50, ['Cross Chop', 'Bulk Up'], { item: 'Leppa Berry', pp: [1, 20] })], [mon('Snorlax', 50, ['Splash'])]);
+  const r = turn(b, act('Cross Chop'), act('Splash'));
+  assert.deepEqual(r.battle.team[0].pp, [5, 20]);
+  assert.equal(r.battle.team[0].item, '');
+  assert.match(texts(r), /Machamp's Leppa Berry · Cross Chop gets 5 PP back/);
+  // Unnerve keeps it from being eaten.
+  const nerve = battle([mon('Machamp', 50, ['Cross Chop'], { item: 'Leppa Berry', pp: [1] })], [mon('Snorlax', 100, ['Splash'], { ability: 'Unnerve' })]);
+  assert.equal(turn(nerve, act('Cross Chop'), act('Splash')).battle.team[0].item, 'Leppa Berry');
+  // Bug Bite takes it and refills the biter's first move below its max.
+  const bite = battle([mon('Scizor', 50, ['Swords Dance', 'Bug Bite'], { pp: [20, 2] })], [mon('Snorlax', 70, ['Splash'], { item: 'Leppa Berry' })]);
+  const eaten = turn(bite, act('Bug Bite'), act('Splash'));
+  assert.deepEqual(eaten.battle.team[0].pp, [20, 11]);
+});

@@ -316,3 +316,17 @@ test('Flower Shield raises the Defense of every Grass type out; Rototiller only 
   const t = turn(till, act('Rototiller'), skip(), skip(), skip());
   assert.deepEqual([t.battle.team[0].boosts.atk, t.battle.team[1].boosts.atk, t.battle.foes[1].boosts.atk], [1, 0, 1]);
 });
+
+test('Dancer in doubles: copies a dance at its target, or at the dancer when the target is its partner; setup dances boost the dancer', () => {
+  const b = battle([mon('Volcarona', 50, ['Fiery Dance', 'Quiver Dance']), mon('Pikachu', 50, ['Splash'])],
+    [mon('Snorlax', 60, ['Splash']), mon('Oricorio', 50, ['Air Slash'], { ability: 'Dancer' })]);
+  const r = turn(b, act('Fiery Dance', ['foe', 0]), skip(), skip(), skip());
+  assert.equal(r.error, undefined, r.error);
+  const t = texts(r);
+  assert.match(t, /Oricorio's Dancer copies Fiery Dance\.\nOricorio uses Fiery Dance/);
+  assert.ok(r.battle.team[0].hp < 100, t);
+  assert.equal(r.battle.foes[0].hp < 100, true);
+  assert.deepEqual(r.battle.foes[1].pp, [10]);
+  const q = turn(b, act('Quiver Dance'), skip(), skip(), skip());
+  assert.deepEqual([q.battle.foes[1].boosts.spa, q.battle.foes[1].boosts.spd, q.battle.foes[1].boosts.spe], [1, 1, 1], texts(q));
+});
