@@ -1104,6 +1104,14 @@ export function resolveTurn(
           }
           if (r.note) event('note', r.note.replace(/^.*?(knocks the target out)/, `${a.move} $1`));
         }
+        // Prankster (Gen 7+): a status move it sped up fails against an opposing Dark type (expansion BlocksPrankster);
+        // the user's partner is affected as usual.
+        if (r.category === 'Status' && mon(side).ability === 'Prankster' && !b.allyView && aimsAtFoe(a.move) &&
+          (pokemon(mon(target), b.mode).types as string[]).includes('Dark') && hp(target) > 0) {
+          event('action', `${name(side)} uses ${a.move} · it doesn't affect ${name(target)}: Dark types ignore Prankster moves.`);
+          failed[K(side)] = true;
+          return;
+        }
         if (r.category === 'Status' && aimsAtFoe(a.move) && absorbMove(tools, side, a.move, r.type)) return;
         if (r.category === 'Status') {
           const effect = a.move === 'Acupressure' ? acupressure(b, side, a.raisedStat) : statusAction(b, side, a.move, false, side !== first);
@@ -1412,6 +1420,7 @@ export function resolveTurn(
           // The partner is put on the other side of the view: same Pokémon object, its own side's effects.
           if (user.side === 'player') b = { ...b, foes: b.team, foeSide: b.playerSide, active: seat.player[user.slot]!, opponent: seat.player[target.slot]! };
           else b = { ...b, team: b.foes, playerSide: b.foeSide, opponent: seat.foe[user.slot]!, active: seat.foe[target.slot]! };
+          b.allyView = true;
         } else view(user, target);
         const targetAction = actionOf(target);
         input = { ...input, [userSide]: a, [targetSide]: targetAction && !acted.has(keyOf(target)) ? targetAction : { move: '', outcome: 'skip', critical: false, manualDamage: 0, note: '' } };
@@ -1462,6 +1471,7 @@ export function resolveTurn(
         if (ally) {
           // Back from the mirrored view: the partner's changes live in its own roster and side.
           const after = b;
+          delete after.allyView;
           if (user.side === 'player') {
             const team = after.team === after.foes ? after.team : after.team.map((m, i) => (i === seat.player[target.slot] ? after.foes[i] : m));
             b = { ...after, team, foes: saved.foes, foeSide: saved.foeSide, playerSide: after.foeSide !== saved.playerSide ? after.foeSide : after.playerSide };

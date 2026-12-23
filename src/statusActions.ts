@@ -73,7 +73,7 @@ export function statusBlocked(b: Battle, own: Mon, target: Mon, status: string, 
   if (status === 'slp' && [b.team[b.active], b.foes[b.opponent]].some((m) => (m?.volatileStatus ?? 0) & UPROAR_BITS)) return 'an Uproar is going on';
   const effect = moveEffects(move);
   if (effect?.category === 'Status') {
-    if (own.ability === 'Prankster' && types.includes('Dark')) return 'Dark types ignore Prankster moves';
+    if (own.ability === 'Prankster' && types.includes('Dark') && !b.allyView && own !== target) return 'Dark types ignore Prankster moves';
     if (effect.flags?.sound && ability === 'Soundproof') return 'Soundproof';
     if (move === 'Thunder Wave' && (types.includes('Ground') || ['Volt Absorb', 'Lightning Rod', 'Motor Drive'].includes(ability))) return types.includes('Ground') ? 'Ground types are immune' : ability;
     if (powder && (types.includes('Grass') || ability === 'Overcoat' || (target.item === 'Safety Goggles' && !target.itemSuppressed && target.ability !== 'Klutz'))) return 'immune to powder';
@@ -140,7 +140,7 @@ export function confuse(b: Battle, own: Mon, target: Mon, move: string, unnerver
     : grounded(b, target) && b.terrain === 'Misty' ? 'Misty Terrain'
     : effect?.category !== 'Status' ? ''
     : effect.flags?.sound && target.ability === 'Soundproof' && !BREAKERS.includes(own.ability) ? 'Soundproof'
-    : own.ability === 'Prankster' && types.includes('Dark') ? 'Dark types ignore Prankster moves'
+    : own.ability === 'Prankster' && types.includes('Dark') && !b.allyView && own !== target ? 'Dark types ignore Prankster moves'
     : '';
   if (why) return `Confusion failed: ${why}`;
   delete target.confusionTurnsRemaining;

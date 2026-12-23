@@ -204,6 +204,8 @@ export type Battle = {
   fieldNotes?: string[];
   /** Run & Bun's Groudon room (Magma Hideout): permanent Magma Storm on every Pokémon of the player's side. */
   playerMagmaStorm?: boolean;
+  /** Double battles, transient: a move aimed at the user's own partner is being resolved (the partner sits on the foe side of the view). */
+  allyView?: boolean;
   /**
    * Set by startOfBattle on the battle as it starts: what the leads' entry effects changed, so picking another lead
    * before the first turn can redo them (restartLeads in rnbFields). Only valid while `turn` is still this one.
