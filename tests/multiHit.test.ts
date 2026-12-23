@@ -12,7 +12,7 @@ test('the total is split evenly over the hits, the remainder on the first hits',
 
 test('the move stops once the target faints', () => {
   const r = resolveHits({ hp: 20, maxHP: 100, perHit: [10, 10, 10, 10] });
-  assert.deepEqual(r, { hp: 0, landed: 2, dealt: 20, endured: undefined, berry: undefined });
+  assert.deepEqual(r, { hp: 0, landed: 2, dealt: 20, firstDealt: 10, endured: undefined, berry: undefined });
 });
 
 test('Focus Sash or Sturdy holds on the first hit only', () => {
