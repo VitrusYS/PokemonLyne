@@ -58,6 +58,10 @@ const defensiveSetup: string[] = [
     "Acid Armor", "Barrier", "Cotton Guard", "Harden", "Iron Defense",
     "Stockpile", "Cosmic Power"
 ];
+// Pokémon Lyne: damaging moves that can make the target flinch (Gen 8), for the paralysis incentive.
+const flinchingMoves: string[] = [
+    "Air Slash", "Astonish", "Bite", "Bone Club", "Dark Pulse", "Double Iron Bash", "Dragon Rush", "Extrasensory", "Fake Out", "Fiery Wrath", "Fire Fang", "Headbutt", "Heart Stamp", "Hyper Fang", "Ice Fang", "Icicle Crash", "Iron Head", "Needle Arm", "Rock Slide", "Rolling Kick", "Sky Attack", "Snore", "Steamroller", "Stomp", "Thunder Fang", "Twister", "Waterfall", "Zen Headbutt", "Zing Zap"
+];
 const powderMoves: string[] = [
     "Cotton Spore", "Magic Powder", "Poison Powder", "Powder", "Rage Powder", "Sleep Powder", "Spore", "Stun Spore"
 ];
@@ -1592,7 +1596,8 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
             if (moveName.endsWith(" Terrain")) {
                 // I think there's only ever one terrain type per team, so this should be fine.
                 // If it's broken fix it obvs
-                if (!terrain) {
+                // Pokémon Lyne: only the terrain that is already up is a useless move (expansion AI_CheckBadMove).
+                if (terrain + " Terrain" !== moveName) {
                     if (aiItem === "Terrain Extender") {
                         moveStringsToAdd.push({
                             move: moveName,
@@ -1782,7 +1787,9 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
             const paralyzingMoves = ["Thunder Wave", "Stun Spore", "Nuzzle", "Glare", "Zap Cannon"];
             if (paralyzingMoves.includes(moveName)) {
                 const hexIndex = moves.findIndex(x => x.move.name === "Hex"); // hehe inHEX more like
-                var paraIncentive = aiSlowerButFasterAfterPara || hexIndex != -1 || playerCharmedOrConfused;
+                // Pokémon Lyne (AI Document 1.07): "AI mon has Hex or a move that flinches".
+                const flinchIndex = moves.findIndex(x => flinchingMoves.includes(x.move.name));
+                var paraIncentive = aiSlowerButFasterAfterPara || hexIndex != -1 || flinchIndex != -1 || playerCharmedOrConfused;
 
                 if (playerHasStatusCond ||
                     (move.type == "Electric" && (playerTypes.includes("Ground"))) ||
@@ -1943,7 +1950,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                         let toxScore = 0;
 
                         if (playerHighestRoll == 0 &&
-                            (movesetHasMoves(moves, "Hex", "Venom Drench") || moves[0].ability == "Merciless")) {
+                            (movesetHasMoves(moves, "Hex", "Venom Drench", "Venoshock") || aiAbility == "Merciless")) {
                             toxScore += 2;
                         }
 
@@ -2080,7 +2087,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
 
                 if (playerIncapacitated) { defensiveScore += 2; }
 
-                if (boostsDefAndSpDef && (moves[0].attacker.boosts.def < 2 || moves[0].attacker.boosts.spdef < 2)) {
+                if (boostsDefAndSpDef && (moves[0].attacker.boosts.def < 2 || moves[0].attacker.boosts.spd < 2)) {
                     defensiveScore += 2;
                 }
 
@@ -2117,21 +2124,22 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                 // commented out a bunch here because of bad docs
                 // don't want to remove so I don't think I missed details later
                 // if player incapacitated +3
+                // Pokémon Lyne: AI Document 1.07 lists the 3HKO bonus and the +2 Sp. Atk penalty for these three
+                // moves (unlike general offensive setup, where it says the checks don't run).
                 if (playerIncapacitated) {
                     score += 3;
-                } /* else if (!aiThreeHitKOd) {
+                } else if (!aiThreeHitKOd) {
                     score += 1;
                     if (aiFaster) { score++; }
-                } */
+                }
 
                 if (!aiFaster && aiTwoHitKOd) {
                     score -= 5;
                 }
 
-                /*
-                if (moves[0].attacker.boosts.spatk >= 2) {
+                if (moves[0].attacker.boosts.spa >= 2) {
                     score--;
-                } */
+                }
 
                 moveStringsToAdd.push({
                     move: moveName,
@@ -2157,7 +2165,7 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                     score -= 2;
                 }
 
-                if (moves[0].attacker.boosts.atk >= 1 || moves[0].attacker.boosts.spatk >= 6) {
+                if (moves[0].attacker.boosts.atk >= 1 || moves[0].attacker.boosts.spa >= 6) {
                     score -= 20;
                 }
 
@@ -2315,7 +2323,8 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
                 } else {
                     if (weather == "Sun") {
                         // TODO: update recover percentage with actual # (1 rn)
-                        sunRecoveryRate = shouldAIRecover(moves[0].attacker, 1, playerHighestRoll, aiFaster);
+                        // Pokémon Lyne: AI Document 1.07 — weather-based recovery counts 67% in sun.
+                        sunRecoveryRate = shouldAIRecover(moves[0].attacker, 0.67, playerHighestRoll, aiFaster);
                     }
                     if (sunRecoveryRate == 1) {
                         moveStringsToAdd.push({
@@ -2371,8 +2380,8 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
             if (moveName == "Rest") {
                 const restIncentive: number = aiItem == "Lum Berry" || aiItem == "Chesto Berry" ||
                                                 movesetHasMoves(moves, "Sleep Talk", "Snore") ||
-                                                moves[0].ability == "Shed Skin" || moves[0].ability == "Early Bird" ||
-                                                (moves[0].ability == "Hydration" && weather.includes("Rain")) ? 1 : 0;
+                                                aiAbility == "Shed Skin" || aiAbility == "Early Bird" ||
+                                                (aiAbility == "Hydration" && !!weather && weather.includes("Rain")) ? 1 : 0;
 
                 const aiShouldRecover = shouldAIRecover(moves[0].attacker, 1, playerHighestRoll, aiFaster);
 
@@ -2762,7 +2771,8 @@ export function generateMoveDist(damageResults: any[], aiOptions: {[key: string]
     for (const dist of postBoostsMoveDist) {
         let moveArr = dist.key.split('/');
 
-        let maxScore = 0;
+        // Pokémon Lyne: the AI clicks its highest score even when every score is negative.
+        let maxScore = -Infinity;
         let moves: number[] = [];
 
         moveArr.forEach((moveScoreString, index) => {

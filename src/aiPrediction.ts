@@ -1,5 +1,6 @@
 import { ESCAPE_BIT } from './faintMoves';
 import { FOCUS_ENERGY_BIT } from './changeMoves';
+import { CURSED_BIT } from './statusActions';
 import { moveRestriction } from './engine';
 import { chargingOf } from './chargeMoves';
 import { lockedRampage } from './rampageMoves';
@@ -30,6 +31,10 @@ export const AI_OPTIONS = {
   protectLastAiOpt: 'Enemy used Protect last turn',
   protectLastTwoAiOpt: 'Enemy used Protect on the last two turns',
 } as const;
+const PROTECT_MOVES = ['Protect', 'Detect', "King's Shield", 'Spiky Shield', 'Baneful Bunker', 'Obstruct'];
+/** Cursed, infatuated, under Perish Song, Leech Seeded or drowsy (Yawn): the conditions the AI's Protect scoring checks. */
+const afflicted = (m: Battle['team'][number], side: Battle['playerSide']) =>
+  !!((m.volatileStatus ?? 0) & (CURSED_BIT | INFATUATION_BITS)) || m.perishCount !== undefined || !!side?.isSeeded || !!m.yawnTurnsRemaining;
 // Only derive options supported by the current roster or observed conditions.
 export function automaticAIOptions(b: Battle): Record<string, boolean> {
   const own = b.team[b.active],
@@ -40,7 +45,7 @@ export function automaticAIOptions(b: Battle): Record<string, boolean> {
     ...(enemy?.previousMove !== undefined
       ? {
           suckerPunchAiOpt: enemy.previousMove === 'Sucker Punch',
-          protectLastAiOpt: enemy.previousMove === 'Protect',
+          protectLastAiOpt: PROTECT_MOVES.includes(enemy.previousMove),
         }
       : {}),
     ...(enemy?.protectPreviousTwo !== undefined
@@ -51,6 +56,10 @@ export function automaticAIOptions(b: Battle): Record<string, boolean> {
     ...(own?.tauntTurnsRemaining !== undefined ? { tauntAiOpt: !!own.tauntTurnsRemaining } : {}),
     // Only planned turns know about Magnet Rise; the reader doesn't, so it is never assumed off.
     ...(enemy?.magnetRiseTurnsRemaining ? { magnetRiseAiOpt: true } : {}),
+    // Protect (AI Document 1.07): −2 when the AI is cursed, infatuated, under Perish Song, seeded or drowsy
+    // (poison and burn are read by the model), +1 when your Pokémon is.
+    ...(enemy && afflicted(enemy, b.foeSide) ? { protectDisincentiveAiOpt: true } : {}),
+    ...(own && afflicted(own, b.playerSide) ? { protectIncentiveAiOpt: true } : {}),
     // Confusion from the decoded counter or the raw status2 bits; infatuation only from the bits.
     ...(own && (isConfused(own) || ((own.volatileStatus ?? 0) & INFATUATION_BITS))
       ? { playerCharmedOrConfusedAiOpt: true }
