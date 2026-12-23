@@ -658,17 +658,18 @@ export function afterHit(
     generation(b.mode).num >= 3
   )
     heal(side, actual / 8, 'Shell Bell immediately after damage');
+  // Life Orb: −1/10 of max HP after a hit; Sheer Force skips it only when it boosted the move (a move with an
+  // added effect, expansion TestSheerForceFlag).
+  const sheerForced = source.ability === 'Sheer Force' && secondaryEffects(moveEffects(a.move)).length > 0;
   if (
     actual > 0 &&
     source.item === 'Life Orb' &&
     !source.itemSuppressed &&
-    !['Klutz', 'Magic Guard', 'Sheer Force'].includes(source.ability)
+    !b.magicRoom &&
+    !['Klutz', 'Magic Guard'].includes(source.ability) &&
+    !sheerForced
   )
     lose(side, maxHP(side) / 10, 'Life Orb');
-  if (actual > 0 && source.ability === 'Sheer Force' && source.item === 'Life Orb')
-    warnings.push(
-      'Sheer Force Life Orb interaction needs a move-specific secondary-effect check.',
-    );
   // Throat Spray after a sound move that hit (expansion ITEMEFFECT_MOVE_END, after Life Orb).
   if ((actual > 0 || hit.intoSubstitute) && moveEffects(a.move)?.flags?.sound)
     throatSpray(b, source, side, (text) => event('action', text + '.'));

@@ -178,8 +178,10 @@ export function hitExtras(
       break;
     case 'Relic Song':
       if (actual > 0 && !sheer && hp(side) > 0 && user.species.startsWith('Meloetta')) {
+        const was = name(side);
         user.species = user.species === 'Meloetta' ? 'Meloetta-Pirouette' : 'Meloetta';
-        event('action', `${name(side)} changes to its ${user.species === 'Meloetta' ? 'Aria' : 'Pirouette'} Forme.`);
+        delete user.battleStats;
+        event('action', `${was} changes to its ${user.species === 'Meloetta' ? 'Aria' : 'Pirouette'} Forme.`);
       }
       break;
     case 'Natural Gift':

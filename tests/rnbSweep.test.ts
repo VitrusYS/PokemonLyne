@@ -17,6 +17,10 @@ export const VERIFIED_TRAINERS = [
   'Youngster Josh', 'Youngster Tommy', 'Hiker Marc', 'Leader Roxanne',
   'Hiker Mike', 'Breeder Lydia', 'Breeder Corgi', 'Battle Girl Luna', 'Triathlete Dylan', 'Triathlete Maria', 'Breeder Isaac', 'Trainer Chelle Daycare',
   'Picnicker Bianca', 'Kindler Hayden', 'Fisherman Dale', 'Psychic Edward', 'Guitarist Kirk', 'Battle Girl Vivian', 'Youngster Ben', 'Leader Wattson',
+  'Psychic Jaclyn', 'Triathlete Abigail', 'Triathlete Anthony', 'Triathlete Alyssa', 'Triathlete Benjamin', 'Triathlete Jacob', 'Triathlete Jasmine',
+  'Trainer Rival Cycling Road Sceptile', 'Trainer Rival Cycling Road Blaziken', 'Trainer Rival Cycling Road Swampert',
+  'Guitarist Brian', 'Collector Edwin', 'Pokéfan Miguel', 'Aroma Lady Daisy', 'Fisherman Andrew', 'Cool Trainer Mary', 'Cool Trainer Randall',
+  'Cool Trainer George', 'Cool Trainer Alexia', 'Cool Trainer Parker', 'Cool Trainer Berke', 'Cool Trainer Jody', 'Leader Norman',
 ];
 const GAPS = /isn't simulated|not simulated yet|not modeled/;
 
