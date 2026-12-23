@@ -1,0 +1,70 @@
+// Winona's split, double battles row by row (rnb-coverage).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeMon, type Battle, type Mon } from '../src/engine';
+import { resolveTurn, type TurnAction, type TurnInput } from '../src/turns';
+import { trainerRoster } from '../src/trainers';
+import { startOfBattle } from '../src/rnbFields';
+import { withDefaultLeads } from '../src/doubles';
+
+const foesOf = (name: string, order: number[]) => {
+  const r = trainerRoster(name) as unknown as { species: string; level: number; ability: string; item?: string; nature: string; moves: string[] }[];
+  return order.map((i) => r[i]).map((m) => makeMon(m.species, 'rnb', { level: m.level, ability: m.ability, item: m.item ?? '', nature: m.nature, moves: m.moves, pp: [10, 10, 10, 10] }));
+};
+const own = (species: string, level: number, extra: Partial<Mon> = {}) => makeMon(species, 'rnb', { level, moves: ['Splash'], pp: [10], ...extra });
+const start = (team: Mon[], foes: Mon[], id: string) => startOfBattle(withDefaultLeads({
+  mode: 'rnb', turn: 1, team, foes, box: [], active: 0, opponent: 0, weather: '', terrain: '', doubles: true, trickRoom: false, gravity: false, playerSide: {}, foeSide: {},
+} as unknown as Battle), id);
+const act = (move: string, target?: ['player' | 'foe', 0 | 1]): TurnAction => ({ move, outcome: 'max', critical: false, manualDamage: 0, note: '', ...(target ? { target: { side: target[0], slot: target[1] } } : {}) } as TurnAction);
+const skip = (): TurnAction => ({ move: '', outcome: 'skip', critical: false, manualDamage: 0, note: '' } as TurnAction);
+const turn = (b: Battle, p: TurnAction, p2: TurnAction, f: TurnAction, f2: TurnAction) => {
+  const r = resolveTurn(b, { player: p, player2: p2, foe: f, foe2: f2, first: 'auto', remaining: {} } as TurnInput);
+  assert.equal(r.error, undefined, r.error);
+  return r;
+};
+const texts = (r: { events: { text: string }[] }) => r.events.map((e) => e.text).join('\n');
+
+const team = () => [own('Snorlax', 60, { moves: ['Body Slam'] }), own('Machamp', 60, { moves: ['Close Combat'] })];
+
+test('Takashi & Dayton: Explosion hits all three Pokémon around Shiftry; Shiftry faints once the move is over', () => {
+  const b = start(team(), foesOf('Ninja Boy Takashi & Dayton', [0, 1]), 'winona:route119:ninjaboytakashipsychicdayton:double').battle;
+  const r = turn(b, skip(), skip(), act('Explosion'), skip());
+  const t = texts(r);
+  assert.match(t, /Explosion · max roll: \d+ HP \(\d+\.\d%\) to Snorlax/);
+  assert.match(t, /Explosion · max roll: \d+ HP \(\d+\.\d%\) to Machamp/);
+  assert.match(t, /Explosion · max roll: \d+ HP \(\d+\.\d%\) to Wailord/);
+  assert.match(t, /Wailord[^\n]*\nShiftry faints from using Explosion/);
+  assert.equal(r.battle.foes[0].hp, 0);
+  assert.equal(r.battle.foes[0].pp![0], 9);
+});
+
+test('Weather Institute grunts: Snow Warning hail lets Aurora Veil work; Liepard’s Prankster Fake Tears fails on your Dark type', () => {
+  const s = start([own('Umbreon', 60), own('Machamp', 60)], foesOf('Aqua Grunt Weather Inst #4 & Grunt 5', [0, 1]), 'winona:weatherinstitute:teamaquagruntweatherinst4teamaquagruntweatherinst5:double');
+  assert.equal(s.battle.weather, 'Hail');
+  const r = turn(s.battle, skip(), skip(), act('Aurora Veil'), act('Fake Tears', ['player', 0]));
+  assert.equal(r.battle.foeSide.isAuroraVeil, true);
+  assert.match(texts(r), /Fake Tears · it doesn't affect Umbreon/);
+  assert.equal(r.battle.team[0].boosts.spd, 0);
+});
+
+test('Garrison & Jani: Beheeyem’s Power Herb fires Meteor Beam at once (+1 Sp. Atk)', () => {
+  const b = start(team(), foesOf('Ruin Maniac Garrison & Jani', [0, 1]), 'winona:abandonedship:ruinmaniacgarrisontuberjani:double').battle;
+  const r = turn(b, skip(), skip(), act('Meteor Beam', ['player', 0]), skip());
+  assert.match(texts(r), /Power Herb is used up: Meteor Beam strikes at once/);
+  assert.equal(r.battle.foes[0].boosts.spa, 1);
+  assert.ok(r.battle.team[0].hp < 100);
+});
+
+test('Yasu & Fabian: Castform turns Rainy in the Route 119 storm; Weather Ball is a Water move there', () => {
+  const s = start(team(), foesOf('Ninja Boy Yasu & Fabian', [1, 0]), 'winona:route119:ninjaboyyasuguitaristfabian:double');
+  assert.equal(s.battle.foes[0].species, 'Castform-Rainy');
+  const r = turn(s.battle, skip(), skip(), act('Weather Ball', ['player', 0]), skip());
+  assert.ok(r.battle.team[0].hp < 100);
+});
+
+test('Flint & Edwardo: Ribombee’s Pollen Puff heals its partner instead of hurting it', () => {
+  const b = start(team(), foesOf('Camper Flint & Edwardo', [0, 1]), 'winona:fortreegym:camperflintbirdkeeperedwardo:double').battle;
+  b.foes[1].hp = 50;
+  const r = turn(b, skip(), skip(), act('Pollen Puff', ['foe', 1]), skip());
+  assert.equal(r.battle.foes[1].hp, 100);
+});

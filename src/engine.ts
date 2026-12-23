@@ -206,6 +206,9 @@ export type Battle = {
   playerMagmaStorm?: boolean;
   /** Double battles, transient: a move aimed at the user's own partner is being resolved (the partner sits on the foe side of the view). */
   allyView?: boolean;
+  /** Double battles, transient: a spread self-KO move is still hitting its targets; `heldSelfKO` marks that its user faints after. */
+  holdSelfKO?: boolean;
+  heldSelfKO?: boolean;
   /**
    * Set by startOfBattle on the battle as it starts: what the leads' entry effects changed, so picking another lead
    * before the first turn can redo them (restartLeads in rnbFields). Only valid while `turn` is still this one.

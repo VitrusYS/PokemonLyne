@@ -63,6 +63,8 @@ export function turnMoveSteps(getB: () => Battle, setB: (next: Battle) => void, 
   const selfKO = (side: TurnSide, move: string, landed: boolean) => {
     const kind = moveEffects(move)?.selfdestruct;
     if (!kind || (kind === 'ifHit' && !landed) || !hp(side)) return;
+    // Double battles: a spread Explosion faints its user only after every target was hit (see doublesTurn).
+    if (getB().holdSelfKO) { getB().heldSelfKO = true; return; }
     const before = hp(side);
     setHP(side, 0);
     event('action', `${name(side)} faints from using ${move}. ${hpText(side, before, 0)}`);

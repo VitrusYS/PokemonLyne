@@ -1686,6 +1686,8 @@ export function resolveTurn(
         }
         const spread = kind === 'foes' || kind === 'foesAndAlly';
         let first_ = true, blocked = false;
+        // Explosion and its kind hit every target; the user faints once the move is over (expansion).
+        if (spread && moveEffects(a.move)?.selfdestruct) b.holdSelfKO = true;
         for (const target of targets) {
           if (!first_ && (!alive(user) || at(user)!.id !== startIds[keyOf(user)])) break;
           if (!first_ && !alive(target)) continue;
@@ -1711,6 +1713,16 @@ export function resolveTurn(
             first_ = false;
             // Didn't get to use the move (asleep, flinched, fully paralyzed …): no other targets.
             if (usedMove[K(user.side)] !== a.move) break;
+          }
+        }
+        if (b.holdSelfKO) {
+          const fainted = b.heldSelfKO;
+          delete b.holdSelfKO;
+          delete b.heldSelfKO;
+          const m = at(user);
+          if (fainted && m && m.hp > 0) {
+            m.hp = 0;
+            event('action', `${label(user)} faints from using ${a.move}.`);
           }
         }
         if (first_ && blocked) {
